@@ -6,3 +6,5 @@ coverage.html
 .DS_Store
 .idea/
 .vscode/
+coverage.out
+coverage

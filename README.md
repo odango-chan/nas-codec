@@ -1,27 +1,263 @@
 # nas-codec
 
-A Go library for descriptor-driven 5GS NAS encoding and decoding.
+A descriptor-driven 5GS NAS codec engine for Go.
 
-## Status
+`nas-codec` decodes plain (unprotected) 5GS NAS wire octets into dynamic
+Protocol Buffers messages and encodes such messages back into NAS wire octets.
+The only protocol model it uses is a Protocol Buffers `FileDescriptorSet` that
+the caller supplies and that carries NAS wire metadata in the typed custom
+options declared by this repository's public contract.
 
-The repository is initialized. The codec implementation has not been migrated into this repository yet. No protocol conformance or stable API is claimed.
+The engine is generic: message dispatch, information-element framing, bit
+layout, conditional presence, counts and derived lengths are all interpreted
+from descriptor metadata. Adding a message or information element that conforms
+to the contract does not require message-specific Go code.
+
+- Module: `github.com/odango-chan/nas-codec`
+- License: [0BSD](LICENSE)
+- Public contract: [`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
+- Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
 
 ## Design
 
-- Accept caller-supplied Protocol Buffers `FileDescriptorSet` data with NAS wire-format custom options.
-- Decode supported unprotected 5GS NAS messages into dynamic Protocol Buffers messages.
-- Encode supported Protocol Buffers messages into 5GS NAS wire bytes.
-- Validate metadata, field layouts, conditions, and supported rule semantics explicitly.
-- Reject unsupported or malformed inputs instead of silently guessing.
+- The caller provides a `FileDescriptorSet` compiled with `--include_imports`
+  from a schema that imports `nascodec/v1/nas_options.proto`.
+- `Load` validates the descriptor set and derives an immutable `Schema`.
+- `Schema.Decode` resolves the message from the wire extended protocol
+  discriminator plus message type, then builds a `dynamicpb.Message` described by
+  the same descriptor set.
+- `Schema.Encode` walks the same metadata and produces the NAS octets. It never
+  uses `proto.Marshal` as the NAS encoder.
+- Unsupported or incomplete metadata fails closed with a structured error. The
+  engine never guesses a wire boundary, a caller decision, or an unknown IEI.
 
-The library does not bundle any 3GPP specifications, normative source documents, copyrighted schemas, or third-party captured traffic. Users provide schemas and vectors for which they have appropriate rights.
+The library does not perform ciphering, integrity protection, or any security
+processing. Decoded NAS octets are plain, unauthenticated bytes; security is the
+caller's responsibility.
 
-This is a library, not a network service, CLI, protocol stack, or security processor.
+The engine has no dependency on any NAS runtime, 5G core implementation, or
+vendor protocol model. Its only third-party dependency is
+`google.golang.org/protobuf`.
 
-## Getting started
+## Install
 
-The public API and examples will be documented after the existing engine is migrated and validated. This scaffold intentionally contains no placeholder decoder or misleading sample output.
+```sh
+go get github.com/odango-chan/nas-codec
+```
 
-## License
+The repository is not tagged or released yet, so `go get` resolves a
+pseudo-version from a commit until a release is authorized.
 
-This repository scaffold is released under the [BSD Zero Clause License (0BSD)](LICENSE). The license of this repository does not automatically relicense external specifications, schemas, fixtures, or third-party code.
+## Quick start
+
+```go
+package main
+
+import (
+	"encoding/hex"
+	"fmt"
+	"log"
+	"os"
+
+	nascodec "github.com/odango-chan/nas-codec"
+)
+
+func main() {
+	// Compiled from a schema that imports nascodec/v1/nas_options.proto with
+	// protoc --include_imports. The committed file below is the synthetic
+	// example schema that ships with this repository.
+	descriptorSet, err := os.ReadFile("testdata/schema/example.descriptor.pb")
+	if err != nil {
+		log.Fatal(err)
+	}
+	schema, err := nascodec.Load(descriptorSet, nascodec.LoadOptions{
+		// Optional: pin the exact descriptor bytes. The engine has no default
+		// digest binding; when the field is empty the digest is not checked.
+		ExpectedSHA256: "",
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// One synthetic message: EPD 0x7E, session identity 6, PTI 1, message type
+	// 0xE1, one TLV information element.
+	wire, err := hex.DecodeString("7e0601e12102ac2a")
+	if err != nil {
+		log.Fatal(err)
+	}
+	decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(decoded.MessageType.Meta.Name)
+
+	// The decoded message is an ordinary proto.Message built from the
+	// descriptor set, so it can be exchanged as Protocol Buffers binary data.
+	// Encode it back to NAS only through the engine.
+	encoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{
+		// Context carries the caller decisions required by
+		// EXECUTABLE_WITH_CONTEXT rules. Missing keys are an error.
+		Context: map[string]bool{},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%x\n", encoded)
+}
+```
+
+A runnable example exists in [`example_test.go`](example_test.go) against the
+synthetic schema in [`testdata/schema`](testdata/schema/example.proto).
+
+## Public API
+
+| Symbol | Purpose |
+|---|---|
+| `Load(descriptorSet []byte, opts LoadOptions) (*Schema, error)` | Parse and validate a `FileDescriptorSet`, derive the immutable schema. |
+| `LoadOptions.ExpectedSHA256` | Optional expected descriptor SHA-256. Empty means "do not pin"; a supplied value is verified strictly and case-insensitively. |
+| `LoadOptions.SupportedSchemaVersions` | Optional caller restriction on the `schema_version` declared by the schema files. Empty accepts the declared version. |
+| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts `ContractRulesRegistryVersion` only. |
+| `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one plain NAS message. |
+| `DecodeOptions.Context` | Caller decisions for conditional rules (`map[string]bool`). Missing keys fail closed. |
+| `Decoded.MessageType` | Resolved message descriptor metadata (EPD, message type, direction, ...). |
+| `Decoded.Message` | `proto.Message` (dynamic message) described by the supplied descriptor set. |
+| `Decoded.DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion` | Provenance of the loaded schema. |
+| `(*Schema).Encode(message proto.Message, opts EncodeOptions) ([]byte, error)` | Encode a message built from the same descriptor set. |
+| `EncodeOptions.Context` | Caller decisions for conditional rules. |
+| `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule` | Schema inspection. |
+| `*Error`, `ErrorCode`, `IsCode`, `CodeOf` | Structured errors: `Code`, octet `Offset`, `RuleID`, `Field`, `ContextKey`, `MessageTy`. |
+
+Error codes are stable strings (for example `MISSING_CONTEXT`, `UNKNOWN_IEI`,
+`INCOMPLETE_RULE`, `UNSUPPORTED_RULE`, `DESCRIPTOR_DIGEST_MISMATCH`). Branch on
+`Code`, not on the message text.
+
+## The codec flow
+
+1. Author a schema that imports [`nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto),
+   declares the NAS messages, information elements and rules, and compiles it:
+
+   ```sh
+   protoc -I path/to/nas-codec/contracts -I path/to/your/schema \
+     --include_imports --descriptor_set_out=schema.descriptor.pb schema.proto
+   ```
+
+   `--include_imports` is required: the engine resolves the option extension
+   descriptors and `google/protobuf/descriptor.proto` from the descriptor set
+   itself, so no generated Go code for the schema is needed.
+
+2. Load the descriptor set, optionally pinning its SHA-256.
+3. Decode NAS octets into a dynamic ProtoBuf message.
+4. Exchange the message as ProtoBuf binary data if required
+   (`proto.Marshal`/`proto.Unmarshal` on the dynamic message).
+5. Encode the message back to NAS octets with the same schema and the
+   caller-supplied context.
+
+Canonical encoding follows the schema's `encoding_order`; decoding accepts any
+order the schema permits and rejects unknown, duplicate or direction-forbidden
+occurrences.
+
+## Custom options contract
+
+[`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
+is the public, neutral protocol-extension contract:
+
+- package `nascodec.v1` with the extensions `nas_file`, `nas_message`, `nas_ie`,
+  `nas_wire` and `nas`;
+- the wire-format vocabulary: IE formats, IE categories, presence, repetition,
+  length indicators, discriminators, condition trees, element layouts, counts,
+  length derivations, delegated boundaries and the rule registry payloads;
+- the rule registry itself is **data supplied by the schema author** in the
+  schema file's `(nas_file)` option. The contract file contains no rules and no
+  NAS message schema.
+
+See [docs/contract.md](docs/contract.md) for the vocabulary, the executable
+subset, known unsupported declarations, and authoring notes.
+
+## Scope and known limitations
+
+The engine implements the framing primitives and rule kinds below. Anything else
+is rejected explicitly.
+
+Supported:
+
+- Plain, unprotected NAS messages only.
+- Mandatory header fields with fixed octet width (V framing).
+- IE occurrences in V, TV (8-bit IEI and 4-bit type 1 IEI), TLV and TLV-E
+  framing.
+- Value structures driven by bit coordinates, including fields spanning several
+  octets, fixed/spare bit-region validation and value ranges.
+- Repeated lists with an element layout rule and an optional encoded count field
+  (`ENCODED_ELEMENT_COUNT`).
+- Element layouts with field steps, a length field followed by a oneof variant,
+  repeated element steps (`ELEMENT_COUNT` / `CONTAINER_END` termination), fixed
+  octets, conditional blocks on decode, and an explicit end step.
+- Rule kinds: `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`,
+  and `DELEGATED_STRUCTURE` whose boundary is known (length-delimited,
+  enclosing-remaining, fixed octets, variant octets).
+- Condition operands: caller context flag, field value, field presence, message
+  direction; boolean `all_of` / `any_of` / `not` composition.
+- Opaque delegated payloads framed by a known boundary, carried as `bytes`.
+
+Not supported (fails closed with an explicit error):
+
+- Ciphering, integrity protection, NAS security processing, message
+  authentication.
+- Message-specific or IE-specific Go parsers: none exist by design.
+- Unknown IEIs, duplicate non-repeatable IEs, spare bits with a non-declared
+  value, trailing octets, out-of-range values: always errors.
+- `INCOMPLETE` rules.
+- Rule kinds `ALTERNATE_IEI`, `PLACEMENT`, `LENGTH_WIDTH`, `CONSISTENCY`, and
+  unknown kinds.
+- Layout steps `DISCRIMINATOR_OCTET` and `DELEGATED_PAYLOAD`; list termination
+  `NEXT_MARKER`; conditional-block encoding when the block is included.
+- Condition operands `SEQUENCE_PREDECESSOR` / `SEQUENCE_SUCCESSOR`, and
+  conditions that read another message.
+- IE formats LV, LV-E and T, and string-typed value fields.
+- A default descriptor digest, a default schema version, or any built-in NAS
+  schema. Nothing is inferred from field names or free-form `notes`/`summary`
+  text.
+
+NAS message coverage is exactly the coverage of the schema the caller supplies.
+This repository publishes no NAS schema and therefore claims no NAS message
+coverage or protocol conformance.
+
+## Testing
+
+```sh
+go test ./...
+go vet ./...
+go test -race ./...
+```
+
+The regression suite runs against an **original synthetic schema** in
+[`testdata/schema`](testdata/schema/example.proto) with two invented messages,
+ten invented IEs and an invented rule registry. It exercises the generic engine
+paths listed above, plus fail-closed behavior, context decisions and the
+"add a message without Go changes" property. The synthetic schema is clearly
+non-normative: it makes no 3GPP conformance claim, and no real NAS message,
+capture or restricted schema is bundled.
+
+The committed descriptor set is generated by
+[`scripts/gen-test-fixture.sh`](scripts/gen-test-fixture.sh) with `protoc`. CI
+does not need `protoc` because the descriptor set is committed; regenerate it
+only when the synthetic schema changes and keep the toolchain version recorded in
+[docs/contract.md](docs/contract.md).
+
+## Licensing and provenance
+
+Repository code and the public options contract are released under the
+[BSD Zero Clause License (0BSD)](LICENSE). The migration source, the retained
+material, the excluded material and the rights basis are documented in
+[PROVENANCE.md](PROVENANCE.md); third-party notices (Protocol Buffers) are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The 0BSD license of this repository does not relicense external specifications,
+third-party schemas, fixtures or captures. This repository bundles no 3GPP
+specification text, no restricted schema, no generated NAS protocol model and no
+captured traffic.
+
+## Non-goals
+
+No HTTP/gRPC service, no CLI, no Python runtime, no protoc plugin, no second
+schema or IR, no plugin framework, no compatibility layer for the engine's
+former project-specific namespace, and no NAS message type coverage expansion.

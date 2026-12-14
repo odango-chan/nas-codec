@@ -1,0 +1,1063 @@
+﻿// nas-codec custom options: the public 5GS NAS wire-metadata contract.
+//
+// These options attach NAS wire-format metadata to ProtoBuf declarations in any
+// schema package that imports this file. The ProtoBuf schema stays the single
+// authoritative source of the NAS protocol structure; the options carry the
+// wire-format facts (IEI, IE format, length rules, bit positions, conditional
+// presence, oneof discriminator sources, alternate IEIs and specification
+// references) that ProtoBuf itself has no concept of.
+//
+// The options do not implement behaviour. Encoding rules are declared as
+// structured option fields and/or stable rule identifiers registered in the
+// (nas_file).rules registry of the schema file that imports this contract. The
+// registry is serialized into the FileDescriptorSet, so a codec engine reads
+// one artifact: the descriptor set.
+//
+// Encoding facts are never inferred from free-form `notes`, from a rule
+// `summary`, or from ProtoBuf field names: a consumer must read the typed
+// option fields (iei, alternate_iei, format, length_indicator,
+// length_width_rule_id, discriminator*, bit_*, value_*, ...) and the structured
+// rule payloads. Notes and summaries are documentation only.
+//
+// There is no separate protocol IR: protoc descriptors are the consumer input.
+//
+// This contract is versioned with the package path (nascodec.v1). See
+// README.md and docs/contract.md for the rule vocabulary an engine build
+// accepts and for the supported subset.
+
+syntax = "proto3";
+
+package nascodec.v1;
+
+import "google/protobuf/descriptor.proto";
+
+
+// ---------------------------------------------------------------------------
+// Wire format vocabulary (3GPP TS 24.007 clause 11.2.1.1, table 11.1).
+// ---------------------------------------------------------------------------
+
+// IE format of one occurrence of an information element inside a message.
+enum NasIeFormat {
+  NAS_IE_FORMAT_UNSPECIFIED = 0;
+  NAS_IE_FORMAT_V = 1;      // value only (imperative part)
+  NAS_IE_FORMAT_T = 2;      // type only
+  NAS_IE_FORMAT_TV = 3;     // type and value
+  NAS_IE_FORMAT_LV = 4;     // length and value
+  NAS_IE_FORMAT_TLV = 5;    // type, length and value
+  NAS_IE_FORMAT_LV_E = 6;   // length and value, 2-octet length
+  NAS_IE_FORMAT_TLV_E = 7;  // type, length and value, 2-octet length
+}
+
+// IE category (3GPP TS 24.007 clause 11.2.1.1.4). The numbering matches the
+// category number used by the specification.
+enum NasIeCategory {
+  NAS_IE_CATEGORY_UNSPECIFIED = 0;
+  NAS_IE_CATEGORY_TYPE_1 = 1;
+  NAS_IE_CATEGORY_TYPE_2 = 2;
+  NAS_IE_CATEGORY_TYPE_3 = 3;
+  NAS_IE_CATEGORY_TYPE_4 = 4;
+  NAS_IE_CATEGORY_TYPE_6 = 6;
+}
+
+// Presence of an information element inside one message, or of a field inside
+// an information element value part.
+enum NasIePresence {
+  NAS_IE_PRESENCE_UNSPECIFIED = 0;
+  NAS_IE_PRESENCE_MANDATORY = 1;
+  NAS_IE_PRESENCE_OPTIONAL = 2;
+  NAS_IE_PRESENCE_CONDITIONAL = 3;
+}
+
+// Repetition rule for an information element or for an element of a list.
+enum NasIeRepetition {
+  NAS_IE_REPETITION_UNSPECIFIED = 0;
+  NAS_IE_REPETITION_NOT_REPEATED = 1;
+  NAS_IE_REPETITION_REPEATED_OPTIONAL = 2;
+  NAS_IE_REPETITION_REPEATED_REQUIRED = 3;
+}
+
+// Width of the length indicator that precedes the value part. In a
+// NasLengthWidthRule, NONE additionally means "no length field at all; the
+// value shares the octet of the discriminator" (type 1 embedded IE).
+enum NasLengthIndicator {
+  NAS_LENGTH_INDICATOR_NONE = 0;
+  NAS_LENGTH_INDICATOR_ONE_OCTET = 1;
+  NAS_LENGTH_INDICATOR_TWO_OCTETS = 2;
+}
+
+// How a discriminator number carried on a oneof member must be interpreted on
+// the wire. The discriminating octet is written before the member value.
+enum NasDiscriminatorKind {
+  NAS_DISCRIMINATOR_KIND_UNSPECIFIED = 0;
+  // Packet filter component type identifier (TS 24.501 table 9.11.4.13.1).
+  NAS_DISCRIMINATOR_KIND_PACKET_FILTER_COMPONENT_TYPE = 1;
+  // QoS flow parameter identifier (TS 24.501 table 9.11.4.12.1).
+  NAS_DISCRIMINATOR_KIND_QOS_FLOW_PARAMETER_ID = 2;
+  // Mapped EPS bearer context EPS parameter identifier (TS 24.501 table 9.11.4.8.1).
+  NAS_DISCRIMINATOR_KIND_EPS_PARAMETER_ID = 3;
+  // Service-level-AA parameter type, which is the IEI of the embedded IE
+  // (TS 24.501 table 9.11.2.10.1).
+  NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_PARAMETER_TYPE = 4;
+  // Multicast MBS session ID type (TS 24.501 table 9.11.4.30.1).
+  NAS_DISCRIMINATOR_KIND_MULTICAST_MBS_SESSION_ID_TYPE = 5;
+  // ePCO additional-parameter container identifier (TS 24.008 table 10.5.154).
+  NAS_DISCRIMINATOR_KIND_ADDITIONAL_PARAMETER_CONTAINER_ID = 6;
+  // PDU session type value of the containing Non-3GPP device information IE
+  // (TS 24.501 table 9.11.4.41.1).
+  NAS_DISCRIMINATOR_KIND_NON_3GPP_PDU_SESSION_TYPE = 7;
+  // Service-level-AA server address type (TS 24.501 table 9.11.2.12.1).
+  NAS_DISCRIMINATOR_KIND_SERVICE_LEVEL_AA_SERVER_ADDRESS_TYPE = 8;
+  // IPv6 address-or-prefix selector of the Non-3GPP device information IE:
+  // I6ATI in figure 9.11.4.41.4 and I6APPI in figure 9.11.4.41.5. The member
+  // selected by the bit/2-bit value is exclusive; the selector is a sibling
+  // field of the connection-information message.
+  NAS_DISCRIMINATOR_KIND_IPV6_ADDRESS_OR_PREFIX = 9;
+}
+
+// Where the value of a oneof discriminator comes from. This is a structured
+// encoding fact: a consumer must not infer the selection mechanism from the
+// oneof member name or from free-form notes.
+enum NasDiscriminatorSourceKind {
+  NAS_DISCRIMINATOR_SOURCE_KIND_UNSPECIFIED = 0;
+  // The discriminator is a type octet written on the wire immediately before
+  // the member value. It has no separate modelled field.
+  NAS_DISCRIMINATOR_SOURCE_KIND_WIRE_TYPE_OCTET = 1;
+  // The member is selected by the value of a sibling field of the same message.
+  // discriminator_source_field names that field.
+  NAS_DISCRIMINATOR_SOURCE_KIND_SIBLING_FIELD = 2;
+  // The member is selected by a field of an enclosing (ancestor) message.
+  // discriminator_source_field and discriminator_source_message name it.
+  NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD = 3;
+  // The member is selected by the embedded IEI carried in a sibling field.
+  // discriminator_source_field names the sibling field that holds the IEI.
+  NAS_DISCRIMINATOR_SOURCE_KIND_EMBEDDED_IEI = 4;
+}
+
+// Direction of a NAS message, used by direction-dependent length-width rules.
+enum NasMessageDirection {
+  NAS_MESSAGE_DIRECTION_UNSPECIFIED = 0;
+  NAS_MESSAGE_DIRECTION_MS_TO_NETWORK = 1;
+  NAS_MESSAGE_DIRECTION_NETWORK_TO_MS = 2;
+}
+
+// Kind of rule declared in the embedded registry. The set is closed: a
+// consumer that encounters a kind it does not implement must reject the
+// registry rather than ignore the rule (see NasRuleReadiness).
+enum NasRuleKind {
+  NAS_RULE_KIND_UNSPECIFIED = 0;
+  // Conditional inclusion/presence rule. Carries a machine-interpretable
+  // expression per target field (NasConditionRule).
+  NAS_RULE_KIND_CONDITIONAL = 1;
+  // Element framing rule for a list element whose layout is not a plain
+  // length prefix. Carries an ordered wire layout (NasElementLayoutRule).
+  NAS_RULE_KIND_ELEMENT_LAYOUT = 2;
+  // Placement rule for a field whose absolute octet offset is not fixed.
+  // Carries structured trailer segments (NasPlacementRule).
+  NAS_RULE_KIND_PLACEMENT = 3;
+  // Length-field width rule. Carries a structured default width and structured
+  // per-discriminator cases; this is the only source a consumer may use to
+  // choose a length-field width.
+  NAS_RULE_KIND_LENGTH_WIDTH = 4;
+  // Alternate IEI rule. Carries the structured primary/alternate IEI mapping.
+  NAS_RULE_KIND_ALTERNATE_IEI = 5;
+  // Count rule. Binds a count field to the repeated list it counts and states
+  // how the count is derived (NasCountRule).
+  NAS_RULE_KIND_COUNT = 6;
+  // Length derivation rule. States what a derived length field measures and
+  // how (NasLengthDerivationRule).
+  NAS_RULE_KIND_LENGTH_DERIVATION = 7;
+  // Cross-field consistency rule, e.g. presence pairing or sequence pairing.
+  NAS_RULE_KIND_CONSISTENCY = 8;
+  // Delegated structure rule. States the framing boundary owned by another
+  // specification and whether the boundary is fully known
+  // (NasDelegatedRule).
+  NAS_RULE_KIND_DELEGATED_STRUCTURE = 9;
+}
+
+// How far a rule is from being executable by a generic Codec Engine. A strict
+// engine must reject NAS_RULE_READINESS_INCOMPLETE rules for a message it is
+// asked to decode or encode, and must report the rule id; it must never
+// silently ignore such a rule.
+enum NasRuleReadiness {
+  NAS_RULE_READINESS_UNSPECIFIED = 0;
+  // Every input the engine needs is present in the descriptor set.
+  NAS_RULE_READINESS_EXECUTABLE = 1;
+  // Executable, but the predicate depends on caller-supplied context (for
+  // example whether the UE requests a feature). The context keys are declared
+  // in the rule; a caller that does not supply them must get an explicit
+  // error, never a default answer.
+  NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT = 2;
+  // The wire boundary is fully expressed, but the payload bytes belong to
+  // another specification and are carried as typed octets. The engine can
+  // frame and preserve them without a message-specific parser.
+  NAS_RULE_READINESS_DELEGATED = 3;
+  // Not executable: the descriptor set records an explicit gap. A strict
+  // engine must fail closed for the affected message/field.
+  NAS_RULE_READINESS_INCOMPLETE = 4;
+}
+
+// ---------------------------------------------------------------------------
+// Structured rule payloads.
+// ---------------------------------------------------------------------------
+
+// One alternate codepoint for an information element occurrence.
+message NasAlternateIei {
+  // Alternate IEI value (for example 0x7F for Mapped EPS bearer contexts).
+  uint32 iei = 1;
+  // Width of the alternate IEI in bits: 8 or 4.
+  uint32 iei_width_bits = 2;
+  // Rule that explains when the alternate IEI is accepted. Must be registered
+  // as kind NAS_RULE_KIND_ALTERNATE_IEI.
+  string condition_rule_id = 3;
+  // Normative reference of the alternate codepoint.
+  string spec_ref = 4;
+}
+
+// One case of a direction/discriminator dependent length field width.
+message NasLengthWidthCase {
+  // Name of the field that carries the discriminator value in the element
+  // message (for example "container_identifier" or "parameter_type").
+  string discriminator_field = 1;
+  // Discriminator value that selects this case.
+  uint32 when_value = 2;
+  // Width of the length field in this case. NONE means the length field is
+  // absent and the value occupies the discriminator octet's spare half.
+  NasLengthIndicator width = 3;
+  // Direction this case applies to. UNSPECIFIED means "any direction".
+  NasMessageDirection direction = 4;
+}
+
+// Structured payload of a length-width rule.
+message NasLengthWidthRule {
+  // Width used when no case matches.
+  NasLengthIndicator default_width = 1;
+  repeated NasLengthWidthCase cases = 2;
+}
+
+// Structured payload of an alternate-IEI rule.
+message NasAlternateIeiRule {
+  // Primary IEI of the information element occurrence.
+  uint32 primary_iei = 1;
+  // Alternate IEI accepted for the same information element occurrence.
+  uint32 alternate_iei = 2;
+  uint32 iei_width_bits = 3;
+  // Message type code of the message in which the alternate IEI is accepted.
+  uint32 message_type_code = 4;
+  // 3GPP name of that message.
+  string message_name = 5;
+}
+
+// ---------------------------------------------------------------------------
+// Machine-interpretable conditions.
+//
+// A condition is a closed boolean expression over the message being encoded or
+// decoded, the repeated/list context of the field, fixed message direction
+// facts, and caller-supplied context flags. There is no arbitrary expression
+// language and no script execution: the engine evaluates this tree with the
+// operators listed below and must fail closed on unknown nodes or operators.
+// ---------------------------------------------------------------------------
+
+// Which direction(s) a condition is evaluated for.
+enum NasConditionScope {
+  NAS_CONDITION_SCOPE_UNSPECIFIED = 0;
+  NAS_CONDITION_SCOPE_ENCODE = 1;  // when the encoder must include the field
+  NAS_CONDITION_SCOPE_DECODE = 2;  // when the decoder may accept the field
+  NAS_CONDITION_SCOPE_BOTH = 3;
+}
+
+// What an operand reads.
+enum NasConditionOperandKind {
+  NAS_CONDITION_OPERAND_KIND_UNSPECIFIED = 0;
+  // Boolean flag supplied by the caller through a stable context key, for
+  // example "ue_requests_5gsm_capability". The flag is not inferable from the
+  // wire and must never default to true/false silently.
+  NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG = 1;
+  // Value of a field (sibling or named message) compared with integer_values
+  // or enum_values.
+  NAS_CONDITION_OPERAND_KIND_FIELD_VALUE = 2;
+  // Presence of a field: PRESENT / ABSENT.
+  NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE = 3;
+  // Direction of the message that carries the field.
+  NAS_CONDITION_OPERAND_KIND_MESSAGE_DIRECTION = 4;
+  // The preceding sibling element of the list field has the discriminator
+  // value in integer_values (used for sequence pairing).
+  NAS_CONDITION_OPERAND_KIND_SEQUENCE_PREDECESSOR = 5;
+  // The following sibling element of the list field has the discriminator
+  // value in integer_values.
+  NAS_CONDITION_OPERAND_KIND_SEQUENCE_SUCCESSOR = 6;
+}
+
+// Comparison operator of a condition operand. PRESENT/ABSENT apply to
+// FIELD_PRESENCE; IN/NOT_IN apply to value and sequence operands; IS_TRUE /
+// IS_FALSE apply to CONTEXT_FLAG. Bits 1..N of integer_values are the compared
+// set for IN / NOT_IN.
+enum NasConditionOperator {
+  NAS_CONDITION_OPERATOR_UNSPECIFIED = 0;
+  NAS_CONDITION_OPERATOR_IS_TRUE = 1;
+  NAS_CONDITION_OPERATOR_IS_FALSE = 2;
+  NAS_CONDITION_OPERATOR_EQUALS = 3;
+  NAS_CONDITION_OPERATOR_NOT_EQUALS = 4;
+  NAS_CONDITION_OPERATOR_IN = 5;
+  NAS_CONDITION_OPERATOR_NOT_IN = 6;
+  NAS_CONDITION_OPERATOR_PRESENT = 7;
+  NAS_CONDITION_OPERATOR_ABSENT = 8;
+}
+
+// Reference to a field by message and field name. When message is empty the
+// referencing message is used.
+message NasFieldReference {
+  string message = 1;
+  string field = 2;
+}
+
+// One leaf predicate of a condition.
+message NasConditionOperand {
+  NasConditionOperandKind kind = 1;
+  NasConditionOperator operator = 2;
+  // Stable context key for CONTEXT_FLAG. The context key namespace is part of
+  // the Schema contract; an engine that does not know the key must fail.
+  string context_key = 3;
+  // Field read by FIELD_VALUE / FIELD_PRESENCE / SEQUENCE_* operands.
+  NasFieldReference field = 4;
+  // Compared values: numeric fields, discriminator values and enum numbers.
+  repeated int64 integer_values = 5;
+  // Compared values as enum value names; validated against the field enum.
+  repeated string enum_values = 6;
+  // Message directions compared by MESSAGE_DIRECTION.
+  repeated NasMessageDirection directions = 7;
+}
+
+message NasConditionExpression {
+  oneof node {
+    NasConditionOperand operand = 1;
+    NasConditionAllOf all_of = 2;
+    NasConditionAnyOf any_of = 3;
+    NasConditionExpression not = 4;
+  }
+}
+
+message NasConditionAllOf {
+  repeated NasConditionExpression operands = 1;
+}
+
+message NasConditionAnyOf {
+  repeated NasConditionExpression operands = 1;
+}
+
+// One bound target field of a conditional rule. A rule may bind several
+// fields (for example the two halves of a presence pairing); the binding whose
+// field equals the field that carries condition_rule_id applies.
+message NasConditionBinding {
+  NasFieldReference field = 1;
+  NasConditionExpression expression = 2;
+  NasConditionScope scope = 3;
+  // Documentation only; never parsed.
+  optional string note = 4;
+}
+
+message NasConditionRule {
+  repeated NasConditionBinding bindings = 1;
+  // Documentation of the external context keys used by the bindings; never
+  // parsed to derive a predicate.
+  optional string context_description = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Machine-interpretable element wire layout.
+//
+// The steps describe the exact order and framing of the octets of one list
+// element or one IE value part. Field steps are resolved against the element
+// message's field options (bit coordinates, format, length rules); the layout
+// never restates field metadata. A consumer walks the steps in order.
+// ---------------------------------------------------------------------------
+
+enum NasLayoutStepKind {
+  NAS_LAYOUT_STEP_KIND_UNSPECIFIED = 0;
+  // Fixed unmodelled octets (reserved or constant). `octets` is the width.
+  NAS_LAYOUT_STEP_KIND_FIXED_OCTETS = 1;
+  // A modelled field of the element message, emitted at this position.
+  NAS_LAYOUT_STEP_KIND_FIELD = 2;
+  // A length indicator inside the element; measures what the referenced
+  // length-derivation rule declares.
+  NAS_LAYOUT_STEP_KIND_LENGTH_FIELD = 3;
+  // A discriminator octet written immediately before the selected oneof
+  // member, carrying the member's (nas).discriminator value.
+  NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET = 4;
+  // Encode the selected member of a oneof. The member is selected by the
+  // documented discriminator source. The member value is encoded by its own
+  // element layout rule when it has one, else by its field order.
+  NAS_LAYOUT_STEP_KIND_ONE_OF_VARIANT = 5;
+  // A repeated list of elements; `field` names the repeated field,
+  // `element_layout_rule_id` its element framing and `termination` states how
+  // the list ends.
+  NAS_LAYOUT_STEP_KIND_REPEATED_ELEMENT = 6;
+  // A nested block of steps gated by a condition rule.
+  NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK = 7;
+  // End of the element; no octets are written. Used to make the terminal
+  // boundary explicit in layouts that are consumed by a parent.
+  NAS_LAYOUT_STEP_KIND_END = 8;
+  // A payload framed by a delegated-structure rule (another specification
+  // owns the contents; the NAS descriptor still owns the boundary).
+  NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD = 9;
+}
+
+// How a repeated element list terminates.
+enum NasLayoutTermination {
+  NAS_LAYOUT_TERMINATION_UNSPECIFIED = 0;
+  // The list ends when the enclosing element/container ends.
+  NAS_LAYOUT_TERMINATION_CONTAINER_END = 1;
+  // The list ends after the number of elements given by the count rule.
+  NAS_LAYOUT_TERMINATION_ELEMENT_COUNT = 2;
+  // The list ends before a unit whose first terminator_width_octets-octet
+  // value equals one of terminator_values. The marker is not consumed by this
+  // list.
+  NAS_LAYOUT_TERMINATION_NEXT_MARKER = 3;
+}
+
+message NasLayoutStep {
+  // Stable step identifier inside the layout rule.
+  string id = 1;
+  NasLayoutStepKind kind = 2;
+  string field = 3;
+  // Width in octets for FIXED_OCTETS.
+  uint32 octets = 4;
+  // Length-field width for LENGTH_FIELD; the length-derivation rule is
+  // authoritative when both are present.
+  NasLengthIndicator length_width = 5;
+  string length_derivation_rule_id = 6;
+  string element_layout_rule_id = 7;
+  string count_rule_id = 8;
+  // Condition for CONDITIONAL_BLOCK. Conditional field presence inside a
+  // layout step is carried by the field's own condition_rule_id; both are
+  // allowed and must agree where they overlap.
+  string condition_rule_id = 9;
+  repeated NasLayoutStep steps = 10;
+  NasLayoutTermination termination = 11;
+  repeated uint32 terminator_values = 12;
+  uint32 terminator_width_octets = 13;
+  // FIELD step: sibling field that carries the encoded octet count of this
+  // field's value (for length-delimited bytes fields without their own length
+  // rule).
+  optional string length_from_field = 15;
+  // ONE_OF_VARIANT step: the selected member shares the discriminator octet
+  // (type 1 embedded IE, where the value occupies a half octet).
+  optional bool shares_discriminator_octet = 16;
+  // DELEGATED_PAYLOAD step: delegated-structure rule that frames the payload.
+  optional string delegation_rule_id = 17;
+  // Documentation only; never parsed.
+  optional string notes = 14;
+}
+
+message NasElementLayoutRule {
+  // Fully qualified ProtoBuf message name of the element this layout encodes.
+  string element_message = 1;
+  repeated NasLayoutStep steps = 2;
+}
+
+// ---------------------------------------------------------------------------
+// Machine-interpretable placement of fields with a variable octet offset.
+// ---------------------------------------------------------------------------
+
+enum NasPlacementKind {
+  NAS_PLACEMENT_KIND_UNSPECIFIED = 0;
+  // Trailer octet(s) that follow a variable-length block of the element.
+  NAS_PLACEMENT_KIND_TRAILER_AFTER_BLOCK = 1;
+  // A field placed at a fixed offset from the start of the element.
+  NAS_PLACEMENT_KIND_ABSOLUTE_OFFSET = 2;
+}
+
+message NasPlacementSegment {
+  // 1-based trailer segment index.
+  uint32 segment = 1;
+  // Fields carried by this segment. Several fields sharing one octet have the
+  // same segment and bit coordinates in their own field options.
+  repeated NasFieldReference fields = 2;
+  // When true the segment shares its octet with the previous segment.
+  bool shares_octet_with_previous = 3;
+  optional string notes = 4;
+}
+
+message NasPlacementRule {
+  NasPlacementKind kind = 1;
+  // Block after which the trailer follows (field or oneof name).
+  string after_block = 2;
+  repeated NasPlacementSegment segments = 3;
+}
+
+// ---------------------------------------------------------------------------
+// Machine-interpretable counts of repeated lists.
+// ---------------------------------------------------------------------------
+
+// How the encoded count value is obtained.
+enum NasCountSource {
+  NAS_COUNT_SOURCE_UNSPECIFIED = 0;
+  // A constant value.
+  NAS_COUNT_SOURCE_CONSTANT = 1;
+  // The number of encoded elements of the bound list.
+  NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT = 2;
+}
+
+message NasCountCase {
+  // Values of the discriminator field (integer or enum) that select this case.
+  repeated int64 when_value = 1;
+  repeated string when_enum_value = 2;
+  NasCountSource source = 3;
+  uint32 constant = 4;
+  // Case-specific repeated list, overriding the rule-level list.
+  optional NasFieldReference list_field = 5;
+}
+
+message NasCountRule {
+  // The count field.
+  NasFieldReference count_field = 1;
+  // The repeated list field the count applies to.
+  NasFieldReference list_field = 2;
+  // Default derivation when no case matches.
+  NasCountSource default_source = 3;
+  uint32 default_constant = 4;
+  // Discriminator that selects a special case (for example a QoS rule
+  // operation code). Empty when every count is the encoded element count.
+  NasFieldReference discriminator_field = 5;
+  repeated NasCountCase cases = 6;
+  uint32 min_count = 7;
+  uint32 max_count = 8;
+}
+
+// ---------------------------------------------------------------------------
+// Machine-interpretable derived lengths.
+// ---------------------------------------------------------------------------
+
+enum NasLengthMeasure {
+  NAS_LENGTH_MEASURE_UNSPECIFIED = 0;
+  // The octets that follow the length field inside the same element.
+  NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT = 1;
+  // The octets of the named field's encoded value.
+  NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS = 2;
+  // A constant number of octets.
+  NAS_LENGTH_MEASURE_CONSTANT_OCTETS = 3;
+}
+
+message NasLengthDerivationCase {
+  string discriminator_field = 1;
+  repeated int64 when_value = 2;
+  repeated string when_enum_value = 3;
+  NasLengthMeasure measure = 4;
+  uint32 constant_octets = 5;
+}
+
+message NasLengthDerivationRule {
+  // The derived length field.
+  NasFieldReference length_field = 1;
+  // Default measurement.
+  NasLengthMeasure default_measure = 2;
+  // Field measured when measure is NAMED_FIELD_OCTETS.
+  NasFieldReference measured_field = 3;
+  // Discriminator that selects a special case.
+  NasFieldReference discriminator_field = 4;
+  repeated NasLengthDerivationCase cases = 5;
+  // Length-field width rule when the width is dynamic.
+  string length_width_rule_id = 6;
+  bool includes_length_field_itself = 7;
+}
+
+// ---------------------------------------------------------------------------
+// Cross-field consistency rules.
+// ---------------------------------------------------------------------------
+
+enum NasConsistencyKind {
+  NAS_CONSISTENCY_KIND_UNSPECIFIED = 0;
+  // If the first discriminator value appears in a repeated list, the second
+  // must appear immediately after it (and the other way round for 1:1 pairs).
+  NAS_CONSISTENCY_KIND_SEQUENCE_PAIRING = 1;
+  // The bound fields are either all present or all absent.
+  NAS_CONSISTENCY_KIND_PRESENCE_PAIRING = 2;
+  // At most one of the bound fields may be present.
+  NAS_CONSISTENCY_KIND_MUTUAL_EXCLUSION = 3;
+}
+
+message NasSequencePairing {
+  // Repeated list in which the pairing applies.
+  NasFieldReference list_field = 1;
+  // Discriminator field inside one list element.
+  string discriminator_field = 2;
+  repeated int64 first_values = 3;
+  repeated int64 second_values = 4;
+  // True when the pair is one-to-one (each first is followed by exactly one
+  // second and vice versa).
+  bool one_to_one = 5;
+  // True when the pair must be adjacent in the encoded order.
+  bool adjacent = 6;
+}
+
+message NasConsistencyRule {
+  NasConsistencyKind kind = 1;
+  // Fields bound to the rule (target field first where meaningful).
+  repeated NasFieldReference fields = 2;
+  optional NasSequencePairing sequence_pairing = 3;
+  optional string note = 4;
+}
+
+// ---------------------------------------------------------------------------
+// Delegated structures.
+// ---------------------------------------------------------------------------
+
+enum NasDelegationBoundary {
+  NAS_DELEGATION_BOUNDARY_UNSPECIFIED = 0;
+  // The payload is delimited by a length field of the NAS element.
+  NAS_DELEGATION_BOUNDARY_LENGTH_DELIMITED = 1;
+  // The payload is the remaining octets of the NAS element/container.
+  NAS_DELEGATION_BOUNDARY_ENCLOSING_REMAINING = 2;
+  // The payload has a fixed octet width declared here.
+  NAS_DELEGATION_BOUNDARY_FIXED_OCTETS = 3;
+  // The payload width is one of a closed set of fixed widths.
+  NAS_DELEGATION_BOUNDARY_VARIANT_OCTETS = 4;
+}
+
+message NasDelegatedRule {
+  // Specification that owns the payload structure.
+  string specification = 1;
+  string clause = 2;
+  optional string table = 3;
+  NasDelegationBoundary boundary = 4;
+  uint32 fixed_octets = 5;
+  repeated uint32 variant_octets = 6;
+  // True when the value domain (not the NAS framing) is owned by the other
+  // specification.
+  bool value_domain_delegated = 7;
+  // True when the NAS descriptor fully determines where the delegated payload
+  // starts and ends. False records an explicit framing gap.
+  bool boundary_known = 8;
+  // Where the NAS-level boundary fact comes from (clause/figure).
+  optional string boundary_spec_ref = 9;
+  optional string note = 10;
+}
+
+// One rule of a schema rule registry.
+message NasRuleDefinition {
+  // Stable rule identifier referenced from (nas).condition_rule_id,
+  // (nas).element_layout_rule_id, (nas).placement_rule_id,
+  // (nas).length_width_rule_id or (nas).alternate_iei.condition_rule_id.
+  string id = 1;
+  NasRuleKind kind = 2;
+  // Normative reference(s), including specification version and clause.
+  string spec_ref = 3;
+  // Human-readable summary. Documentation only: a consumer must not parse it.
+  string summary = 4;
+  // Structured payload for kind NAS_RULE_KIND_LENGTH_WIDTH.
+  optional NasLengthWidthRule length_width = 5;
+  // Structured payload for kind NAS_RULE_KIND_ALTERNATE_IEI.
+  optional NasAlternateIeiRule alternate_iei = 6;
+  // Structured payload for kind NAS_RULE_KIND_CONDITIONAL.
+  optional NasConditionRule condition = 7;
+  // Structured payload for kind NAS_RULE_KIND_ELEMENT_LAYOUT.
+  optional NasElementLayoutRule element_layout = 8;
+  // Structured payload for kind NAS_RULE_KIND_PLACEMENT.
+  optional NasPlacementRule placement = 9;
+  // Structured payload for kind NAS_RULE_KIND_COUNT.
+  optional NasCountRule count = 10;
+  // Structured payload for kind NAS_RULE_KIND_LENGTH_DERIVATION.
+  optional NasLengthDerivationRule length_derivation = 11;
+  // Structured payload for kind NAS_RULE_KIND_CONSISTENCY.
+  optional NasConsistencyRule consistency = 12;
+  // Structured payload for kind NAS_RULE_KIND_DELEGATED_STRUCTURE.
+  optional NasDelegatedRule delegated = 13;
+  // Executability classification of this rule. A registry that does not
+  // classify a rule as executable (with or without context) or delegated with a
+  // known boundary is not ready for a Codec Engine, and a strict engine must
+  // fail closed instead of guessing.
+  NasRuleReadiness readiness = 14;
+  // Documentation for the readiness classification; never parsed.
+  optional string readiness_note = 15;
+}
+
+// How a strict validator must treat a recorded specification conflict.
+enum NasSpecConflictTreatment {
+  NAS_SPEC_CONFLICT_TREATMENT_UNSPECIFIED = 0;
+  // The schema value is an unconditional normative conclusion; a validator may
+  // enforce it.
+  NAS_SPEC_CONFLICT_TREATMENT_ENFORCE = 1;
+  // The schema value follows one part of the specification while another part
+  // contradicts it. A strict validator must NOT report the value as an
+  // unconditional normative conclusion until the conflict is resolved.
+  NAS_SPEC_CONFLICT_TREATMENT_DO_NOT_ENFORCE_PENDING_REVIEW = 2;
+  // The specification part recorded under `table`/`figure` is authoritative for
+  // this schema and the clause text is treated as editorial.
+  NAS_SPEC_CONFLICT_TREATMENT_SCHEMA_FOLLOWS_TABLE = 3;
+}
+
+// Structured record of one specification contradiction that affects encoding.
+// A contradiction recorded here is evidence, not a licence to repair the
+// specification silently: the schema records what it encodes and how a
+// validator must treat the disputed value.
+message NasSpecConflict {
+  // Stable identifier of the conflict.
+  string id = 1;
+  // Clause that makes one assertion.
+  string clause = 2;
+  // What the clause asserts, stated as a normative fact.
+  string clause_assertion = 3;
+  // Table/figure that makes the other assertion.
+  string table = 4;
+  // What the table/figure asserts, stated as a normative fact.
+  string table_assertion = 5;
+  // What this schema encodes and why.
+  string schema_resolution = 6;
+  // How a strict validator must treat the disputed value.
+  NasSpecConflictTreatment validator_treatment = 7;
+  // Stable rule ids affected by this conflict. A strict validator resolves each
+  // id, checks that the rule is used in the information element that records the
+  // conflict (or in a message reachable from it), and checks that the rule
+  // readiness agrees with validator_treatment: an INCOMPLETE rule must be paired
+  // with a fail-closed treatment, never with ENFORCE. A non-forward-compatibility
+  // INCOMPLETE rule must be named by at least one recorded conflict so the gap is
+  // traceable rather than hidden.
+  repeated string rule_ids = 8;
+}
+
+// ---------------------------------------------------------------------------
+// Metadata messages.
+// ---------------------------------------------------------------------------
+
+// Metadata for one field. Used on message header fields, on information
+// element carrying fields of a message, and on fields of an information
+// element value part (bit fields, nested lists, conditional fields).
+message NasFieldMetadata {
+  // Information element identifier, if the occurrence has one. Absent for
+  // mandatory/imperative fields. The IEI is never used as a ProtoBuf field
+  // number; field numbers are a separate, ABI-stable namespace.
+  optional uint32 iei = 1;
+
+  // Width of the IEI in bits: 8 for normal IEIs, 4 for type 1 IEs whose IEI is
+  // a half octet (TS 24.007 clause 11.2.1.1.3).
+  optional uint32 iei_width_bits = 2;
+
+  // Encoding format of this occurrence inside the containing message.
+  NasIeFormat format = 3;
+
+  // IE category of this occurrence (TS 24.007 clause 11.2.1.1.4).
+  NasIeCategory category = 4;
+
+  // Presence of this occurrence.
+  NasIePresence presence = 5;
+
+  // Position of this field/IE in the canonical encoding order. 1-based.
+  optional uint32 encoding_order = 6;
+
+  // Length indicator width between IEI and value part, if any.
+  NasLengthIndicator length_indicator = 7;
+
+  // Minimum/maximum length of the value part in octets. These carry the
+  // normative IE length bounds (which include the IEI and LI) after removing
+  // the IEI and length indicator octets.
+  optional uint32 value_min_octets = 8;
+  optional uint32 value_max_octets = 9;
+
+  // Bit position of a bit-level field, following the TS 24.007 clause 11.2.1.1
+  // field mapping used by this schema:
+  //
+  //   * bit_octet is the 1-based octet inside the value part where the field
+  //     starts;
+  //   * bit_msb is the 1-based bit number (1 = least significant bit of the
+  //     octet, 8 = most significant bit) of the field's most significant bit
+  //     within that first octet; when omitted it defaults to bit 8;
+  //   * bit_width is the field width in bits. Bits are consumed from the most
+  //     significant bit towards bit 1 of the first octet and then from bit 8
+  //     towards bit 1 of every following octet. A field may therefore span
+  //     several octets (for example the 20-bit IPv6 flow label, the 12-bit
+  //     VLAN VID, or a 16-bit length/value field); bit_width is not limited to
+  //     one octet.
+  //
+  // For type 1 IEs whose value part is a half octet, bit_octet is 1 and bits are
+  // counted inside the half octet value. When variable_position is true,
+  // bit_octet is relative to the first octet of the field itself (for example
+  // the QoS rule trailer octet), not to the start of the enclosing value part.
+  optional uint32 bit_octet = 10;
+  optional uint32 bit_msb = 11;
+  optional uint32 bit_width = 12;
+
+  // Normative references.
+  optional string spec_clause = 13;
+  optional string spec_table = 14;
+
+  // Conditional presence rule: stable identifier plus normative reference.
+  // Every identifier used anywhere in this package must be declared in the
+  // embedded rule registry. A consumer resolves the identifier; the ProtoBuf
+  // schema never embeds executable logic.
+  optional string condition_rule_id = 15;
+  optional string condition_spec_ref = 16;
+
+  // Repetition rule for the field/IE.
+  NasIeRepetition repetition = 17;
+
+  // Layout rule for list elements whose framing is not a plain length prefix
+  // immediately followed by the element value (for example QoS rules carry
+  // identity and length octets inside the element). Stable identifier declared
+  // in the embedded registry together with the normative reference.
+  optional string element_layout_rule_id = 18;
+
+  // Field whose numeric value equals the number of encoded list elements, when
+  // the specification encodes an explicit count. Stable field name in the same
+  // message.
+  optional string count_source_field = 19;
+
+  // Provenance of the value: "wire" (decoded from octets), "derived" (the codec
+  // computes it from the structure, e.g. length indicators and counts) or
+  // "delegated" (value structure is defined by another specification and is
+  // carried as typed octets).
+  optional string value_source = 20;
+
+  // Specification that owns the value structure when value_source is
+  // "delegated".
+  optional string spec_delegation = 21;
+
+  // Discriminator value carried on the wire for the oneof member.
+  optional uint32 discriminator = 22;
+
+  // Interpretation of the discriminator value.
+  NasDiscriminatorKind discriminator_kind = 23;
+
+  // True when the field position is not a fixed octet offset (for example a
+  // trailer octet that follows a variable-length list). The consumer must
+  // follow placement_rule_id / encoding_order rather than bit_octet.
+  optional bool variable_position = 24;
+
+  // Stable placement rule identifier for fields whose octet offset is
+  // variable.
+  optional string placement_rule_id = 25;
+
+  // Free-form note; must not add normative semantics that are absent from the
+  // referenced specification. Never parse this field to derive an encoding
+  // rule.
+  optional string notes = 26;
+
+  // Numeric value range of a field, independent of its octet length. Used for
+  // fields whose valid value domain is narrower than their carrier width, e.g.
+  // the maximum number of supported packet filters (17..1024), MAX_CID
+  // (1..16383), QFI (1..63), and packet filter counts (0..15).
+  optional uint64 value_min = 27;
+  optional uint64 value_max = 28;
+
+  // Width in bits when the value occupies a half octet (type 1 IEs whose value
+  // shares one octet with the IEI). For normal octet-aligned fields this is
+  // absent; value_min_octets/value_max_octets remain the octet bounds.
+  optional uint32 value_bits = 29;
+
+  // Stable identifier of the length-field width rule that governs this field.
+  // The rule is registered with kind NAS_RULE_KIND_LENGTH_WIDTH and carries
+  // the structured default width and per-discriminator/direction cases. This
+  // is independent of condition_rule_id (presence) and must not be derived from
+  // a summary or from the field name.
+  optional string length_width_rule_id = 30;
+
+  // Alternate IEIs accepted for this same occurrence in this message. The IEI
+  // mapping itself is structured; the referenced rule explains when the
+  // alternate codepoint is accepted.
+  repeated NasAlternateIei alternate_iei = 31;
+
+  // Where a oneof discriminator value comes from.
+  NasDiscriminatorSourceKind discriminator_source_kind = 32;
+  // Field that carries the discriminator (sibling field name, or ancestor
+  // field name for NAS_DISCRIMINATOR_SOURCE_KIND_ANCESTOR_FIELD).
+  optional string discriminator_source_field = 33;
+  // Fully qualified ProtoBuf message name that declares
+  // discriminator_source_field when it is not the message that contains the
+  // oneof member.
+  optional string discriminator_source_message = 34;
+
+  // Stable identifier of the count rule that binds this count field to the
+  // repeated list it counts (kind NAS_RULE_KIND_COUNT). Applies to the count
+  // field itself; the encoded value is derived, never inferred from a note.
+  optional string count_rule_id = 35;
+
+  // Stable identifier of the length-derivation rule that states what this
+  // derived length field measures (kind NAS_RULE_KIND_LENGTH_DERIVATION).
+  optional string length_derivation_rule_id = 36;
+
+  // Stable identifier of the delegated-structure rule for a value whose
+  // payload structure is owned by another specification
+  // (kind NAS_RULE_KIND_DELEGATED_STRUCTURE). The rule states whether the NAS
+  // framing boundary is fully known.
+  optional string delegation_rule_id = 37;
+
+  // Stable identifier of a cross-field consistency rule attached to this
+  // field or repeated list (kind NAS_RULE_KIND_CONSISTENCY).
+  optional string consistency_rule_id = 38;
+
+  // True when the field is decoder-side evidence and is never encoded on the
+  // NAS wire (for example the forward-compatibility collection of unknown
+  // information elements). A codec consumer must not emit it.
+  optional bool decoder_only = 39;
+}
+
+// A bit region of a message value part that is not represented by a modelled
+// field: spare/reserved bits, or fixed extension bits. The engine must write
+// the declared value on encode and must accept (or validate) it on decode.
+// Coordinates follow the same TS 24.007 mapping as (nas).bit_octet /
+// bit_msb / bit_width. A fixed region is a single-octet bit range: bit_msb and
+// bit_width must keep it inside one octet (bit_width <= bit_msb), so a reserved
+// run that spans octets is declared as one region per octet.
+message NasFixedBitRegion {
+  // 1-based octet offset inside the message value part.
+  uint32 bit_octet = 1;
+  // 1-based most significant bit (1 = least significant bit of the octet).
+  uint32 bit_msb = 2;
+  uint32 bit_width = 3;
+  // Fixed encoded value of the region.
+  uint64 value = 4;
+  optional string spec_ref = 5;
+  // Documentation only; never parsed.
+  optional string notes = 6;
+}
+
+// Wire-level metadata for any message (IE value part, list element or nested
+// component) that is not derived from its modelled fields.
+message NasMessageWireMetadata {
+  repeated NasFixedBitRegion fixed_bit_regions = 1;
+  // Absolute value-part width in octets when the message has one.
+  optional uint32 value_octets = 2;
+  // Documentation only; never parsed.
+  optional string notes = 3;
+  // Stable identifier of the element-layout rule for this message's encoded
+  // value (kind NAS_RULE_KIND_ELEMENT_LAYOUT). Used by layouts that encode this
+  // message as a nested member.
+  optional string layout_rule_id = 4;
+}
+
+// Metadata for a message that represents one information element value part.
+message NasIeMetadata {
+  // 3GPP name of the information element.
+  string name = 1;
+
+  // Normative specification and exact version.
+  string specification = 2;
+
+  // Defining clause of the information element.
+  string clause = 3;
+
+  // Defining table/figure, if any.
+  optional string table = 4;
+
+  // Normative value-part length bounds in octets.
+  optional uint32 value_min_octets = 5;
+  optional uint32 value_max_octets = 6;
+
+  // Repetition rule inside a message. TS 24.501 clause 9.1.1 forbids repeated
+  // occurrences unless the message description explicitly allows them.
+  NasIeRepetition repetition = 7;
+
+  // Where the value structure is defined when it is delegated to another
+  // specification (e.g. TS 24.008 clause 10.5.6.3A for ePCO). Empty when the
+  // structure is fully modelled here.
+  optional string definition_source = 8;
+
+  // Free-form note. Used to record specification defects or editorial
+  // inconsistencies that affect the encoding.
+  optional string notes = 9;
+
+  // Structured records of specification contradictions that affect encoding.
+  repeated NasSpecConflict spec_conflicts = 10;
+
+  // Stable identifier of the element-layout rule for the whole value part of
+  // this IE (kind NAS_RULE_KIND_ELEMENT_LAYOUT). Used when the value part is a
+  // container whose sub-blocks are not driven by one single repeated field
+  // (for example ePCO, Service-level-AA container).
+  optional string value_layout_rule_id = 11;
+}
+
+// Metadata for a NAS message (the top-level L3 message).
+message NasMessageMetadata {
+  string name = 1;
+  string specification = 2;
+  string clause = 3;
+  optional string table = 4;
+  uint32 message_type_code = 5;
+  uint32 extended_protocol_discriminator = 6;
+  string direction = 7;
+  string significance = 8;
+  // Information element counts of table 8.3.7.1.1, including the four header
+  // fields as mandatory information elements.
+  uint32 mandatory_ie_count = 9;
+  uint32 optional_ie_count = 10;
+  string schema_version = 11;
+  // ABI policy for ProtoBuf field numbers.
+  string field_number_policy = 12;
+  optional string notes = 13;
+  // Explicit ProtoBuf presence policy for the mandatory header fields. The
+  // four header fields are plain proto3 scalars (implicit presence, no
+  // has_presence). A 5GSM header field is always present on the wire, so there
+  // is no absent-versus-default distinction at message level. A codec consumer
+  // must therefore encode all four header fields from this metadata and must
+  // never use ProtoBuf presence or the default value to decide whether to emit
+  // them. A validator that needs absence signalling for header fields must not
+  // exist in this schema version.
+  optional string mandatory_header_presence_policy = 14;
+}
+
+// Metadata for a .proto file.
+message NasFileMetadata {
+  string schema_version = 1;
+  string specification = 2;
+  string schema_identity = 3;
+  string field_number_policy = 4;
+  string iei_mapping_policy = 5;
+  optional string notes = 6;
+  // Version of the embedded rule registry. It changes whenever a rule is added,
+  // removed, renamed or re-kinded. An engine build accepts only the registry
+  // versions whose vocabulary it implements; see the engine LoadOptions.
+  uint32 rules_registry_version = 7;
+  // Description of the embedded rule registry.
+  string rules_registry_description = 8;
+  // The complete rule registry. Serialized into the FileDescriptorSet through
+  // this file option, so a consumer needs no side-car rule file.
+  repeated NasRuleDefinition rules = 9;
+  // Optional policy statement for the descriptor-set identity record. A digest
+  // is never stored inside the descriptor it covers; callers that need to pin
+  // the canonical descriptor bytes supply the expected SHA-256 to the engine.
+  optional string descriptor_identity_policy = 10;
+}
+
+// ---------------------------------------------------------------------------
+// Custom option extensions.
+// ---------------------------------------------------------------------------
+
+extend google.protobuf.FileOptions {
+  NasFileMetadata nas_file = 52210;
+}
+
+extend google.protobuf.MessageOptions {
+  NasIeMetadata nas_ie = 52211;
+  NasMessageMetadata nas_message = 52212;
+  NasMessageWireMetadata nas_wire = 52214;
+}
+
+extend google.protobuf.FieldOptions {
+  NasFieldMetadata nas = 52213;
+}
+// ---------------------------------------------------------------------------
+// Authoring a schema with this contract
+//
+// A schema imports this contract, marks its message-level metadata with
+// (nas_message), its information-element value structures with (nas_ie), its
+// value wire metadata with (nas_wire), its fields with (nas), and declares
+// every rule it references in the file option of the schema file itself:
+//
+//   import "nascodec/v1/nas_options.proto";
+//
+//   option (nascodec.v1.nas_file) = {
+//     schema_version: "1.0.0"
+//     specification: "<the specification the schema follows>"
+//     schema_identity: "<stable identity of this schema>"
+//     rules_registry_version: 1
+//     rules {
+//       id: "R-EXAMPLE"
+//       kind: NAS_RULE_KIND_CONDITIONAL
+//       readiness: NAS_RULE_READINESS_EXECUTABLE
+//       condition { ... }
+//     }
+//   };
+//
+// Compile the schema with --include_imports so that the FileDescriptorSet also
+// contains this contract and google/protobuf/descriptor.proto. The engine
+// resolves all option extension descriptors from the descriptor set it is
+// given, so it never needs generated Go code for a schema.
+// ---------------------------------------------------------------------------

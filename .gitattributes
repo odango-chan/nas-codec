@@ -1,0 +1,7 @@
+# Normalize text to LF so the committed descriptor sets stay byte-stable and
+# the proto/Go sources do not churn on Windows checkouts.
+* text=auto eol=lf
+
+# Binary artifacts: never normalize or merge.
+*.pb binary
+*.descriptor.pb binary
