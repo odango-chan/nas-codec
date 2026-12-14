@@ -1,0 +1,8 @@
+# Build artifacts and local work
+*.test
+*.out
+coverage.txt
+coverage.html
+.DS_Store
+.idea/
+.vscode/
