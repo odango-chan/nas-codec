@@ -1,0 +1,118 @@
+# Custom options contract
+
+The public contract is [`contracts/nascodec/v1/nas_options.proto`](../contracts/nascodec/v1/nas_options.proto).
+It is a Protocol Buffers file that declares custom options for
+`google.protobuf.FileOptions`, `MessageOptions` and `FieldOptions`. A schema that
+imports it describes both a protocol model (its messages and enums) and the NAS
+wire facts that Protocol Buffers itself cannot express.
+
+The contract is versioned with its package path (`nascodec.v1`). Extension
+numbers 52210–52214 are stable:
+
+| Extension | Extends | Payload |
+|---|---|---|
+| `nascodec.v1.nas_file` | `google.protobuf.FileOptions` | `NasFileMetadata`: schema version, specification, identity, policies and the embedded rule registry. |
+| `nascodec.v1.nas_message` | `google.protobuf.MessageOptions` | `NasMessageMetadata`: message name, EPD, message type, direction, IE counts. |
+| `nascodec.v1.nas_ie` | `google.protobuf.MessageOptions` | `NasIeMetadata`: IE value-structure metadata. |
+| `nascodec.v1.nas_wire` | `google.protobuf.MessageOptions` | `NasMessageWireMetadata`: fixed bit regions, value width, value layout rule. |
+| `nascodec.v1.nas` | `google.protobuf.FieldOptions` | `NasFieldMetadata`: IEI/format/presence, bit coordinates, rules and references. |
+
+## What a schema must declare
+
+- One file option `(nascodec.v1.nas_file)` on the schema file that carries rules.
+  It must set `schema_version`, `rules_registry_version` and, for every rule
+  referenced by a `*_rule_id` option, a matching `NasRuleDefinition` in `rules`.
+  `schema_version` is the caller's own schema version; the engine does not pin
+  one. `rules_registry_version` must be `1` unless a future engine build
+  explicitly accepts another version.
+- One `(nascodec.v1.nas_message)` option per top-level NAS message, declaring its
+  EPD and message type code. The message's mandatory header must contain an enum
+  field whose enum declares that message type code; the engine derives the
+  message-type selector from that metadata.
+- `(nascodec.v1.nas_ie)` / `(nascodec.v1.nas_wire)` on information-element value
+  messages and other value structures when their layout is not derived from the
+  field plan.
+- `(nascodec.v1.nas)` on every header field, IE-carrying field and value field.
+
+## Compilation
+
+```sh
+protoc -I path/to/nas-codec/contracts -I path/to/your/schema \
+  --include_imports --descriptor_set_out=schema.descriptor.pb schema.proto
+```
+
+`--include_imports` is mandatory: the engine resolves the option extension
+descriptors and `google/protobuf/descriptor.proto` from the descriptor set it is
+given, so it never compiles a schema into Go. A descriptor set without the
+contract file is rejected (`INVALID_DESCRIPTOR`).
+
+## Non-inference rule
+
+The engine reads only typed option fields and the structured rule payloads. It
+never derives an encoding fact from a ProtoBuf field name, from a rule `summary`,
+from `readiness_note`, or from free-form `notes`. Those fields are documentation.
+
+## Executable subset
+
+The engine build in this repository implements the following declarations. A
+declaration outside this set fails closed when an operation needs it, with
+`UNSUPPORTED_RULE`, `UNSUPPORTED_FORMAT`, `INCOMPLETE_RULE` or
+`DELEGATION_REQUIRED`.
+
+| Area | Executable |
+|---|---|
+| Message dispatch | EPD group + message-type selector derived from header metadata. |
+| IE framing | V (header), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. |
+| Value layout | Field plan by `bit_octet`/`bit_msb`/`bit_width`, multi-octet bit fields, fixed bit regions, value ranges, optional byte fields with a known delegation boundary. |
+| Repeated lists in a value part | Element layout rule plus optional `count_source_field` / `ENCODED_ELEMENT_COUNT` count rule. |
+| Element layout steps | `FIELD`, `LENGTH_FIELD` (followed by `ONE_OF_VARIANT`), `ONE_OF_VARIANT` (sibling-field discriminator), `REPEATED_ELEMENT` (`ELEMENT_COUNT` or `CONTAINER_END`), `CONDITIONAL_BLOCK` (decode), `FIXED_OCTETS`, `END`. |
+| Rule kinds | `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`, `DELEGATED_STRUCTURE` with a known boundary. |
+| Condition operands | `CONTEXT_FLAG`, `FIELD_VALUE`, `FIELD_PRESENCE`, `MESSAGE_DIRECTION`; `all_of`, `any_of`, `not`. |
+| Delegated boundaries | `LENGTH_DELIMITED`, `ENCLOSING_REMAINING`, `FIXED_OCTETS`, `VARIANT_OCTETS` (payload carried as `bytes`). |
+
+Declared but **not** executable in this engine build (fail closed):
+
+- `NAS_RULE_KIND_ALTERNATE_IEI`: alternate codepoints are recognized only to
+  reject them explicitly; primary codepoints work normally.
+- `NAS_RULE_KIND_PLACEMENT`, `NAS_RULE_KIND_LENGTH_WIDTH`,
+  `NAS_RULE_KIND_CONSISTENCY`.
+- `NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET`,
+  `NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD`, termination `NEXT_MARKER`.
+- Condition operands `SEQUENCE_PREDECESSOR`, `SEQUENCE_SUCCESSOR`, and field
+  references into another message.
+- Any rule with `readiness = NAS_RULE_READINESS_INCOMPLETE`.
+- IE formats `LV`, `LV_E`, `T`; string-typed value fields.
+
+`NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT` rules are executable only when the
+caller supplies the declared `context_key` in `DecodeOptions.Context` /
+`EncodeOptions.Context`. A missing key is `MISSING_CONTEXT`; a false value where
+inclusion is required is `CONDITION_VIOLATION`.
+
+## Descriptor and schema identity
+
+- The engine has **no default descriptor digest** and **no default schema
+  version**. `LoadOptions.ExpectedSHA256` pins bytes when supplied; otherwise the
+  digest is computed and reported by `Schema.DescriptorSHA256` but not checked.
+- `LoadOptions.SupportedSchemaVersions` restricts the declared schema version.
+  When empty, any version declared consistently by the schema files is accepted,
+  because the version belongs to the caller's schema.
+- `LoadOptions.SupportedRegistryVersions` defaults to
+  `ContractRulesRegistryVersion` (currently `1`). A different embedded registry
+  version is rejected unless the caller explicitly accepts it.
+- A loaded `Schema` is immutable and safe for concurrent use. Derived caches are
+  populated during `Load`.
+
+## Toolchain used for the committed fixtures
+
+| Item | Value |
+|---|---|
+| `protoc` | libprotoc 37.0 |
+| Descriptor flags | `--include_imports` |
+| Imports | `google/protobuf/descriptor.proto` (third-party, see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)) |
+| Fixture source | [`testdata/schema/example.proto`](../testdata/schema/example.proto) (original, synthetic, non-normative) |
+| Fixture descriptor | [`testdata/schema/example.descriptor.pb`](../testdata/schema/example.descriptor.pb) |
+| Generator | [`scripts/gen-test-fixture.sh`](../scripts/gen-test-fixture.sh) |
+
+The synthetic fixture is not a NAS schema. It invents one EPD (0x7E), two
+message types (0xE1, 0xE2) and ten information elements to exercise the engine;
+it must not be cited as evidence of 3GPP conformance.
