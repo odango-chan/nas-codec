@@ -289,6 +289,12 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 	}
 	seenRule := map[string]bool{}
 	seenMsg := map[protoreflect.FullName]bool{}
+	// layoutVisiting tracks the element-layout rules on the active walk path;
+	// layoutVisited tracks fully walked rules. A rule is legitimately reusable
+	// across layouts, so only re-entering a rule that is still on the active
+	// path is a cycle.
+	layoutVisiting := map[string]bool{}
+	layoutVisited := map[string]bool{}
 	var out []*Rule
 	addRule := func(r *Rule) {
 		if r == nil || seenRule[r.ID] {
@@ -352,10 +358,27 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 		if rule == nil || rule.ElementLayout == nil {
 			return nil
 		}
+		// A fully walked rule is legitimate reuse: its whole reachable rule set
+		// was already collected, so walking it again adds nothing. Re-entering a
+		// rule that is still on the active path is a reference cycle; recursing
+		// would never terminate, so the descriptor set is rejected.
+		if layoutVisited[rule.ID] {
+			return nil
+		}
+		if layoutVisiting[rule.ID] {
+			return &Error{Code: ErrInvalidDescriptor, RuleID: rule.ID, RuleKind: describeRuleKind(rule.Kind), Offset: -1,
+				Message: "element layout rule participates in a reference cycle"}
+		}
+		layoutVisiting[rule.ID] = true
 		// A layout program is executable only when every rule it references
 		// resolves. The error must not be dropped: a partial rule set would let
 		// checkIEExecutable accept a structure the interpreter cannot execute.
-		return walkSteps(rule.ElementLayout.Steps)
+		if err := walkSteps(rule.ElementLayout.Steps); err != nil {
+			return err
+		}
+		delete(layoutVisiting, rule.ID)
+		layoutVisited[rule.ID] = true
+		return nil
 	}
 	walkMessage = func(desc protoreflect.MessageDescriptor) error {
 		if seenMsg[desc.FullName()] {

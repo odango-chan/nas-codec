@@ -153,29 +153,43 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 	if err := s.buildMessages(); err != nil {
 		return nil, err
 	}
-	s.prewarmRuleCaches()
+	if err := s.prewarmRuleCaches(); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
 // prewarmRuleCaches populates the derived per-message rule caches while Load is
 // still the only owner of the Schema. Decode and Encode never mutate the Schema,
-// so a loaded Schema is safe for concurrent use. Errors are deliberately
-// ignored here: a rule that cannot be interpreted fails closed only when an
-// operation actually needs it.
-func (s *Schema) prewarmRuleCaches() {
-	var walk func(messages protoreflect.MessageDescriptors)
-	walk = func(messages protoreflect.MessageDescriptors) {
+// so a loaded Schema is safe for concurrent use.
+//
+// Prewarming also validates every rule reference the interpreter can reach, so a
+// structurally invalid descriptor set (a missing or wrong-kind nested rule
+// reference, or an element-layout reference cycle) is rejected here with
+// ErrInvalidDescriptor instead of being discovered by the first Decode or Encode
+// call.
+func (s *Schema) prewarmRuleCaches() error {
+	var walk func(messages protoreflect.MessageDescriptors) error
+	walk = func(messages protoreflect.MessageDescriptors) error {
 		for i := 0; i < messages.Len(); i++ {
 			message := messages.Get(i)
-			_, _ = s.ieRules(message)
+			if _, err := s.ieRules(message); err != nil {
+				return err
+			}
 			if message.Messages().Len() > 0 {
-				walk(message.Messages())
+				if err := walk(message.Messages()); err != nil {
+					return err
+				}
 			}
 		}
+		return nil
 	}
 	for _, file := range s.allFiles() {
-		walk(file.Messages())
+		if err := walk(file.Messages()); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // DescriptorSHA256 returns the SHA-256 of the loaded descriptor set bytes,
