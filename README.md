@@ -256,6 +256,7 @@ descriptor is generated at test time by
 generates the descriptor before running tests. Toolchain and schema provenance
 are recorded in [`docs/contract.md`](docs/contract.md) and
 [`examples/newnas/README.md`](examples/newnas/README.md).
+
 ## Licensing and provenance
 
 Repository code and the public options contract are released under the

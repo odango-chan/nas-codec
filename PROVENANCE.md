@@ -190,7 +190,7 @@ specification text; the NewNAS example is not protocol-conformance evidence.
   `google/protobuf/descriptor.proto`.
 - The NewNAS example descriptor is generated in CI from the example-local
   `.proto` files and is not committed.
-- No full 3GPP NAS schema, full CA descriptor, 3GPP golden vector, oracle,
+- No full 3GPP NAS message/IE schema or complete CA descriptor, 3GPP golden vector, oracle,
   evidence bundle or raw pcap is present. The only protocol-specific materials
   are the NewNAS Draft example, its example-local rule subset and the single
   UERANSIM implementation-output vector documented above.
