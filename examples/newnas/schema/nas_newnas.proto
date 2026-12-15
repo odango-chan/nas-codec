@@ -146,11 +146,12 @@ message NewNasUlCooperation {
     encoding_order: 7
     length_indicator: NAS_LENGTH_INDICATOR_TWO_OCTETS
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    value_min_octets: 10
     condition_rule_id: "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED"
     condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
     value_source: "wire"
     spec_clause: "4.5"
-    notes: "Optional IE allowed with Message ID 0x02. Presence requirement and protocol-level maximum remain open under OI-01/OI-07."
+    notes: "Optional IE allowed with Message ID 0x02. If present, it contains one or more Entry structures (minimum 10 octets). IE presence requirement and protocol-level maximum remain open under OI-01/OI-07."
   }];
 }
 
@@ -244,10 +245,12 @@ message NewNasDlCooperation {
     encoding_order: 6
     length_indicator: NAS_LENGTH_INDICATOR_TWO_OCTETS
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    value_min_octets: 10
     condition_rule_id: "R-NEWNAS-DL-AP-CONTAINER-IE-ALLOWED"
     condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
     value_source: "wire"
     spec_clause: "4.5"
+    notes: "Optional IE allowed with Message ID 0x02. If present, it contains one or more Entry structures (minimum 10 octets); IE presence remains optional."
   }];
 }
 
@@ -336,7 +339,7 @@ message NewNasApContainer {
     table: "AP Container"
     value_layout_rule_id: "R-NEWNAS-AP-CONTAINER-LAYOUT"
     repetition: NAS_IE_REPETITION_NOT_REPEATED
-    notes: "The IE value is one or more concatenated Entry structures, delimited by the enclosing TLV-E length. Protocol-level maximum and empty-payload legality remain open."
+    notes: "The IE value contains one or more concatenated Entry structures, delimited by the enclosing TLV-E length. An encoded container is at least 10 octets; protocol-level maximum and empty application-payload legality remain open."
   };
   repeated NewNasApContainerEntry entries = 1 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V

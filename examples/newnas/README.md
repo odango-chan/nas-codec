@@ -9,9 +9,9 @@ This directory is a self-contained, schema-driven example for the project-owned
 
 - `schema/nas_newnas.proto`: the NewNAS UL/DL message and IE schema from the
   source snapshot recorded in [provenance.json](provenance.json). The example
-  corrects one common-type import and removes redundant bit coordinates from
-  the eight full-octet V-framed header fields; message, IE and wire-value
-  definitions are otherwise unchanged.
+  corrects one common-type import, removes redundant bit coordinates from the
+  eight full-octet V-framed header fields, and adds a 10-octet minimum for a
+  present UL/DL AP Container IE so at least one complete Entry is required.
 - `schema/nas_newnas_common.proto`: a minimal example-local dependency containing
   only the `ExtendedProtocolDiscriminator` enum used by NewNAS. The enum is
   extracted from the source `nas_5gsm_common.proto`; unrelated 5GSM common enums
@@ -52,9 +52,17 @@ It checks the UL message type, Message ID, AP Container entry type and length,
 PTI, payload ID, flags, fragment offset, selected `intent` variant and opaque
 payload bytes. The encoded NAS-PDU must be byte-for-byte identical to the input.
 
-Negative tests mutate or truncate that same real vector to check fail-closed
-length handling. Those negative cases are derived mutations, not additional
-captured vectors.
+A separate test covers the documented DL AP Container example in the handoff's
+Appendix B.2 with the same Decode → field assertions → Encode byte-equality
+check. It is explicitly a documented example, not an implementation-output
+vector or capture.
+
+Negative tests mutate or truncate the real UL vector and verify that empty UL
+and DL AP Container values are rejected. An AP Container IE is optional at the
+message level, but when present its value must contain at least one complete
+Entry (minimum 10 octets). Header-only UL/DL messages remain valid when the
+optional AP Container IE is absent. These cases are derived tests, not
+additional captured vectors.
 
 ## Security boundary
 

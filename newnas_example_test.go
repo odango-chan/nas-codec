@@ -9,6 +9,7 @@ import (
 
 	nascodec "github.com/odango-chan/nas-codec"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/dynamicpb"
 )
 
 type newNASExampleManifest struct {
@@ -210,6 +211,192 @@ func TestNewNASExampleRejectsEntryLengthBeyondContainer(t *testing.T) {
 	if _, err := schema.Decode(wire, nascodec.DecodeOptions{}); err == nil {
 		t.Fatal("entry length exceeding the AP Container boundary unexpectedly decoded")
 	}
+}
+
+// TestNewNASExampleRejectsEmptyAPContainer verifies that an AP Container IE,
+// when present, contains at least one complete Entry in both directions.
+func TestNewNASExampleRejectsEmptyAPContainer(t *testing.T) {
+	schema, _ := loadNewNASExample(t)
+	cases := []struct {
+		name        string
+		fullName    protoreflect.FullName
+		messageType uint32
+		wireHex     string
+	}{
+		{
+			name:        "UL",
+			fullName:    "ca.protocol.nas.v1.NewNasUlCooperation",
+			messageType: 0xE1,
+			wireHex:     "7E00E102710000",
+		},
+		{
+			name:        "DL",
+			fullName:    "ca.protocol.nas.v1.NewNasDlCooperation",
+			messageType: 0xE2,
+			wireHex:     "7E00E202710000",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name+"/decode", func(t *testing.T) {
+			wire, err := hex.DecodeString(tc.wireHex)
+			if err != nil {
+				t.Fatalf("decode empty-container vector: %v", err)
+			}
+			if _, err := schema.Decode(wire, nascodec.DecodeOptions{}); !nascodec.IsCode(err, nascodec.ErrInvalidLength) {
+				t.Fatalf("Decode error = %v, want INVALID_LENGTH", err)
+			}
+		})
+
+		t.Run(tc.name+"/encode", func(t *testing.T) {
+			message := newEmptyNewNASMessage(t, schema, tc.fullName, tc.messageType)
+			if _, err := schema.Encode(message, nascodec.EncodeOptions{}); !nascodec.IsCode(err, nascodec.ErrInvalidLength) {
+				t.Fatalf("Encode error = %v, want INVALID_LENGTH", err)
+			}
+		})
+	}
+}
+
+// TestNewNASExampleKeepsAPContainerOptionalWhenAbsent ensures the minimum
+// applies only when the optional AP Container IE is present.
+func TestNewNASExampleKeepsAPContainerOptionalWhenAbsent(t *testing.T) {
+	schema, _ := loadNewNASExample(t)
+	vectors := []struct {
+		name string
+		wire string
+	}{
+		{name: "UL", wire: "7E00E102"},
+		{name: "DL", wire: "7E00E202"},
+	}
+
+	for _, vector := range vectors {
+		t.Run(vector.name, func(t *testing.T) {
+			wire, err := hex.DecodeString(vector.wire)
+			if err != nil {
+				t.Fatalf("decode header-only message: %v", err)
+			}
+			decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
+			if err != nil {
+				t.Fatalf("decode message without optional AP Container: %v", err)
+			}
+			field := decoded.Message.ProtoReflect().Descriptor().Fields().ByName("ap_container")
+			if field == nil || decoded.Message.ProtoReflect().Has(field) {
+				t.Fatal("optional AP Container IE unexpectedly has presence")
+			}
+			encoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
+			if err != nil {
+				t.Fatalf("encode message without optional AP Container: %v", err)
+			}
+			if !bytes.Equal(encoded, wire) {
+				t.Fatalf("header-only round trip mismatch: got %x, want %x", encoded, wire)
+			}
+		})
+	}
+}
+
+// TestNewNASExampleDocumentedDLExampleRoundTrip covers the DL byte example in
+// the NewNAS handoff's Appendix B.2. It is a documented example, not a captured
+// or implementation-output vector.
+func TestNewNASExampleDocumentedDLExampleRoundTrip(t *testing.T) {
+	schema, _ := loadNewNASExample(t)
+	wire, err := hex.DecodeString("7E00E20271000C100000080100010200004F4B")
+	if err != nil {
+		t.Fatalf("decode documented DL example hex: %v", err)
+	}
+
+	decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
+	if err != nil {
+		t.Fatalf("decode documented DL example: %v", err)
+	}
+	if got, want := decoded.MessageType.Meta.Name, "DL COOPERATION"; got != want {
+		t.Fatalf("message name = %q, want %q", got, want)
+	}
+
+	message := decoded.Message.ProtoReflect()
+	assertUintField(t, message, "message_id", 2, true)
+	containerField := message.Descriptor().Fields().ByName("ap_container")
+	if containerField == nil || !message.Has(containerField) {
+		t.Fatal("DL AP Container IE is absent")
+	}
+	container := message.Get(containerField).Message()
+	entriesField := container.Descriptor().Fields().ByName("entries")
+	if entriesField == nil || !entriesField.IsList() {
+		t.Fatal("AP Container entries is not a repeated field")
+	}
+	entries := container.Get(entriesField).List()
+	if entries.Len() != 1 {
+		t.Fatalf("DL entry count = %d, want 1", entries.Len())
+	}
+
+	entry := entries.Get(0).Message()
+	assertUintField(t, entry, "entry_type", 0x1000, true)
+	assertUintField(t, entry, "entry_length", 8, false)
+	bodyOneof := entry.Descriptor().Oneofs().ByName("body")
+	if bodyOneof == nil {
+		t.Fatal("AP Container Entry body oneof is missing")
+	}
+	selected := entry.WhichOneof(bodyOneof)
+	if selected == nil || selected.Name() != "error" {
+		t.Fatalf("selected body = %v, want error", selected)
+	}
+	body := entry.Get(selected).Message()
+	assertUintField(t, body, "pti", 1, false)
+	assertUintField(t, body, "payload_id", 1, false)
+	assertUintField(t, body, "flags", 2, false)
+	assertUintField(t, body, "fragment_offset", 0, false)
+	payloadField := body.Descriptor().Fields().ByName("payload")
+	if payloadField == nil {
+		t.Fatal("opaque payload field is missing")
+	}
+	if got, want := body.Get(payloadField).Bytes(), []byte("OK"); !bytes.Equal(got, want) {
+		t.Fatalf("DL payload = %x, want %x", got, want)
+	}
+
+	encoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
+	if err != nil {
+		t.Fatalf("encode documented DL example: %v", err)
+	}
+	if !bytes.Equal(encoded, wire) {
+		t.Fatalf("documented DL round trip mismatch:\n got %x\nwant %x", encoded, wire)
+	}
+}
+
+func newEmptyNewNASMessage(t *testing.T, schema *nascodec.Schema, fullName protoreflect.FullName, messageType uint32) *dynamicpb.Message {
+	t.Helper()
+	messageTypeDescriptor, ok := schema.MessageByFullName(fullName)
+	if !ok {
+		t.Fatalf("NAS message %q is not declared by the descriptor", fullName)
+	}
+	message := dynamicpb.NewMessage(messageTypeDescriptor.Desc)
+
+	setEnum := func(name protoreflect.Name, value uint32) {
+		t.Helper()
+		field := message.Descriptor().Fields().ByName(name)
+		if field == nil || field.Kind() != protoreflect.EnumKind {
+			t.Fatalf("header field %q is missing or is not an enum", name)
+		}
+		message.Set(field, protoreflect.ValueOfEnum(protoreflect.EnumNumber(value)))
+	}
+	setUint := func(name protoreflect.Name, value uint32) {
+		t.Helper()
+		field := message.Descriptor().Fields().ByName(name)
+		if field == nil || field.Kind() != protoreflect.Uint32Kind {
+			t.Fatalf("header field %q is missing or is not uint32", name)
+		}
+		message.Set(field, protoreflect.ValueOfUint32(value))
+	}
+
+	setEnum("extended_protocol_discriminator", 0x7E)
+	setUint("security_header_octet", 0)
+	setEnum("message_type", messageType)
+	setEnum("message_id", 2)
+
+	containerField := message.Descriptor().Fields().ByName("ap_container")
+	if containerField == nil || containerField.Kind() != protoreflect.MessageKind {
+		t.Fatal("AP Container message field is missing")
+	}
+	message.Mutable(containerField).Message()
+	return message
 }
 
 func assertUintField(t *testing.T, message protoreflect.Message, name protoreflect.Name, want uint32, enum bool) {

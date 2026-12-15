@@ -16,10 +16,11 @@
       "nas_newnas.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_newnas.proto",
         "source_blob_sha": "bc47ab713f127986477ccb962677c5d18ed218ca",
-        "migration": "source copy with two schema-compatibility corrections: import ExtendedProtocolDiscriminator from example-local nas_newnas_common.proto (the enum is defined in source nas_5gsm_common.proto), and omit redundant bit coordinates from the eight full-octet V-framed header fields. Message, IE and wire-value definitions are unchanged.",
+        "migration": "source copy with two schema-compatibility corrections and one explicit wire-length guard: import ExtendedProtocolDiscriminator from example-local nas_newnas_common.proto (the enum is defined in source nas_5gsm_common.proto), omit redundant bit coordinates from the eight full-octet V-framed header fields, and require a present UL/DL AP Container value to be at least 10 octets (one minimum Entry).",
         "example_adjustments": [
           "Replaced the source import nas_5gmm_common.proto with example-local nas_newnas_common.proto, which contains only the ExtendedProtocolDiscriminator enum extracted from source nas_5gsm_common.proto.",
-          "Removed bit_octet/bit_msb/bit_width coordinates from the four mandatory V-framed header octets in each UL/DL message; sequential V framing and one-octet widths remain unchanged."
+          "Removed bit_octet/bit_msb/bit_width coordinates from the four mandatory V-framed header octets in each UL/DL message; sequential V framing and one-octet widths remain unchanged.",
+          "Added value_min_octets: 10 to both UL and DL AP Container IE field options. The IE remains optional; when present, its value must contain at least one complete 10-octet minimum Entry. This uses the generic field-level length validation contract and does not add NewNAS-specific Codec code."
         ]
       },
       "nas_newnas_rules.proto": {
@@ -61,5 +62,12 @@
     "kind": "actual UERANSIM 3.2.6 NAS-library implementation output; not a pcap capture",
     "plain_hex": "7E00E10271000F0100000B01000102000068656C6C6F",
     "payload": "hello"
+  },
+  "documented_example": {
+    "source_artifact": "粘贴的文本 (1)(20261215-014439).txt",
+    "source_section": "Appendix B.2",
+    "kind": "documented DL AP Container example; not a capture or implementation-output vector",
+    "plain_hex": "7E00E20271000C100000080100010200004F4B",
+    "purpose": "Decode/Encode byte-equality regression test for the documented DL direction"
   }
 }
