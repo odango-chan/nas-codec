@@ -112,14 +112,19 @@ Why this is publishable here:
 - `nas_newnas.proto` is based on
   `packages/ca/protocol/nas/v1/nas_newnas.proto` (source blob
   `bc47ab713f127986477ccb962677c5d18ed218ca`). Two schema-compatibility
-  corrections are applied without changing message, IE or wire-value
-  definitions:
+  corrections and one explicit value-boundary guard are applied:
   1. The source import of `nas_5gmm_common.proto` is replaced with the
      example-local `nas_newnas_common.proto`, which extracts only the
      `ExtendedProtocolDiscriminator` enum from source `nas_5gsm_common.proto`.
   2. Redundant `bit_octet`, `bit_msb` and `bit_width` coordinates are
      removed from the four full-octet V-framed header fields in each UL/DL
      message. Their sequential V framing and one-octet widths remain unchanged.
+  3. Both UL and DL AP Container occurrence fields declare
+     `value_min_octets: 10`. The bound applies to the IE value after removing
+     the IEI and two-octet length indicator: one Entry has a four-octet
+     type/length header and a six-octet fixed body. The IE itself remains
+     optional; the unresolved presence requirement, maximum and empty
+     application-payload legality remain open under OI-01/OI-07/OI-05.
 - `nas_newnas_common.proto` contains only the `ExtendedProtocolDiscriminator`
   enum extracted from source `nas_5gsm_common.proto` (source blob
   `84245f49f0a8b0cf03f690d63817e9b6c018f10a`). Other 5GSM common enums are
@@ -133,12 +138,18 @@ Why this is publishable here:
 - The public options contract is the existing repository file
   `contracts/nascodec/v1/nas_options.proto` (blob
   `980ac6ee2d41fd0dc58e201324fed2cbfd9683b2`).
-- The only positive wire vector included is the actual UL Cooperation output
-  from the UERANSIM 3.2.6 NAS-library self-test, recorded in the project
+- The only implementation-output vector in
+  `examples/newnas/testdata/real-vectors.json` is the actual UL Cooperation
+  output from the UERANSIM 3.2.6 NAS-library self-test, recorded in the project
   implementation handoff `粘贴的文本 (1)(20261215-014439).txt`, §9.5:
   `7E00E10271000F0100000B01000102000068656C6C6F`. It is a plain
   implementation-output vector with a dummy `hello` payload, not a pcap
   capture.
+- A separate regression test also uses the documented DL AP Container example
+  from the same handoff's Appendix B.2:
+  `7E00E20271000C100000080100010200004F4B`. This is a documented example,
+  not a capture or implementation-output vector, and is not added to the
+  implementation-output vector manifest.
 - The handoff names additional pcap and JSON vector artifacts, but those files
   were not present in the accessible source repository or file library during
   this change. They are not fabricated, reconstructed from field tables or
@@ -163,10 +174,11 @@ unresolved, or they are project-specific rather than part of a neutral engine.
 
 Because of these exclusions, the generic regression suite remains an
 **independent regression for the codec engine**, not a 3GPP conformance suite.
-The repository now also contains one vendor-specific NewNAS Draft example and
-one actual UERANSIM implementation-output vector. It contains no 3GPP standard
-NAS schema, raw packet capture, subscriber data, security material or
-specification text; the NewNAS example is not protocol-conformance evidence.
+The repository now also contains one vendor-specific NewNAS Draft example,
+one actual UERANSIM implementation-output vector, and one documented DL example
+used as a regression fixture. It contains no 3GPP standard NAS schema, raw
+packet capture, subscriber data, security material or specification text; the
+NewNAS example is not protocol-conformance evidence.
 
 ## Third-party material in this repository
 
