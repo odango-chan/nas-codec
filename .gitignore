@@ -8,3 +8,6 @@ coverage.html
 .vscode/
 coverage.out
 coverage
+
+# Generated NewNAS example descriptor (recreated by scripts/gen-newnas-fixture.sh)
+examples/newnas/schema/newnas.descriptor.pb

@@ -1,0 +1,38 @@
+{
+  "schema": {
+    "name": "NewNAS 6G UL/DL Cooperation Protocol v0.5",
+    "status": "vendor-specific Draft; not a 3GPP standard",
+    "schema_version": "2.2.0",
+    "rules_registry_version": 1
+  },
+  "vectors": [
+    {
+      "id": "ueransim-3.2.6-ul-ap-container-intent",
+      "kind": "implementation-output",
+      "capture": false,
+      "direction": "UE_TO_AMF",
+      "source": {
+        "artifact": "UERANSIM NewNAS implementation handoff",
+        "section": "9.5",
+        "date": "2026-12-15",
+        "producer": "UERANSIM 3.2.6 NAS library",
+        "description": "Actual UL Cooperation bytes emitted by the NAS library self-test; this is a real implementation output, not a pcap capture."
+      },
+      "plain_hex": "7E00E10271000F0100000B01000102000068656C6C6F",
+      "expected_message": "UL COOPERATION",
+      "expected_message_type": 225,
+      "expected_message_id": 2,
+      "entry": {
+        "count": 1,
+        "type": 256,
+        "length": 11,
+        "pti": 1,
+        "payload_id": 1,
+        "flags": 2,
+        "fragment_offset": 0,
+        "oneof_member": "intent",
+        "payload_hex": "68656c6c6f"
+      }
+    }
+  ]
+}

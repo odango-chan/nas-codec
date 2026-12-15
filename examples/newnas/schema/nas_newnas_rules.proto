@@ -1,0 +1,189 @@
+// Example-local NewNAS rule registry.
+// The eight structured payloads below are extracted without semantic changes
+// from the project-owned CA NAS registry snapshot recorded in provenance.json.
+// The example registry is version 1 so it is accepted by nas-codec's public
+// custom-options contract; the full CA registry is intentionally not bundled.
+
+syntax = "proto3";
+
+package ca.protocol.nas.v1;
+
+import "nascodec/v1/nas_options.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "2.2.0"
+  specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+  schema_identity: "ca.protocol.nas.v1.nas_newnas_rules"
+  field_number_policy: "field numbers are a stable ABI namespace; they are never derived from or changed with NAS IEIs"
+  iei_mapping_policy: "NAS IEIs are stored in field option (nas).iei only; a field number must never equal an IEI by construction"
+  rules_registry_version: 1
+  rules_registry_description: "Example-local registry containing only the eight NewNAS v0.5 rules referenced by nas_newnas.proto."
+    rules {
+      id: "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED"
+      kind: NAS_RULE_KIND_CONDITIONAL
+      spec_ref: "NewNAS Protocol v0.5 §3.3"
+      summary: "UL Message ID 0x01 allows UE Capability and OS Type IEs; their presence remains optional under OI-01."
+      readiness: NAS_RULE_READINESS_EXECUTABLE
+      condition {
+        context_description: "Known UL capability IEs are allowed only for Message ID 0x01; this rule does not require either IE to be present."
+        bindings {
+          field { message: "ca.protocol.nas.v1.NewNasUlCooperation" field: "ue_capability" }
+          expression {
+            operand {
+              kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+              operator: NAS_CONDITION_OPERATOR_EQUALS
+              field { message: "ca.protocol.nas.v1.NewNasUlCooperation" field: "message_id" }
+              integer_values: 1
+            }
+          }
+          scope: NAS_CONDITION_SCOPE_BOTH
+        }
+        bindings {
+          field { message: "ca.protocol.nas.v1.NewNasUlCooperation" field: "os_type" }
+          expression {
+            operand {
+              kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+              operator: NAS_CONDITION_OPERATOR_EQUALS
+              field { message: "ca.protocol.nas.v1.NewNasUlCooperation" field: "message_id" }
+              integer_values: 1
+            }
+          }
+          scope: NAS_CONDITION_SCOPE_BOTH
+        }
+      }
+    }
+    rules {
+      id: "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED"
+      kind: NAS_RULE_KIND_CONDITIONAL
+      spec_ref: "NewNAS Protocol v0.5 §3.3"
+      summary: "UL AP Container is allowed only for Message ID 0x02; its minimum presence requirement remains open under OI-01."
+      readiness: NAS_RULE_READINESS_EXECUTABLE
+      condition {
+        context_description: "The UL AP Container IE is associated with Message ID 0x02 but is not made mandatory."
+        bindings {
+          field { message: "ca.protocol.nas.v1.NewNasUlCooperation" field: "ap_container" }
+          expression {
+            operand {
+              kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+              operator: NAS_CONDITION_OPERATOR_EQUALS
+              field { message: "ca.protocol.nas.v1.NewNasUlCooperation" field: "message_id" }
+              integer_values: 2
+            }
+          }
+          scope: NAS_CONDITION_SCOPE_BOTH
+        }
+      }
+    }
+    rules {
+      id: "R-NEWNAS-DL-NETWORK-CAPABILITY-IE-ALLOWED"
+      kind: NAS_RULE_KIND_CONDITIONAL
+      spec_ref: "NewNAS Protocol v0.5 §3.3"
+      summary: "DL Network Capability is allowed only for Message ID 0x01; presence remains optional."
+      readiness: NAS_RULE_READINESS_EXECUTABLE
+      condition {
+        context_description: "The known DL Network Capability IE is associated with Message ID 0x01."
+        bindings {
+          field { message: "ca.protocol.nas.v1.NewNasDlCooperation" field: "network_capability" }
+          expression {
+            operand {
+              kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+              operator: NAS_CONDITION_OPERATOR_EQUALS
+              field { message: "ca.protocol.nas.v1.NewNasDlCooperation" field: "message_id" }
+              integer_values: 1
+            }
+          }
+          scope: NAS_CONDITION_SCOPE_BOTH
+        }
+      }
+    }
+    rules {
+      id: "R-NEWNAS-DL-AP-CONTAINER-IE-ALLOWED"
+      kind: NAS_RULE_KIND_CONDITIONAL
+      spec_ref: "NewNAS Protocol v0.5 §3.3"
+      summary: "DL AP Container is allowed only for Message ID 0x02; presence remains optional."
+      readiness: NAS_RULE_READINESS_EXECUTABLE
+      condition {
+        context_description: "The known DL AP Container IE is associated with Message ID 0x02."
+        bindings {
+          field { message: "ca.protocol.nas.v1.NewNasDlCooperation" field: "ap_container" }
+          expression {
+            operand {
+              kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+              operator: NAS_CONDITION_OPERATOR_EQUALS
+              field { message: "ca.protocol.nas.v1.NewNasDlCooperation" field: "message_id" }
+              integer_values: 2
+            }
+          }
+          scope: NAS_CONDITION_SCOPE_BOTH
+        }
+      }
+    }
+    rules {
+      id: "R-NEWNAS-AP-CONTAINER-LAYOUT"
+      kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+      spec_ref: "NewNAS Protocol v0.5 §4.5 and §5.1"
+      summary: "AP Container is a concatenation of Entry elements with no explicit count; consume entries until the enclosing TLV-E value ends."
+      readiness: NAS_RULE_READINESS_EXECUTABLE
+      element_layout {
+        element_message: "ca.protocol.nas.v1.NewNasApContainer"
+        steps {
+          id: "entries"
+          kind: NAS_LAYOUT_STEP_KIND_REPEATED_ELEMENT
+          field: "entries"
+          element_layout_rule_id: "R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT"
+          termination: NAS_LAYOUT_TERMINATION_CONTAINER_END
+        }
+        steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+      }
+    }
+    rules {
+      id: "R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT"
+      kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+      spec_ref: "NewNAS Protocol v0.5 §5.1"
+      summary: "Each Entry contains a 2-octet type, 2-octet length, then a length-delimited body selected by entry_type."
+      readiness: NAS_RULE_READINESS_EXECUTABLE
+      element_layout {
+        element_message: "ca.protocol.nas.v1.NewNasApContainerEntry"
+        steps { id: "entry_type" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "entry_type" }
+        steps {
+          id: "entry_length"
+          kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+          field: "entry_length"
+          length_width: NAS_LENGTH_INDICATOR_TWO_OCTETS
+          length_derivation_rule_id: "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH"
+        }
+        steps { id: "body" kind: NAS_LAYOUT_STEP_KIND_ONE_OF_VARIANT field: "body" }
+        steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+      }
+    }
+    rules {
+      id: "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH"
+      kind: NAS_RULE_KIND_LENGTH_DERIVATION
+      spec_ref: "NewNAS Protocol v0.5 §5.1"
+      summary: "Entry Length equals the following octets after the length field: PTI(1) + Payload ID(2) + Flags(1) + Fragment Offset(2) + Payload(N), or 6 + N."
+      readiness: NAS_RULE_READINESS_EXECUTABLE
+      length_derivation {
+        length_field {
+          message: "ca.protocol.nas.v1.NewNasApContainerEntry"
+          field: "entry_length"
+        }
+        default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+      }
+    }
+    rules {
+      id: "R-NEWNAS-APPLICATION-PAYLOAD"
+      kind: NAS_RULE_KIND_DELEGATED_STRUCTURE
+      spec_ref: "NewNAS Protocol v0.5 §5.1"
+      summary: "Application-defined INTENT, DIALOG, SERVICE and ERROR payload bytes are opaque to NAS Codec; the enclosing Entry Length bounds the payload."
+      readiness: NAS_RULE_READINESS_DELEGATED
+      delegated {
+        specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+        clause: "5.1"
+        boundary: NAS_DELEGATION_BOUNDARY_ENCLOSING_REMAINING
+        boundary_known: true
+        value_domain_delegated: true
+        boundary_spec_ref: "NewNAS v0.5 §5.1: entry_length bounds the six fixed body octets and the remaining opaque payload bytes."
+        note: "The NAS Codec does not interpret application payload semantics or impose UTF-8/JSON constraints."
+      }
+    }
+};

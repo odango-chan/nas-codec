@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package ca.protocol.nas.v1;
+
+// Extended protocol discriminator, TS 24.007 table 11.2.3.1.1A.1 /
+// TS 24.501 clause 9.2. Only the values needed by this message family are
+// enumerated; unknown values remain representable through the open enum.
+enum ExtendedProtocolDiscriminator {
+  EXTENDED_PROTOCOL_DISCRIMINATOR_UNSPECIFIED = 0;
+  EXTENDED_PROTOCOL_DISCRIMINATOR_5GSM = 0x2E;  // 46, 5GS session management
+  EXTENDED_PROTOCOL_DISCRIMINATOR_5GMM = 0x7E;  // 126, 5GS mobility management
+}

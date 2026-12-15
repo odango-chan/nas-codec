@@ -1,0 +1,73 @@
+{
+  "material": "NewNAS UL/DL Cooperation example",
+  "authorization": {
+    "date": "2026-12-15",
+    "basis": "Explicit project-owner instruction in the current conversation to place the real NewNAS schema directly in nas-codec's Example area.",
+    "scope": "Public example only; does not authorize bundling raw pcap captures, subscriber identifiers, keys, full 3GPP schemas or specification text. The example-local dependency contains only ExtendedProtocolDiscriminator; unrelated 5GSM common enums are excluded."
+  },
+  "schema": {
+    "specification": "NewNAS 6G UL/DL Cooperation Protocol v0.5",
+    "status": "vendor-specific Draft; not a 3GPP standard",
+    "schema_version": "2.2.0",
+    "source_repository": "odango-chan/ca-schemas",
+    "source_ref": "feat/newnas-real-vector-schema-20261215",
+    "source_commit": "b29c833f08218cb7d8f8616739a103a0f014f582",
+    "files": {
+      "nas_newnas.proto": {
+        "source_path": "packages/ca/protocol/nas/v1/nas_newnas.proto",
+        "source_blob_sha": "bc47ab713f127986477ccb962677c5d18ed218ca",
+        "migration": "source copy with two schema-compatibility corrections and one explicit wire-length guard: import ExtendedProtocolDiscriminator from example-local nas_newnas_common.proto (the enum is defined in source nas_5gsm_common.proto), omit redundant bit coordinates from the eight full-octet V-framed header fields, and require a present UL/DL AP Container value to be at least 10 octets (one minimum Entry).",
+        "example_adjustments": [
+          "Replaced the source import nas_5gmm_common.proto with example-local nas_newnas_common.proto, which contains only the ExtendedProtocolDiscriminator enum extracted from source nas_5gsm_common.proto.",
+          "Removed bit_octet/bit_msb/bit_width coordinates from the four mandatory V-framed header octets in each UL/DL message; sequential V framing and one-octet widths remain unchanged.",
+          "Added value_min_octets: 10 to both UL and DL AP Container IE field options. The IE remains optional; when present, its value must contain at least one complete 10-octet minimum Entry. This uses the generic field-level length validation contract and does not add NewNAS-specific Codec code."
+        ]
+      },
+      "nas_newnas_rules.proto": {
+        "source_path": "packages/ca/protocol/nas/v1/nas_rules.proto",
+        "source_blob_sha": "d86664687e408a6f127ccb673871c2a47c0e1112",
+        "migration": "example-local extraction of the eight R-NEWNAS-* structured rule payloads; full CA registry is not copied"
+      },
+      "nas_newnas_common.proto": {
+        "source_path": "packages/ca/protocol/nas/v1/nas_5gsm_common.proto",
+        "source_blob_sha": "84245f49f0a8b0cf03f690d63817e9b6c018f10a",
+        "migration": "minimal extraction of only the ExtendedProtocolDiscriminator enum used by NewNAS; unrelated 5GSM message-type, cause, QoS and other common enums are not included"
+      }
+    }
+  },
+  "public_contract": {
+    "repository": "odango-chan/nas-codec",
+    "path": "contracts/nascodec/v1/nas_options.proto",
+    "blob_sha": "980ac6ee2d41fd0dc58e201324fed2cbfd9683b2"
+  },
+  "example_registry": {
+    "version": 1,
+    "rule_ids": [
+      "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED",
+      "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED",
+      "R-NEWNAS-DL-NETWORK-CAPABILITY-IE-ALLOWED",
+      "R-NEWNAS-DL-AP-CONTAINER-IE-ALLOWED",
+      "R-NEWNAS-AP-CONTAINER-LAYOUT",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH",
+      "R-NEWNAS-APPLICATION-PAYLOAD"
+    ],
+    "note": "Version 1 is used for the compact example-local registry so the example is accepted by the current nas-codec contract. The source CA-wide registry is version 6 and is not bundled."
+  },
+  "vector": {
+    "file": "testdata/real-vectors.json",
+    "id": "ueransim-3.2.6-ul-ap-container-intent",
+    "source_artifact": "粘贴的文本 (1)(20261215-014439).txt",
+    "source_section": "9.5",
+    "kind": "actual UERANSIM 3.2.6 NAS-library implementation output; not a pcap capture",
+    "plain_hex": "7E00E10271000F0100000B01000102000068656C6C6F",
+    "payload": "hello"
+  },
+  "documented_example": {
+    "source_artifact": "粘贴的文本 (1)(20261215-014439).txt",
+    "source_section": "Appendix B.2",
+    "kind": "documented DL AP Container example; not a capture or implementation-output vector",
+    "plain_hex": "7E00E20271000C100000080100010200004F4B",
+    "purpose": "Decode/Encode byte-equality regression test for the documented DL direction"
+  }
+}
