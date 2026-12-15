@@ -9,8 +9,10 @@ This directory is a self-contained, schema-driven example for the project-owned
 
 - `schema/nas_newnas.proto`: the NewNAS UL/DL message and IE schema, copied
   byte-for-byte from the source snapshot recorded in [provenance.json](provenance.json).
-- `schema/nas_5gmm_common.proto`: the shared 5GMM EPD enum dependency required
-  by that schema, also copied byte-for-byte.
+- `schema/nas_5gsm_common.proto`: the shared NAS EPD enum dependency required
+  by that schema, copied byte-for-byte. The source NewNAS schema had an incorrect
+  import of `nas_5gmm_common.proto`; the EPD enum is actually defined here, so
+  the example corrects that import without changing any message or IE definition.
 - `schema/nas_newnas_rules.proto`: an example-local registry containing only
   the eight NewNAS rules referenced by `nas_newnas.proto`. The structured rule
   payloads are extracted without semantic changes from the source registry.

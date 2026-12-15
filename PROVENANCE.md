@@ -109,11 +109,14 @@ Why this is publishable here:
 - Source repository: `odango-chan/ca-schemas`; source branch:
   `feat/newnas-real-vector-schema-20261215`; source commit:
   `b29c833f08218cb7d8f8616739a103a0f014f582`.
-- `nas_newnas.proto` is copied byte-for-byte from
+- `nas_newnas.proto` is copied from
   `packages/ca/protocol/nas/v1/nas_newnas.proto` (source blob
-  `bc47ab713f127986477ccb962677c5d18ed218ca`).
-- `nas_5gmm_common.proto` is copied byte-for-byte as the shared 5GMM common
-  enum dependency (source blob `fcbfe72a437c2767a7ca2452e91e03bca1657e42`).
+  `bc47ab713f127986477ccb962677c5d18ed218ca`). One import is corrected:
+  the source file imported `nas_5gmm_common.proto`, but that file does not
+  define `ExtendedProtocolDiscriminator`; the actual enum is in
+  `nas_5gsm_common.proto`. No NewNAS message or IE definition is changed.
+- `nas_5gsm_common.proto` is copied byte-for-byte as the shared EPD enum
+  dependency (source blob `84245f49f0a8b0cf03f690d63817e9b6c018f10a`).
 - `nas_newnas_rules.proto` contains only the eight `R-NEWNAS-*` structured
   rule payloads extracted without semantic changes from the source
   `nas_rules.proto` (source blob

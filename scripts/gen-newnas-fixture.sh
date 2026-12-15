@@ -39,7 +39,7 @@ mkdir -p "$(dirname "$OUTPUT")"
   --proto_path="$INCLUDE_DIR" \
   --include_imports \
   --descriptor_set_out="$OUTPUT" \
-  nas_5gmm_common.proto \
+  nas_5gsm_common.proto \
   nas_newnas_rules.proto \
   nas_newnas.proto
 

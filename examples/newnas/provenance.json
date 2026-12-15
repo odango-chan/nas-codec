@@ -16,17 +16,17 @@
       "nas_newnas.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_newnas.proto",
         "source_blob_sha": "bc47ab713f127986477ccb962677c5d18ed218ca",
-        "migration": "byte-for-byte copy"
-      },
-      "nas_5gmm_common.proto": {
-        "source_path": "packages/ca/protocol/nas/v1/nas_5gmm_common.proto",
-        "source_blob_sha": "fcbfe72a437c2767a7ca2452e91e03bca1657e42",
-        "migration": "byte-for-byte copy; required shared EPD enum dependency"
+        "migration": "source copy with one import correction: nas_5gmm_common.proto -> nas_5gsm_common.proto; all NewNAS message and IE definitions are unchanged"
       },
       "nas_newnas_rules.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_rules.proto",
         "source_blob_sha": "d86664687e408a6f127ccb673871c2a47c0e1112",
         "migration": "example-local extraction of the eight R-NEWNAS-* structured rule payloads; full CA registry is not copied"
+      },
+      "nas_5gsm_common.proto": {
+        "source_path": "packages/ca/protocol/nas/v1/nas_5gsm_common.proto",
+        "source_blob_sha": "84245f49f0a8b0cf03f690d63817e9b6c018f10a",
+        "migration": "byte-for-byte copy; contains ExtendedProtocolDiscriminator, the actual shared EPD enum dependency"
       }
     }
   },
