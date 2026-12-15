@@ -14,7 +14,8 @@ It is an engineering provenance record. It is not legal advice.
 | Generic codec engine (`protocol/nasengine`) | `odango-chan/ca-client-tools`, PR #62, head `e3507b51274b94258cb7bbfb4a6511f6165a3b9b` | Original work by the copyright holder; relicensed here under 0BSD | Yes, adapted |
 | Multi-message genericity probe | `odango-chan/ca-client-tools`, PR #63, head `8e8a5bf51ac5178b98f3aa9d9d0c9dcc6874c379` | Original work by the copyright holder; relicensed here under 0BSD | Technique only, re-implemented against the synthetic fixture |
 | Custom options vocabulary | `odango-chan/ca-schemas`, PR #41, head `8972b905cb92c94d18e2f8cca81d332c867b244c`, file `packages/ca/protocol/nas/v1/nas_options.proto`, vocabulary portion only | Original expression by the copyright holder, with factual 3GPP references; relicensed here under 0BSD | Yes, renamed to `nascodec.v1`, registry instance removed |
-| NAS message/IE schema, embedded 101-rule registry, descriptor artifact, golden vectors, NAS 5GSM runtime helpers, OpenAMSM oracle tool, Free5GC mapping, generated Python | Same source PRs / branches | `ca-schemas` publishes no blanket license; its NAS package declares `rights_status: review-required`; derived 3GPP material and the OpenAMSM/Free5GC provenance chains are not cleared for relicensing here | **No** |
+| Full 3GPP NAS message/IE schemas, CA-wide rule registry, full descriptor artifacts, golden vectors, NAS runtime helpers, OpenAMSM oracle tool, Free5GC mapping, generated Python | Same source PRs / branches | Rights unresolved; the full schema package and derived artifacts remain excluded | **No** |
+| NewNAS v0.5 vendor-specific Draft schema and one UERANSIM implementation-output vector | `odango-chan/ca-schemas` branch `feat/newnas-real-vector-schema-20261215` at `b29c833f08218cb7d8f8616739a103a0f014f582`; UERANSIM handoff §9.5 | Original project-owner work; explicitly authorized by the owner for this public example on 2026-12-15; no 3GPP specification text is copied | Yes, example-only |
 
 ## Source detail
 
@@ -98,6 +99,42 @@ Why this is publishable here:
   factual references. No specification prose, table extract or figure is
   reproduced.
 
+
+### NewNAS example schema and vector
+
+- The example is included under explicit project-owner instruction dated
+  2026-12-15. The authorization is limited to the public example in
+  `examples/newnas`; it does not authorize raw pcap captures, subscriber
+  identifiers, keys, the full CA NAS registry or 3GPP specification text.
+- Source repository: `odango-chan/ca-schemas`; source branch:
+  `feat/newnas-real-vector-schema-20261215`; source commit:
+  `b29c833f08218cb7d8f8616739a103a0f014f582`.
+- `nas_newnas.proto` is copied byte-for-byte from
+  `packages/ca/protocol/nas/v1/nas_newnas.proto` (source blob
+  `bc47ab713f127986477ccb962677c5d18ed218ca`).
+- `nas_5gmm_common.proto` is copied byte-for-byte as the shared 5GMM common
+  enum dependency (source blob `fcbfe72a437c2767a7ca2452e91e03bca1657e42`).
+- `nas_newnas_rules.proto` contains only the eight `R-NEWNAS-*` structured
+  rule payloads extracted without semantic changes from the source
+  `nas_rules.proto` (source blob
+  `d86664687e408a6f127ccb673871c2a47c0e1112`). The example-local registry is
+  version 1 to match the current public codec contract; the full CA registry
+  version 6 and its other rules are not bundled.
+- The public options contract is the existing repository file
+  `contracts/nascodec/v1/nas_options.proto` (blob
+  `980ac6ee2d41fd0dc58e201324fed2cbfd9683b2`).
+- The only positive wire vector included is the actual UL Cooperation output
+  from the UERANSIM 3.2.6 NAS-library self-test, recorded in the project
+  implementation handoff `粘贴的文本 (1)(20261215-014439).txt`, §9.5:
+  `7E00E10271000F0100000B01000102000068656C6C6F`. It is a plain
+  implementation-output vector with a dummy `hello` payload, not a pcap
+  capture.
+- The handoff names additional pcap and JSON vector artifacts, but those files
+  were not present in the accessible source repository or file library during
+  this change. They are not fabricated, reconstructed from field tables or
+  bundled. The example descriptor is generated at test time and is not
+  committed.
+
 ## Deliberately not migrated
 
 The following materials are **not** in this repository. Their rights are
@@ -105,20 +142,21 @@ unresolved, or they are project-specific rather than part of a neutral engine.
 
 | Material | Why it is excluded |
 |---|---|
-| `ca-schemas` NAS schema protos (`nas_5gsm.proto`, `nas_5gsm_common.proto`, `nas_5gsm_ies.proto`) | Restricted schema package; `rights_status: review-required`; no relicensing authorization. The engine does not need any specific NAS schema. |
-| `evidence/nas_schema.descriptor.pb` and descriptor identity records | Compiled artifact of the restricted schema; not licensed for redistribution. |
-| Embedded rule registry / `conditional-rules.json` / evidence JSON / generated Python | Derived from the restricted schema and 3GPP tables; not cleared. |
-| Golden NAS wire vectors (`openAMSMVector`, `simpleVector`, `testdata/nas5gsm/openamsm-oracle/*`) | Tied to the restricted schema and to the OpenAMSM oracle provenance chain; not cleared for public redistribution. |
+| Remaining 3GPP TS 24.501 NAS schema protos (`nas_5gsm.proto`, `nas_5gmm.proto`, `nas_5gsm_ies.proto`, `nas_5gmm_ies.proto`, etc.) | Restricted full schema package; `rights_status: review-required`; no relicensing authorization. Only the `nas_5gmm_common.proto` dependency used by the NewNAS example is included under the explicit owner authorization above. |
+| Full CA `evidence/nas_schema.descriptor.pb` and descriptor identity records | Compiled artifact of the full restricted schema; not redistributed. The NewNAS example descriptor is generated from its example-local schema at test time and is not committed. |
+| Full CA embedded rule registry / `conditional-rules.json` / full-schema evidence JSON / generated Python | Derived from the restricted schema and 3GPP tables; not cleared. Only the eight NewNAS rules needed by the example are included in an example-local registry v1. |
+| 3GPP golden NAS wire vectors and raw packet captures | Tied to the restricted schema and external implementation/oracle provenance; not cleared for public redistribution. No raw pcap is included. The NewNAS example includes only the one UERANSIM output vector documented above. |
 | `tools/nas5gsm-oracle` (C oracle, shell runner) and its data | Third-party-derived test material; not needed by the generic engine. |
 | `protocol/nas5gsm` and `protocol/codec` packages | Project-specific 5GSM classifier/projection code, not the generic DescriptorSet-driven engine. |
 | Free5GC mapping files and Free5GC runtime references | Third-party identifiers and a NAS runtime dependency outside this library's scope. |
 | Engine tests and the descriptor-provisioning script/workflow | They depend on the restricted descriptor artifact; replaced by the synthetic regression suite and a self-contained CI. |
 
-Because of these exclusions, the migrated regression suite is an **independent
-regression for the generic engine**, not a 3GPP conformance suite. The synthetic
-fixture in `testdata/schema/example.proto` is original and explicitly
-non-normative. No real NAS message, capture or restricted schema is bundled, and
-nothing here should be read as protocol-conformance evidence.
+Because of these exclusions, the generic regression suite remains an
+**independent regression for the codec engine**, not a 3GPP conformance suite.
+The repository now also contains one vendor-specific NewNAS Draft example and
+one actual UERANSIM implementation-output vector. It contains no 3GPP standard
+NAS schema, raw packet capture, subscriber data, security material or
+specification text; the NewNAS example is not protocol-conformance evidence.
 
 ## Third-party material in this repository
 
@@ -129,18 +167,27 @@ nothing here should be read as protocol-conformance evidence.
   `--include_imports`; the engine resolves it from the set. That file is
   third-party material under the Protocol Buffers license, recorded in
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- `protoc` was used as a build-time tool to generate the committed fixture
-  descriptor set. It is not redistributed here.
+- `protoc` is used as a build-time tool to generate the committed synthetic
+  fixture descriptor and the NewNAS example descriptor generated in CI. The
+  compiler is not redistributed here.
 
 ## Verification performed for the migration
 
-- No `ca.protocol`, `ca-schemas`, `ca-client`, `free5gc`, OpenAMSM or other
-  project-specific references remain in Go sources or the contract.
+- The generic engine and public options contract remain neutral. Project-specific
+  schema package names and NewNAS rule references are confined to
+  `examples/newnas`; the engine does not reference or depend on them.
 - `go.mod` requires only `google.golang.org/protobuf`.
 - The committed descriptor set contains only the synthetic schema file, the
   `nascodec/v1/nas_options.proto` contract and
   `google/protobuf/descriptor.proto`.
-- No NAS schema, golden vector, oracle, evidence file or restricted descriptor is
+- The NewNAS example descriptor is generated in CI from the example-local
+  `.proto` files and is not committed.
+- No full 3GPP NAS schema, full CA descriptor, 3GPP golden vector, oracle,
+  evidence bundle or raw pcap is present. The only protocol-specific materials
+  are the NewNAS Draft example, its example-local rule subset and the single
+  UERANSIM implementation-output vector documented above.
   present in the repository tree.
-- `go build ./...`, `go test ./...`, `go vet ./...` and `go test -race ./...`
+- The migration baseline passed `go build ./...`, `go test ./...`,
+  `go vet ./...` and `go test -race ./...`. The NewNAS example adds
+  CI-generated descriptor validation and is verified by this branch's CI.
   pass on the migrated tree.

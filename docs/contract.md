@@ -112,7 +112,16 @@ inclusion is required is `CONDITION_VIOLATION`.
 | Fixture source | [`testdata/schema/example.proto`](../testdata/schema/example.proto) (original, synthetic, non-normative) |
 | Fixture descriptor | [`testdata/schema/example.descriptor.pb`](../testdata/schema/example.descriptor.pb) |
 | Generator | [`scripts/gen-test-fixture.sh`](../scripts/gen-test-fixture.sh) |
+| NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
+| NewNAS example rule registry | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), registry version 1 |
+| NewNAS example descriptor | Generated at test time by [`scripts/gen-newnas-fixture.sh`](../scripts/gen-newnas-fixture.sh); not committed |
 
 The synthetic fixture is not a NAS schema. It invents one EPD (0x7E), two
 message types (0xE1, 0xE2) and ten information elements to exercise the engine;
 it must not be cited as evidence of 3GPP conformance.
+
+The NewNAS example descriptor is compiled from the actual example schema files
+with the same pinned `protoc 37.0` toolchain. CI generates it before running
+the NewNAS example tests. The schema used by the test is the same schema
+published in `examples/newnas/schema`; there is no separate simplified
+test-only schema. Its eight-rule example-local registry uses contract version 1.
