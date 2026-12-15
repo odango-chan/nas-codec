@@ -1,6 +1,8 @@
 // Example-local NewNAS rule registry.
-// The eight structured payloads below are extracted without semantic changes
-// from the project-owned CA NAS registry snapshot recorded in provenance.json.
+// The eight structured payloads below are extracted from the project-owned CA
+// NAS registry snapshot recorded in provenance.json. The APPLICATION-PAYLOAD
+// rule includes an example-local clarification for the owner-approved
+// zero-length Application Payload semantics.
 // The example registry is version 1 so it is accepted by nas-codec's public
 // custom-options contract; the full CA registry is intentionally not bundled.
 
@@ -11,7 +13,7 @@ package ca.protocol.nas.v1;
 import "nascodec/v1/nas_options.proto";
 
 option (nascodec.v1.nas_file) = {
-  schema_version: "2.2.0"
+  schema_version: "2.2.1"
   specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
   schema_identity: "ca.protocol.nas.v1.nas_newnas_rules"
   field_number_policy: "field numbers are a stable ABI namespace; they are never derived from or changed with NAS IEIs"
@@ -174,7 +176,7 @@ option (nascodec.v1.nas_file) = {
       id: "R-NEWNAS-APPLICATION-PAYLOAD"
       kind: NAS_RULE_KIND_DELEGATED_STRUCTURE
       spec_ref: "NewNAS Protocol v0.5 §5.1"
-      summary: "Application-defined INTENT, DIALOG, SERVICE and ERROR payload bytes are opaque to NAS Codec; the enclosing Entry Length bounds the payload."
+      summary: "Application-defined INTENT, DIALOG, SERVICE and ERROR payload bytes are opaque to NAS Codec; zero-length payload is valid and the enclosing Entry Length bounds the payload."
       readiness: NAS_RULE_READINESS_DELEGATED
       delegated {
         specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
@@ -183,7 +185,7 @@ option (nascodec.v1.nas_file) = {
         boundary_known: true
         value_domain_delegated: true
         boundary_spec_ref: "NewNAS v0.5 §5.1: entry_length bounds the six fixed body octets and the remaining opaque payload bytes."
-        note: "The NAS Codec does not interpret application payload semantics or impose UTF-8/JSON constraints."
+        note: "The NAS Codec does not interpret application payload semantics or impose UTF-8/JSON constraints. Zero-length is valid: N=0 and Entry Length=6."
       }
     }
 };

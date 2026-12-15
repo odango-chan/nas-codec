@@ -2,7 +2,7 @@
   "schema": {
     "name": "NewNAS 6G UL/DL Cooperation Protocol v0.5",
     "status": "vendor-specific Draft; not a 3GPP standard",
-    "schema_version": "2.2.0",
+    "schema_version": "2.2.1",
     "rules_registry_version": 1
   },
   "vectors": [

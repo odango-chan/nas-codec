@@ -8,7 +8,7 @@
   "schema": {
     "specification": "NewNAS 6G UL/DL Cooperation Protocol v0.5",
     "status": "vendor-specific Draft; not a 3GPP standard",
-    "schema_version": "2.2.0",
+    "schema_version": "2.2.1",
     "source_repository": "odango-chan/ca-schemas",
     "source_ref": "feat/newnas-real-vector-schema-20261215",
     "source_commit": "b29c833f08218cb7d8f8616739a103a0f014f582",
@@ -16,17 +16,18 @@
       "nas_newnas.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_newnas.proto",
         "source_blob_sha": "bc47ab713f127986477ccb962677c5d18ed218ca",
-        "migration": "source copy with two schema-compatibility corrections and one explicit wire-length guard: import ExtendedProtocolDiscriminator from example-local nas_newnas_common.proto (the enum is defined in source nas_5gsm_common.proto), omit redundant bit coordinates from the eight full-octet V-framed header fields, and require a present UL/DL AP Container value to be at least 10 octets (one minimum Entry).",
+        "migration": "source copy with two schema-compatibility corrections and one explicit wire-length guard: import ExtendedProtocolDiscriminator from example-local nas_newnas_common.proto (the enum is defined in source nas_5gsm_common.proto), omit redundant bit coordinates from the eight full-octet V-framed header fields, and require a present UL/DL AP Container value to be at least 10 octets (one minimum Entry). The example also records the owner-approved rule that an Entry Application Payload may be zero-length (N=0; Entry Length=6) without permitting an empty AP Container.",
         "example_adjustments": [
           "Replaced the source import nas_5gmm_common.proto with example-local nas_newnas_common.proto, which contains only the ExtendedProtocolDiscriminator enum extracted from source nas_5gsm_common.proto.",
           "Removed bit_octet/bit_msb/bit_width coordinates from the four mandatory V-framed header octets in each UL/DL message; sequential V framing and one-octet widths remain unchanged.",
-          "Added value_min_octets: 10 to both UL and DL AP Container IE field options. The IE remains optional; when present, its value must contain at least one complete 10-octet minimum Entry. This uses the generic field-level length validation contract and does not add NewNAS-specific Codec code."
+          "Added value_min_octets: 10 to both UL and DL AP Container IE field options. The IE remains optional; when present, its value must contain at least one complete 10-octet minimum Entry. This uses the generic field-level length validation contract and does not add NewNAS-specific Codec code.",
+          "Recorded the owner-approved zero-length Application Payload rule: N=0 is valid, Entry Length=6 and the complete Entry remains 10 octets. This does not relax the non-empty AP Container requirement."
         ]
       },
       "nas_newnas_rules.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_rules.proto",
         "source_blob_sha": "d86664687e408a6f127ccb673871c2a47c0e1112",
-        "migration": "example-local extraction of the eight R-NEWNAS-* structured rule payloads; full CA registry is not copied"
+        "migration": "example-local extraction of the eight R-NEWNAS-* structured rule payloads; the APPLICATION-PAYLOAD rule includes an example-local clarification that zero-length payload is valid; full CA registry is not copied"
       },
       "nas_newnas_common.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_5gsm_common.proto",
@@ -39,6 +40,22 @@
     "repository": "odango-chan/nas-codec",
     "path": "contracts/nascodec/v1/nas_options.proto",
     "blob_sha": "980ac6ee2d41fd0dc58e201324fed2cbfd9683b2"
+  },
+  "protocol_decisions": {
+    "application_payload_zero_length": {
+      "status": "confirmed",
+      "decision": "A present Application Payload may contain zero octets.",
+      "wire_length": "Entry Length = 6 + N; for N=0, Entry Length=6 and the complete Entry is 10 octets.",
+      "scope": "This does not permit an empty AP Container IE; a present AP Container must contain at least one complete Entry.",
+      "authority": "Explicit project-owner decision in the 2026-12-15 conversation.",
+      "test_coverage": "Derived UL and DL Encode/Decode/Encode byte-equality cases; not captured or implementation-output vectors."
+    },
+    "oi_05": {
+      "status": "partially-open",
+      "resolved": ["zero-length Application Payload"],
+      "remaining": ["UL fragment size threshold", "maximum fragment length"],
+      "blocking": true
+    }
   },
   "example_registry": {
     "version": 1,

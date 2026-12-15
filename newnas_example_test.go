@@ -213,8 +213,9 @@ func TestNewNASExampleRejectsEntryLengthBeyondContainer(t *testing.T) {
 	}
 }
 
-// TestNewNASExampleRejectsEmptyAPContainer verifies that an AP Container IE,
-// when present, contains at least one complete Entry in both directions.
+// TestNewNASExampleRejectsEmptyAPContainer verifies that a present AP Container
+// contains at least one complete Entry in both directions. This is distinct
+// from an Entry whose Application Payload is present but zero-length.
 func TestNewNASExampleRejectsEmptyAPContainer(t *testing.T) {
 	schema, _ := loadNewNASExample(t)
 	cases := []struct {
@@ -358,6 +359,146 @@ func TestNewNASExampleDocumentedDLExampleRoundTrip(t *testing.T) {
 	}
 	if !bytes.Equal(encoded, wire) {
 		t.Fatalf("documented DL round trip mismatch:\n got %x\nwant %x", encoded, wire)
+	}
+}
+
+// TestNewNASExampleAllowsZeroLengthApplicationPayloadRoundTrip verifies that
+// Application Payload may be present with zero octets in both UL and DL. The
+// enclosing Entry Length remains 6 and the complete Entry remains 10 octets.
+func TestNewNASExampleAllowsZeroLengthApplicationPayloadRoundTrip(t *testing.T) {
+	schema, _ := loadNewNASExample(t)
+	cases := []struct {
+		name        string
+		fullName    protoreflect.FullName
+		messageType uint32
+		wireHex     string
+	}{
+		{
+			name:        "UL",
+			fullName:    "ca.protocol.nas.v1.NewNasUlCooperation",
+			messageType: 0xE1,
+			wireHex:     "7E00E10271000A01000006010001020000",
+		},
+		{
+			name:        "DL",
+			fullName:    "ca.protocol.nas.v1.NewNasDlCooperation",
+			messageType: 0xE2,
+			wireHex:     "7E00E20271000A01000006010001020000",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			message := newEmptyNewNASMessage(t, schema, tc.fullName, tc.messageType)
+			messageReflect := message.ProtoReflect()
+
+			containerField := messageReflect.Descriptor().Fields().ByName("ap_container")
+			container := messageReflect.Mutable(containerField).Message()
+			entriesField := container.Descriptor().Fields().ByName("entries")
+			if entriesField == nil || !entriesField.IsList() || entriesField.Message() == nil {
+				t.Fatal("AP Container entries is not a repeated message field")
+			}
+
+			entry := dynamicpb.NewMessage(entriesField.Message())
+			entryTypeField := entry.Descriptor().Fields().ByName("entry_type")
+			entryLengthField := entry.Descriptor().Fields().ByName("entry_length")
+			if entryTypeField == nil || entryTypeField.Kind() != protoreflect.EnumKind {
+				t.Fatal("Entry Type field is missing or is not an enum")
+			}
+			if entryLengthField == nil || entryLengthField.Kind() != protoreflect.Uint32Kind {
+				t.Fatal("Entry Length field is missing or is not uint32")
+			}
+			entry.Set(entryTypeField, protoreflect.ValueOfEnum(256))
+			entry.Set(entryLengthField, protoreflect.ValueOfUint32(6))
+
+			bodyField := entry.Descriptor().Fields().ByName("intent")
+			if bodyField == nil || bodyField.Kind() != protoreflect.MessageKind {
+				t.Fatal("INTENT Entry body variant is missing")
+			}
+			body := dynamicpb.NewMessage(bodyField.Message())
+			for _, fieldValue := range []struct {
+				name  protoreflect.Name
+				value uint32
+			}{
+				{name: "pti", value: 1},
+				{name: "payload_id", value: 1},
+				{name: "flags", value: 2},
+				{name: "fragment_offset", value: 0},
+			} {
+				field := body.Descriptor().Fields().ByName(fieldValue.name)
+				if field == nil || field.Kind() != protoreflect.Uint32Kind {
+					t.Fatalf("Entry body field %q is missing or is not uint32", fieldValue.name)
+				}
+				body.Set(field, protoreflect.ValueOfUint32(fieldValue.value))
+			}
+			payloadField := body.Descriptor().Fields().ByName("payload")
+			if payloadField == nil || payloadField.Kind() != protoreflect.BytesKind {
+				t.Fatal("Application Payload field is missing or is not bytes")
+			}
+			body.Set(payloadField, protoreflect.ValueOfBytes([]byte{}))
+			if !body.Has(payloadField) {
+				t.Fatal("zero-length Application Payload lost explicit field presence before Encode")
+			}
+
+			entry.Set(bodyField, protoreflect.ValueOfMessage(body))
+			container.Mutable(entriesField).List().Append(protoreflect.ValueOfMessage(entry))
+
+			wantWire, err := hex.DecodeString(tc.wireHex)
+			if err != nil {
+				t.Fatalf("decode expected %s wire bytes: %v", tc.name, err)
+			}
+			encoded, err := schema.Encode(message, nascodec.EncodeOptions{})
+			if err != nil {
+				t.Fatalf("encode %s zero-length Application Payload: %v", tc.name, err)
+			}
+			if !bytes.Equal(encoded, wantWire) {
+				t.Fatalf("%s zero-length payload encoding mismatch:\n got %x\nwant %x", tc.name, encoded, wantWire)
+			}
+
+			decoded, err := schema.Decode(wantWire, nascodec.DecodeOptions{})
+			if err != nil {
+				t.Fatalf("decode %s zero-length Application Payload: %v", tc.name, err)
+			}
+			decodedMessage := decoded.Message.ProtoReflect()
+			decodedContainerField := decodedMessage.Descriptor().Fields().ByName("ap_container")
+			if decodedContainerField == nil || !decodedMessage.Has(decodedContainerField) {
+				t.Fatal("AP Container IE is absent after Decode")
+			}
+			decodedContainer := decodedMessage.Get(decodedContainerField).Message()
+			decodedEntriesField := decodedContainer.Descriptor().Fields().ByName("entries")
+			decodedEntries := decodedContainer.Get(decodedEntriesField).List()
+			if decodedEntries.Len() != 1 {
+				t.Fatalf("decoded Entry count = %d, want 1", decodedEntries.Len())
+			}
+
+			decodedEntry := decodedEntries.Get(0).Message()
+			assertUintField(t, decodedEntry, "entry_type", 0x0100, true)
+			assertUintField(t, decodedEntry, "entry_length", 6, false)
+			bodyOneof := decodedEntry.Descriptor().Oneofs().ByName("body")
+			if bodyOneof == nil {
+				t.Fatal("AP Container Entry body oneof is missing")
+			}
+			selected := decodedEntry.WhichOneof(bodyOneof)
+			if selected == nil || selected.Name() != "intent" {
+				t.Fatalf("selected body = %v, want intent", selected)
+			}
+			decodedBody := decodedEntry.Get(selected).Message()
+			decodedPayloadField := decodedBody.Descriptor().Fields().ByName("payload")
+			if decodedPayloadField == nil || !decodedBody.Has(decodedPayloadField) {
+				t.Fatal("zero-length Application Payload is not present after Decode")
+			}
+			if got := decodedBody.Get(decodedPayloadField).Bytes(); len(got) != 0 {
+				t.Fatalf("decoded Application Payload length = %d, want 0", len(got))
+			}
+
+			reencoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
+			if err != nil {
+				t.Fatalf("re-encode %s zero-length Application Payload: %v", tc.name, err)
+			}
+			if !bytes.Equal(reencoded, wantWire) {
+				t.Fatalf("%s zero-length payload round trip mismatch:\n got %x\nwant %x", tc.name, reencoded, wantWire)
+			}
+		})
 	}
 }
 
