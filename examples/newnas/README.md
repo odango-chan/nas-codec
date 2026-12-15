@@ -7,8 +7,11 @@ This directory is a self-contained, schema-driven example for the project-owned
 
 ## What is included
 
-- `schema/nas_newnas.proto`: the NewNAS UL/DL message and IE schema, copied
-  byte-for-byte from the source snapshot recorded in [provenance.json](provenance.json).
+- `schema/nas_newnas.proto`: the NewNAS UL/DL message and IE schema from the
+  source snapshot recorded in [provenance.json](provenance.json). The example
+  corrects one common-type import and removes redundant bit coordinates from
+  the eight full-octet V-framed header fields; message, IE and wire-value
+  definitions are otherwise unchanged.
 - `schema/nas_5gsm_common.proto`: the shared NAS EPD enum dependency required
   by that schema, copied byte-for-byte. The source NewNAS schema had an incorrect
   import of `nas_5gmm_common.proto`; the EPD enum is actually defined here, so

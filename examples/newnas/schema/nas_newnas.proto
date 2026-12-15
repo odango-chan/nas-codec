@@ -58,9 +58,6 @@ message NewNasUlCooperation {
     category: NAS_IE_CATEGORY_TYPE_3
     presence: NAS_IE_PRESENCE_MANDATORY
     encoding_order: 1
-    bit_octet: 1
-    bit_msb: 8
-    bit_width: 8
     value_min: 126
     value_max: 126
     value_min_octets: 1
@@ -73,9 +70,6 @@ message NewNasUlCooperation {
     category: NAS_IE_CATEGORY_TYPE_3
     presence: NAS_IE_PRESENCE_MANDATORY
     encoding_order: 2
-    bit_octet: 2
-    bit_msb: 8
-    bit_width: 8
     value_min: 0
     value_max: 0
     value_min_octets: 1
@@ -89,9 +83,6 @@ message NewNasUlCooperation {
     category: NAS_IE_CATEGORY_TYPE_3
     presence: NAS_IE_PRESENCE_MANDATORY
     encoding_order: 3
-    bit_octet: 3
-    bit_msb: 8
-    bit_width: 8
     value_min: 225
     value_max: 225
     value_min_octets: 1
@@ -104,9 +95,6 @@ message NewNasUlCooperation {
     category: NAS_IE_CATEGORY_TYPE_3
     presence: NAS_IE_PRESENCE_MANDATORY
     encoding_order: 4
-    bit_octet: 4
-    bit_msb: 8
-    bit_width: 8
     value_min: 0
     value_max: 255
     value_min_octets: 1
@@ -187,9 +175,6 @@ message NewNasDlCooperation {
     category: NAS_IE_CATEGORY_TYPE_3
     presence: NAS_IE_PRESENCE_MANDATORY
     encoding_order: 1
-    bit_octet: 1
-    bit_msb: 8
-    bit_width: 8
     value_min: 126
     value_max: 126
     value_min_octets: 1
@@ -202,9 +187,6 @@ message NewNasDlCooperation {
     category: NAS_IE_CATEGORY_TYPE_3
     presence: NAS_IE_PRESENCE_MANDATORY
     encoding_order: 2
-    bit_octet: 2
-    bit_msb: 8
-    bit_width: 8
     value_min: 0
     value_max: 0
     value_min_octets: 1
@@ -217,9 +199,6 @@ message NewNasDlCooperation {
     category: NAS_IE_CATEGORY_TYPE_3
     presence: NAS_IE_PRESENCE_MANDATORY
     encoding_order: 3
-    bit_octet: 3
-    bit_msb: 8
-    bit_width: 8
     value_min: 226
     value_max: 226
     value_min_octets: 1
@@ -232,9 +211,6 @@ message NewNasDlCooperation {
     category: NAS_IE_CATEGORY_TYPE_3
     presence: NAS_IE_PRESENCE_MANDATORY
     encoding_order: 4
-    bit_octet: 4
-    bit_msb: 8
-    bit_width: 8
     value_min: 0
     value_max: 255
     value_min_octets: 1

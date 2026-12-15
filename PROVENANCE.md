@@ -109,12 +109,17 @@ Why this is publishable here:
 - Source repository: `odango-chan/ca-schemas`; source branch:
   `feat/newnas-real-vector-schema-20261215`; source commit:
   `b29c833f08218cb7d8f8616739a103a0f014f582`.
-- `nas_newnas.proto` is copied from
+- `nas_newnas.proto` is based on
   `packages/ca/protocol/nas/v1/nas_newnas.proto` (source blob
-  `bc47ab713f127986477ccb962677c5d18ed218ca`). One import is corrected:
-  the source file imported `nas_5gmm_common.proto`, but that file does not
-  define `ExtendedProtocolDiscriminator`; the actual enum is in
-  `nas_5gsm_common.proto`. No NewNAS message or IE definition is changed.
+  `bc47ab713f127986477ccb962677c5d18ed218ca`). Two schema-compatibility
+  corrections are applied without changing message, IE or wire-value
+  definitions:
+  1. The source import of `nas_5gmm_common.proto` is corrected to
+     `nas_5gsm_common.proto`, where `ExtendedProtocolDiscriminator` is
+     actually declared.
+  2. Redundant `bit_octet`, `bit_msb` and `bit_width` coordinates are
+     removed from the four full-octet V-framed header fields in each UL/DL
+     message. Their sequential V framing and one-octet widths remain unchanged.
 - `nas_5gsm_common.proto` is copied byte-for-byte as the shared EPD enum
   dependency (source blob `84245f49f0a8b0cf03f690d63817e9b6c018f10a`).
 - `nas_newnas_rules.proto` contains only the eight `R-NEWNAS-*` structured
