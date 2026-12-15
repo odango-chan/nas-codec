@@ -57,6 +57,11 @@ Appendix B.2 with the same Decode → field assertions → Encode byte-equality
 check. It is explicitly a documented example, not an implementation-output
 vector or capture.
 
+A positive derived regression case also covers a zero-length Application
+Payload in both UL and DL. The payload field remains present with 0 octets,
+Entry Length is 6, the complete Entry is 10 octets, and both directions
+round-trip byte-for-byte. This does not make an empty AP Container valid.
+
 Negative tests mutate or truncate the real UL vector and verify that empty UL
 and DL AP Container values are rejected. An AP Container IE is optional at the
 message level, but when present its value must contain at least one complete

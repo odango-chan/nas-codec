@@ -9,7 +9,7 @@ import "nascodec/v1/nas_options.proto";
 import "nas_newnas_common.proto";
 
 option (nascodec.v1.nas_file) = {
-  schema_version: "2.2.0"
+  schema_version: "2.2.1"
   specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
   schema_identity: "ca.protocol.nas.v1.nas_newnas"
   field_number_policy: "ProtoBuf field numbers are stable schema ABI identifiers; they are not NAS IEI values."
@@ -48,7 +48,7 @@ message NewNasUlCooperation {
     significance: "dual"
     mandatory_ie_count: 4
     optional_ie_count: 3
-    schema_version: "2.2.0"
+    schema_version: "2.2.1"
     field_number_policy: "ProtoBuf field numbers are stable ABI identifiers; NAS IEI values are declared explicitly on fields."
     mandatory_header_presence_policy: "Four mandatory V octets: EPD 0x7E, full security_header_octet 0x00, message_type 0xE1 and message_id. security_header_octet is a whole octet, not a four-bit SHT field. The SHT=0x02 protected outer wrapper is outside this plain-NAS Codec schema."
   };
@@ -151,7 +151,7 @@ message NewNasUlCooperation {
     condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
     value_source: "wire"
     spec_clause: "4.5"
-    notes: "Optional IE allowed with Message ID 0x02. If present, it contains one or more Entry structures (minimum 10 octets). IE presence requirement and protocol-level maximum remain open under OI-01/OI-07."
+    notes: "Optional IE allowed with Message ID 0x02. If present, it contains one or more Entry structures (minimum 10 octets); each Entry's Application Payload may be zero octets (N=0, Entry Length=6). IE presence requirement and protocol-level maximum remain open under OI-01/OI-07."
   }];
 }
 
@@ -167,7 +167,7 @@ message NewNasDlCooperation {
     significance: "dual"
     mandatory_ie_count: 4
     optional_ie_count: 2
-    schema_version: "2.2.0"
+    schema_version: "2.2.1"
     field_number_policy: "ProtoBuf field numbers are stable ABI identifiers; NAS IEI values are declared explicitly on fields."
     mandatory_header_presence_policy: "Four mandatory V octets: EPD 0x7E, full security_header_octet 0x00, message_type 0xE2 and message_id. security_header_octet is a whole octet, not a four-bit SHT field. The SHT=0x02 protected outer wrapper is outside this plain-NAS Codec schema."
   };
@@ -250,7 +250,7 @@ message NewNasDlCooperation {
     condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
     value_source: "wire"
     spec_clause: "4.5"
-    notes: "Optional IE allowed with Message ID 0x02. If present, it contains one or more Entry structures (minimum 10 octets); IE presence remains optional."
+    notes: "Optional IE allowed with Message ID 0x02. If present, it contains one or more Entry structures (minimum 10 octets); each Entry's Application Payload may be zero octets (N=0, Entry Length=6). IE presence remains optional."
   }];
 }
 
@@ -339,7 +339,7 @@ message NewNasApContainer {
     table: "AP Container"
     value_layout_rule_id: "R-NEWNAS-AP-CONTAINER-LAYOUT"
     repetition: NAS_IE_REPETITION_NOT_REPEATED
-    notes: "The IE value contains one or more concatenated Entry structures, delimited by the enclosing TLV-E length. An encoded container is at least 10 octets; protocol-level maximum and empty application-payload legality remain open."
+    notes: "The IE value contains one or more concatenated Entry structures, delimited by the enclosing TLV-E length. A present container must contain at least one complete Entry (minimum 10 octets); each Entry's Application Payload may be zero-length (N=0). An empty container remains invalid; protocol-level maximum remains open under OI-07."
   };
   repeated NewNasApContainerEntry entries = 1 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V
@@ -383,7 +383,7 @@ message NewNasApContainerEntry {
     value_source: "derived"
     length_derivation_rule_id: "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH"
     spec_clause: "5.1"
-    notes: "Counts the following body octets: PTI(1) + Payload ID(2) + Flags(1) + Fragment Offset(2) + Payload(N), or 6 + N. Excludes Entry Type and Entry Length."
+    notes: "Counts the following body octets: PTI(1) + Payload ID(2) + Flags(1) + Fragment Offset(2) + Payload(N), or 6 + N. N may be zero; then Entry Length=6. Excludes Entry Type and Entry Length."
   }];
   oneof body {
     NewNasApContainerEntryBody intent = 3 [(nascodec.v1.nas) = {
@@ -500,6 +500,8 @@ message NewNasApContainerEntryBody {
     spec_clause: "5.1"
     notes: "Raw 16-bit value only; this schema does not implement cross-message reassembly while OI-04 remains open."
   }];
+  // This field is present in the selected Entry body even when its value is
+  // zero octets. N=0 is valid; the enclosing Entry Length is then 6.
   optional bytes payload = 5 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V
     category: NAS_IE_CATEGORY_TYPE_3
@@ -509,6 +511,6 @@ message NewNasApContainerEntryBody {
     delegation_rule_id: "R-NEWNAS-APPLICATION-PAYLOAD"
     spec_delegation: "Application-defined INTENT, DIALOG, SERVICE or ERROR payload bytes are opaque to NAS Codec. The enclosing Entry Length provides the exact byte boundary."
     spec_clause: "5.1"
-    notes: "No text, UTF-8, JSON or business semantics are imposed; empty-payload legality remains open under OI-05."
+    notes: "No text, UTF-8, JSON or business semantics are imposed. A zero-length Application Payload is valid (N=0, Entry Length=6); UL fragment size and maximum length remain open under OI-05."
   }];
 }
