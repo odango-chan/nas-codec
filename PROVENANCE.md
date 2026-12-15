@@ -150,7 +150,7 @@ unresolved, or they are project-specific rather than part of a neutral engine.
 
 | Material | Why it is excluded |
 |---|---|
-| Remaining 3GPP TS 24.501 NAS schema protos (`nas_5gsm.proto`, `nas_5gmm.proto`, `nas_5gsm_ies.proto`, `nas_5gmm_ies.proto`, etc.) | Restricted full schema package; `rights_status: review-required`; no relicensing authorization. Only the `nas_5gmm_common.proto` dependency used by the NewNAS example is included under the explicit owner authorization above. |
+| Remaining 3GPP TS 24.501 NAS schema protos (`nas_5gsm.proto`, `nas_5gmm.proto`, `nas_5gsm_ies.proto`, `nas_5gmm_ies.proto`, etc.) | Restricted full schema package; `rights_status: review-required`; no relicensing authorization. Only the `nas_5gsm_common.proto` dependency used by the NewNAS example is included under the explicit owner authorization above. |
 | Full CA `evidence/nas_schema.descriptor.pb` and descriptor identity records | Compiled artifact of the full restricted schema; not redistributed. The NewNAS example descriptor is generated from its example-local schema at test time and is not committed. |
 | Full CA embedded rule registry / `conditional-rules.json` / full-schema evidence JSON / generated Python | Derived from the restricted schema and 3GPP tables; not cleared. Only the eight NewNAS rules needed by the example are included in an example-local registry v1. |
 | 3GPP golden NAS wire vectors and raw packet captures | Tied to the restricted schema and external implementation/oracle provenance; not cleared for public redistribution. No raw pcap is included. The NewNAS example includes only the one UERANSIM output vector documented above. |
@@ -194,8 +194,6 @@ specification text; the NewNAS example is not protocol-conformance evidence.
   evidence bundle or raw pcap is present. The only protocol-specific materials
   are the NewNAS Draft example, its example-local rule subset and the single
   UERANSIM implementation-output vector documented above.
-  present in the repository tree.
 - The migration baseline passed `go build ./...`, `go test ./...`,
   `go vet ./...` and `go test -race ./...`. The NewNAS example adds
   CI-generated descriptor validation and is verified by this branch's CI.
-  pass on the migrated tree.
