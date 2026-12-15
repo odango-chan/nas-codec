@@ -3,7 +3,7 @@
   "authorization": {
     "date": "2026-12-15",
     "basis": "Explicit project-owner instruction in the current conversation to place the real NewNAS schema directly in nas-codec's Example area.",
-    "scope": "Public example only; does not authorize bundling raw pcap captures, subscriber identifiers, keys, full 3GPP schemas or specification text."
+    "scope": "Public example only; does not authorize bundling raw pcap captures, subscriber identifiers, keys, full 3GPP schemas or specification text. The example-local dependency contains only ExtendedProtocolDiscriminator; unrelated 5GSM common enums are excluded."
   },
   "schema": {
     "specification": "NewNAS 6G UL/DL Cooperation Protocol v0.5",
@@ -16,9 +16,9 @@
       "nas_newnas.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_newnas.proto",
         "source_blob_sha": "bc47ab713f127986477ccb962677c5d18ed218ca",
-        "migration": "source copy with two schema-compatibility corrections: import ExtendedProtocolDiscriminator from nas_5gsm_common.proto (its actual defining file), and omit redundant bit coordinates from the eight full-octet V-framed header fields. Message, IE and wire-value definitions are unchanged.",
+        "migration": "source copy with two schema-compatibility corrections: import ExtendedProtocolDiscriminator from example-local nas_newnas_common.proto (the enum is defined in source nas_5gsm_common.proto), and omit redundant bit coordinates from the eight full-octet V-framed header fields. Message, IE and wire-value definitions are unchanged.",
         "example_adjustments": [
-          "Corrected the source import from nas_5gmm_common.proto to nas_5gsm_common.proto because ExtendedProtocolDiscriminator is declared in the latter.",
+          "Replaced the source import nas_5gmm_common.proto with example-local nas_newnas_common.proto, which contains only the ExtendedProtocolDiscriminator enum extracted from source nas_5gsm_common.proto.",
           "Removed bit_octet/bit_msb/bit_width coordinates from the four mandatory V-framed header octets in each UL/DL message; sequential V framing and one-octet widths remain unchanged."
         ]
       },
@@ -27,10 +27,10 @@
         "source_blob_sha": "d86664687e408a6f127ccb673871c2a47c0e1112",
         "migration": "example-local extraction of the eight R-NEWNAS-* structured rule payloads; full CA registry is not copied"
       },
-      "nas_5gsm_common.proto": {
+      "nas_newnas_common.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_5gsm_common.proto",
         "source_blob_sha": "84245f49f0a8b0cf03f690d63817e9b6c018f10a",
-        "migration": "byte-for-byte copy; contains ExtendedProtocolDiscriminator, the actual shared EPD enum dependency"
+        "migration": "minimal extraction of only the ExtendedProtocolDiscriminator enum used by NewNAS; unrelated 5GSM message-type, cause, QoS and other common enums are not included"
       }
     }
   },

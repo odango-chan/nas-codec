@@ -113,7 +113,7 @@ inclusion is required is `CONDITION_VIOLATION`.
 | Fixture descriptor | [`testdata/schema/example.descriptor.pb`](../testdata/schema/example.descriptor.pb) |
 | Generator | [`scripts/gen-test-fixture.sh`](../scripts/gen-test-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
-| NewNAS common enum dependency | [`examples/newnas/schema/nas_5gsm_common.proto`](../examples/newnas/schema/nas_5gsm_common.proto) |
+| NewNAS common enum dependency | [`examples/newnas/schema/nas_newnas_common.proto`](../examples/newnas/schema/nas_newnas_common.proto) |
 | NewNAS example rule registry | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), registry version 1 |
 | NewNAS example descriptor | Generated at test time by [`scripts/gen-newnas-fixture.sh`](../scripts/gen-newnas-fixture.sh); not committed |
 

@@ -114,14 +114,16 @@ Why this is publishable here:
   `bc47ab713f127986477ccb962677c5d18ed218ca`). Two schema-compatibility
   corrections are applied without changing message, IE or wire-value
   definitions:
-  1. The source import of `nas_5gmm_common.proto` is corrected to
-     `nas_5gsm_common.proto`, where `ExtendedProtocolDiscriminator` is
-     actually declared.
+  1. The source import of `nas_5gmm_common.proto` is replaced with the
+     example-local `nas_newnas_common.proto`, which extracts only the
+     `ExtendedProtocolDiscriminator` enum from source `nas_5gsm_common.proto`.
   2. Redundant `bit_octet`, `bit_msb` and `bit_width` coordinates are
      removed from the four full-octet V-framed header fields in each UL/DL
      message. Their sequential V framing and one-octet widths remain unchanged.
-- `nas_5gsm_common.proto` is copied byte-for-byte as the shared EPD enum
-  dependency (source blob `84245f49f0a8b0cf03f690d63817e9b6c018f10a`).
+- `nas_newnas_common.proto` contains only the `ExtendedProtocolDiscriminator`
+  enum extracted from source `nas_5gsm_common.proto` (source blob
+  `84245f49f0a8b0cf03f690d63817e9b6c018f10a`). Other 5GSM common enums are
+  deliberately excluded.
 - `nas_newnas_rules.proto` contains only the eight `R-NEWNAS-*` structured
   rule payloads extracted without semantic changes from the source
   `nas_rules.proto` (source blob
@@ -150,7 +152,7 @@ unresolved, or they are project-specific rather than part of a neutral engine.
 
 | Material | Why it is excluded |
 |---|---|
-| Remaining 3GPP TS 24.501 NAS schema protos (`nas_5gsm.proto`, `nas_5gmm.proto`, `nas_5gsm_ies.proto`, `nas_5gmm_ies.proto`, etc.) | Restricted full schema package; `rights_status: review-required`; no relicensing authorization. Only the `nas_5gsm_common.proto` dependency used by the NewNAS example is included under the explicit owner authorization above. |
+| Remaining 3GPP TS 24.501 NAS schema protos (`nas_5gsm.proto`, `nas_5gmm.proto`, `nas_5gsm_ies.proto`, `nas_5gmm_ies.proto`, etc.) | Restricted full schema package; `rights_status: review-required`; no relicensing authorization. Only the `ExtendedProtocolDiscriminator` enum required by NewNAS is extracted into an example-local dependency; the rest of the 5GSM common schema is excluded. |
 | Full CA `evidence/nas_schema.descriptor.pb` and descriptor identity records | Compiled artifact of the full restricted schema; not redistributed. The NewNAS example descriptor is generated from its example-local schema at test time and is not committed. |
 | Full CA embedded rule registry / `conditional-rules.json` / full-schema evidence JSON / generated Python | Derived from the restricted schema and 3GPP tables; not cleared. Only the eight NewNAS rules needed by the example are included in an example-local registry v1. |
 | 3GPP golden NAS wire vectors and raw packet captures | Tied to the restricted schema and external implementation/oracle provenance; not cleared for public redistribution. No raw pcap is included. The NewNAS example includes only the one UERANSIM output vector documented above. |

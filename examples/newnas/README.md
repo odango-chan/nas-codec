@@ -12,10 +12,11 @@ This directory is a self-contained, schema-driven example for the project-owned
   corrects one common-type import and removes redundant bit coordinates from
   the eight full-octet V-framed header fields; message, IE and wire-value
   definitions are otherwise unchanged.
-- `schema/nas_5gsm_common.proto`: the shared NAS EPD enum dependency required
-  by that schema, copied byte-for-byte. The source NewNAS schema had an incorrect
-  import of `nas_5gmm_common.proto`; the EPD enum is actually defined here, so
-  the example corrects that import without changing any message or IE definition.
+- `schema/nas_newnas_common.proto`: a minimal example-local dependency containing
+  only the `ExtendedProtocolDiscriminator` enum used by NewNAS. The enum is
+  extracted from the source `nas_5gsm_common.proto`; unrelated 5GSM common enums
+  are deliberately not copied. The source NewNAS schema's incorrect common-file
+  import is redirected to this minimal dependency.
 - `schema/nas_newnas_rules.proto`: an example-local registry containing only
   the eight NewNAS rules referenced by `nas_newnas.proto`. The structured rule
   payloads are extracted without semantic changes from the source registry.
