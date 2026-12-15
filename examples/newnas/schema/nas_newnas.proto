@@ -1,0 +1,535 @@
+syntax = "proto3";
+
+package ca.protocol.nas.v1;
+
+option java_package = "dev.connectionagent.protocol.nas.v1";
+option java_multiple_files = true;
+
+import "nascodec/v1/nas_options.proto";
+import "nas_5gmm_common.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "2.2.0"
+  specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+  schema_identity: "ca.protocol.nas.v1.nas_newnas"
+  field_number_policy: "ProtoBuf field numbers are stable schema ABI identifiers; they are not NAS IEI values."
+  iei_mapping_policy: "NAS IEI values are explicit in nas field options and must never be inferred from ProtoBuf field numbers."
+};
+
+enum NewNasMessageType {
+  NEW_NAS_MESSAGE_TYPE_UNSPECIFIED = 0;
+  NEW_NAS_MESSAGE_TYPE_UL_COOPERATION = 225;
+  NEW_NAS_MESSAGE_TYPE_DL_COOPERATION = 226;
+}
+
+enum NewNasMessageId {
+  NEW_NAS_MESSAGE_ID_UNSPECIFIED = 0;
+  NEW_NAS_MESSAGE_ID_CAPABILITY_NEGOTIATION = 1;
+  NEW_NAS_MESSAGE_ID_AP_CONTAINER = 2;
+}
+
+enum NewNasApContainerEntryType {
+  NEW_NAS_AP_CONTAINER_ENTRY_TYPE_UNSPECIFIED = 0;
+  NEW_NAS_AP_CONTAINER_ENTRY_TYPE_INTENT = 256;
+  NEW_NAS_AP_CONTAINER_ENTRY_TYPE_DIALOG = 512;
+  NEW_NAS_AP_CONTAINER_ENTRY_TYPE_SERVICE = 768;
+  NEW_NAS_AP_CONTAINER_ENTRY_TYPE_ERROR = 4096;
+}
+
+message NewNasUlCooperation {
+  option (nascodec.v1.nas_message) = {
+    name: "UL COOPERATION"
+    specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+    clause: "3.2"
+    table: "Message Type and Message ID"
+    message_type_code: 225
+    extended_protocol_discriminator: 126
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 3
+    schema_version: "2.2.0"
+    field_number_policy: "ProtoBuf field numbers are stable ABI identifiers; NAS IEI values are declared explicitly on fields."
+    mandatory_header_presence_policy: "Four mandatory V octets: EPD 0x7E, full security_header_octet 0x00, message_type 0xE1 and message_id. security_header_octet is a whole octet, not a four-bit SHT field. The SHT=0x02 protected outer wrapper is outside this plain-NAS Codec schema."
+  };
+
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    value_min: 126
+    value_max: 126
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "3.1"
+  }];
+  uint32 security_header_octet = 2 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    value_min: 0
+    value_max: 0
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "3.1"
+    notes: "The entire second octet of a plain NewNAS PDU is 0x00; protected SHT=0x02 wrappers are not Codec inputs."
+  }];
+  NewNasMessageType message_type = 3 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 3
+    bit_octet: 3
+    bit_msb: 8
+    bit_width: 8
+    value_min: 225
+    value_max: 225
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "3.2"
+  }];
+  NewNasMessageId message_id = 4 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 4
+    bit_octet: 4
+    bit_msb: 8
+    bit_width: 8
+    value_min: 0
+    value_max: 255
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "3.2"
+    notes: "One-octet V field without IEI or length. Unknown Message ID behavior remains open under OI-06."
+  }];
+  optional NewNasUeCapability ue_capability = 5 [(nascodec.v1.nas) = {
+    iei: 0x10
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    encoding_order: 5
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    value_min_octets: 1
+    value_max_octets: 1
+    condition_rule_id: "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED"
+    condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
+    value_source: "wire"
+    spec_clause: "4.2"
+    notes: "Optional IE allowed with Message ID 0x01; no minimum-presence requirement is asserted while OI-01 remains open."
+  }];
+  optional NewNasOsTypeIndication os_type = 6 [(nascodec.v1.nas) = {
+    iei: 0x18
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    encoding_order: 6
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    value_min_octets: 1
+    value_max_octets: 1
+    condition_rule_id: "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED"
+    condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
+    value_source: "wire"
+    spec_clause: "4.3"
+    notes: "Opaque one-octet OS Type; codepoint semantics remain open under OI-02."
+  }];
+  optional NewNasApContainer ap_container = 7 [(nascodec.v1.nas) = {
+    iei: 0x71
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV_E
+    category: NAS_IE_CATEGORY_TYPE_6
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    encoding_order: 7
+    length_indicator: NAS_LENGTH_INDICATOR_TWO_OCTETS
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    condition_rule_id: "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED"
+    condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
+    value_source: "wire"
+    spec_clause: "4.5"
+    notes: "Optional IE allowed with Message ID 0x02. Presence requirement and protocol-level maximum remain open under OI-01/OI-07."
+  }];
+}
+
+message NewNasDlCooperation {
+  option (nascodec.v1.nas_message) = {
+    name: "DL COOPERATION"
+    specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+    clause: "3.2"
+    table: "Message Type and Message ID"
+    message_type_code: 226
+    extended_protocol_discriminator: 126
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 2
+    schema_version: "2.2.0"
+    field_number_policy: "ProtoBuf field numbers are stable ABI identifiers; NAS IEI values are declared explicitly on fields."
+    mandatory_header_presence_policy: "Four mandatory V octets: EPD 0x7E, full security_header_octet 0x00, message_type 0xE2 and message_id. security_header_octet is a whole octet, not a four-bit SHT field. The SHT=0x02 protected outer wrapper is outside this plain-NAS Codec schema."
+  };
+  ExtendedProtocolDiscriminator extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    value_min: 126
+    value_max: 126
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "3.1"
+  }];
+  uint32 security_header_octet = 2 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    value_min: 0
+    value_max: 0
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "3.1"
+  }];
+  NewNasMessageType message_type = 3 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 3
+    bit_octet: 3
+    bit_msb: 8
+    bit_width: 8
+    value_min: 226
+    value_max: 226
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "3.2"
+  }];
+  NewNasMessageId message_id = 4 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 4
+    bit_octet: 4
+    bit_msb: 8
+    bit_width: 8
+    value_min: 0
+    value_max: 255
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "3.2"
+    notes: "One-octet V field without IEI or length. Unknown Message ID behavior remains open under OI-06."
+  }];
+  optional NewNasNetworkCapability network_capability = 5 [(nascodec.v1.nas) = {
+    iei: 0x10
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    encoding_order: 5
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    value_min_octets: 1
+    value_max_octets: 1
+    condition_rule_id: "R-NEWNAS-DL-NETWORK-CAPABILITY-IE-ALLOWED"
+    condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
+    value_source: "wire"
+    spec_clause: "4.4"
+  }];
+  optional NewNasApContainer ap_container = 6 [(nascodec.v1.nas) = {
+    iei: 0x71
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV_E
+    category: NAS_IE_CATEGORY_TYPE_6
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    encoding_order: 6
+    length_indicator: NAS_LENGTH_INDICATOR_TWO_OCTETS
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    condition_rule_id: "R-NEWNAS-DL-AP-CONTAINER-IE-ALLOWED"
+    condition_spec_ref: "NewNAS Protocol v0.5 §3.3"
+    value_source: "wire"
+    spec_clause: "4.5"
+  }];
+}
+
+message NewNasUeCapability {
+  option (nascodec.v1.nas_ie) = {
+    name: "UE Capability"
+    specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+    clause: "4.2"
+    table: "UE Capability"
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+  bytes value = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "4.2"
+    notes: "Opaque one-octet capability value; no undocumented bit semantics are asserted."
+  }];
+}
+
+message NewNasOsTypeIndication {
+  option (nascodec.v1.nas_ie) = {
+    name: "OS Type Indication"
+    specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+    clause: "4.3"
+    table: "OS Type Indication"
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+  bytes value = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "4.3"
+    notes: "Opaque one-octet OS Type value; codepoint semantics remain open under OI-02."
+  }];
+}
+
+message NewNasNetworkCapability {
+  option (nascodec.v1.nas_ie) = {
+    name: "Network Capability"
+    specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+    clause: "4.4"
+    table: "Network Capability"
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+  bytes value = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "4.4"
+  }];
+}
+
+message NewNasApContainer {
+  option (nascodec.v1.nas_ie) = {
+    name: "AP Container"
+    specification: "NewNAS 6G UL/DL Cooperation Protocol v0.5"
+    clause: "4.5"
+    table: "AP Container"
+    value_layout_rule_id: "R-NEWNAS-AP-CONTAINER-LAYOUT"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    notes: "The IE value is one or more concatenated Entry structures, delimited by the enclosing TLV-E length. Protocol-level maximum and empty-payload legality remain open."
+  };
+  repeated NewNasApContainerEntry entries = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
+    element_layout_rule_id: "R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT"
+    value_source: "wire"
+    spec_clause: "5.1"
+    notes: "No count field is present. Entries are consumed until the enclosing AP Container value ends."
+  }];
+}
+
+message NewNasApContainerEntry {
+  NewNasApContainerEntryType entry_type = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 16
+    value_min: 0
+    value_max: 65535
+    value_min_octets: 2
+    value_max_octets: 2
+    value_source: "wire"
+    spec_clause: "5.1"
+  }];
+  uint32 entry_length = 2 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 2
+    bit_octet: 3
+    bit_msb: 8
+    bit_width: 16
+    value_min_octets: 2
+    value_max_octets: 2
+    value_source: "derived"
+    length_derivation_rule_id: "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH"
+    spec_clause: "5.1"
+    notes: "Counts the following body octets: PTI(1) + Payload ID(2) + Flags(1) + Fragment Offset(2) + Payload(N), or 6 + N. Excludes Entry Type and Entry Length."
+  }];
+  oneof body {
+    NewNasApContainerEntryBody intent = 3 [(nascodec.v1.nas) = {
+      format: NAS_IE_FORMAT_V
+      category: NAS_IE_CATEGORY_TYPE_3
+      presence: NAS_IE_PRESENCE_OPTIONAL
+      encoding_order: 3
+      discriminator: 256
+      discriminator_kind: NAS_DISCRIMINATOR_KIND_UNSPECIFIED
+      discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_SIBLING_FIELD
+      discriminator_source_field: "entry_type"
+      value_source: "wire"
+      spec_clause: "5.1"
+    }];
+    NewNasApContainerEntryBody dialog = 4 [(nascodec.v1.nas) = {
+      format: NAS_IE_FORMAT_V
+      category: NAS_IE_CATEGORY_TYPE_3
+      presence: NAS_IE_PRESENCE_OPTIONAL
+      encoding_order: 4
+      discriminator: 512
+      discriminator_kind: NAS_DISCRIMINATOR_KIND_UNSPECIFIED
+      discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_SIBLING_FIELD
+      discriminator_source_field: "entry_type"
+      value_source: "wire"
+      spec_clause: "5.1"
+    }];
+    NewNasApContainerEntryBody service = 5 [(nascodec.v1.nas) = {
+      format: NAS_IE_FORMAT_V
+      category: NAS_IE_CATEGORY_TYPE_3
+      presence: NAS_IE_PRESENCE_OPTIONAL
+      encoding_order: 5
+      discriminator: 768
+      discriminator_kind: NAS_DISCRIMINATOR_KIND_UNSPECIFIED
+      discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_SIBLING_FIELD
+      discriminator_source_field: "entry_type"
+      value_source: "wire"
+      spec_clause: "5.1"
+    }];
+    NewNasApContainerEntryBody error = 6 [(nascodec.v1.nas) = {
+      format: NAS_IE_FORMAT_V
+      category: NAS_IE_CATEGORY_TYPE_3
+      presence: NAS_IE_PRESENCE_OPTIONAL
+      encoding_order: 6
+      discriminator: 4096
+      discriminator_kind: NAS_DISCRIMINATOR_KIND_UNSPECIFIED
+      discriminator_source_kind: NAS_DISCRIMINATOR_SOURCE_KIND_SIBLING_FIELD
+      discriminator_source_field: "entry_type"
+      value_source: "wire"
+      spec_clause: "5.1"
+    }];
+  }
+}
+
+message NewNasApContainerEntryBody {
+  uint32 pti = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    value_min: 0
+    value_max: 255
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "5.1"
+  }];
+  uint32 payload_id = 2 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 16
+    value_min: 0
+    value_max: 65535
+    value_min_octets: 2
+    value_max_octets: 2
+    value_source: "wire"
+    spec_clause: "5.1"
+  }];
+  uint32 flags = 3 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 3
+    bit_octet: 4
+    bit_msb: 8
+    bit_width: 8
+    value_min: 0
+    value_max: 255
+    value_min_octets: 1
+    value_max_octets: 1
+    value_source: "wire"
+    spec_clause: "5.1"
+    notes: "Raw octet only; bit semantics remain open under OI-03."
+  }];
+  uint32 fragment_offset = 4 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 4
+    bit_octet: 5
+    bit_msb: 8
+    bit_width: 16
+    value_min: 0
+    value_max: 65535
+    value_min_octets: 2
+    value_max_octets: 2
+    value_source: "wire"
+    spec_clause: "5.1"
+    notes: "Raw 16-bit value only; this schema does not implement cross-message reassembly while OI-04 remains open."
+  }];
+  optional bytes payload = 5 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 5
+    value_source: "delegated"
+    delegation_rule_id: "R-NEWNAS-APPLICATION-PAYLOAD"
+    spec_delegation: "Application-defined INTENT, DIALOG, SERVICE or ERROR payload bytes are opaque to NAS Codec. The enclosing Entry Length provides the exact byte boundary."
+    spec_clause: "5.1"
+    notes: "No text, UTF-8, JSON or business semantics are imposed; empty-payload legality remains open under OI-05."
+  }];
+}

@@ -1,0 +1,61 @@
+{
+  "material": "NewNAS UL/DL Cooperation example",
+  "authorization": {
+    "date": "2026-12-15",
+    "basis": "Explicit project-owner instruction in the current conversation to place the real NewNAS schema directly in nas-codec's Example area.",
+    "scope": "Public example only; does not authorize bundling raw pcap captures, subscriber identifiers, keys, full 3GPP schemas or specification text."
+  },
+  "schema": {
+    "specification": "NewNAS 6G UL/DL Cooperation Protocol v0.5",
+    "status": "vendor-specific Draft; not a 3GPP standard",
+    "schema_version": "2.2.0",
+    "source_repository": "odango-chan/ca-schemas",
+    "source_ref": "feat/newnas-real-vector-schema-20261215",
+    "source_commit": "b29c833f08218cb7d8f8616739a103a0f014f582",
+    "files": {
+      "nas_newnas.proto": {
+        "source_path": "packages/ca/protocol/nas/v1/nas_newnas.proto",
+        "source_blob_sha": "bc47ab713f127986477ccb962677c5d18ed218ca",
+        "migration": "byte-for-byte copy"
+      },
+      "nas_5gmm_common.proto": {
+        "source_path": "packages/ca/protocol/nas/v1/nas_5gmm_common.proto",
+        "source_blob_sha": "fcbfe72a437c2767a7ca2452e91e03bca1657e42",
+        "migration": "byte-for-byte copy; required shared EPD enum dependency"
+      },
+      "nas_newnas_rules.proto": {
+        "source_path": "packages/ca/protocol/nas/v1/nas_rules.proto",
+        "source_blob_sha": "d86664687e408a6f127ccb673871c2a47c0e1112",
+        "migration": "example-local extraction of the eight R-NEWNAS-* structured rule payloads; full CA registry is not copied"
+      }
+    }
+  },
+  "public_contract": {
+    "repository": "odango-chan/nas-codec",
+    "path": "contracts/nascodec/v1/nas_options.proto",
+    "blob_sha": "980ac6ee2d41fd0dc58e201324fed2cbfd9683b2"
+  },
+  "example_registry": {
+    "version": 1,
+    "rule_ids": [
+      "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED",
+      "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED",
+      "R-NEWNAS-DL-NETWORK-CAPABILITY-IE-ALLOWED",
+      "R-NEWNAS-DL-AP-CONTAINER-IE-ALLOWED",
+      "R-NEWNAS-AP-CONTAINER-LAYOUT",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH",
+      "R-NEWNAS-APPLICATION-PAYLOAD"
+    ],
+    "note": "Version 1 is used for the compact example-local registry so the example is accepted by the current nas-codec contract. The source CA-wide registry is version 6 and is not bundled."
+  },
+  "vector": {
+    "file": "testdata/real-vectors.json",
+    "id": "ueransim-3.2.6-ul-ap-container-intent",
+    "source_artifact": "粘贴的文本 (1)(20261215-014439).txt",
+    "source_section": "9.5",
+    "kind": "actual UERANSIM 3.2.6 NAS-library implementation output; not a pcap capture",
+    "plain_hex": "7E00E10271000F0100000B01000102000068656C6C6F",
+    "payload": "hello"
+  }
+}
