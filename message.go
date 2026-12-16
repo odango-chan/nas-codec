@@ -195,17 +195,24 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 	}
 	maxHeaderOrder := uint32(0)
 	haveHeaderOrder := false
+	// Determine the complete header boundary before checking any mandatory
+	// occurrence. A later HEADER must not escape validation just because
+	// the fields are visited in ascending encoding order.
+	for _, f := range mt.Fields {
+		if !f.Meta.DecoderOnly && f.Meta.WireRole == wireRoleHeader {
+			order := *f.Meta.EncodingOrder
+			if !haveHeaderOrder || order > maxHeaderOrder {
+				maxHeaderOrder = order
+				haveHeaderOrder = true
+			}
+		}
+	}
 	for _, f := range mt.Fields {
 		if f.Meta.DecoderOnly {
 			continue
 		}
 		order := *f.Meta.EncodingOrder
 		switch f.Meta.WireRole {
-		case wireRoleHeader:
-			if !haveHeaderOrder || order > maxHeaderOrder {
-				maxHeaderOrder = order
-				haveHeaderOrder = true
-			}
 		case wireRoleMandatoryIE:
 			if haveHeaderOrder && order <= maxHeaderOrder {
 				return nil, newError(ErrInvalidDescriptor, "MANDATORY_IE field %s does not follow the HEADER fields", f.Desc.FullName())

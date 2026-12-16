@@ -357,6 +357,9 @@ func (s *Schema) validateEnvelope(mt *MessageType) error {
 		if !ok {
 			return newError(ErrInvalidDescriptor, "envelope %s selector names unknown field %s", mt.Desc.FullName(), name)
 		}
+		if f.Meta.DecoderOnly || f.Meta.EncodingOrder == nil || f.Meta.WireRole != wireRoleHeader || f.Desc.IsList() || f.Desc.IsMap() {
+			return newError(ErrInvalidDescriptor, "envelope %s selector field %s must be a scalar wire HEADER field", mt.Desc.FullName(), name)
+		}
 		if len(term.Integers) == 0 && len(term.Enums) == 0 {
 			return newError(ErrInvalidDescriptor, "envelope %s selector term for %s has no accepted values", mt.Desc.FullName(), name)
 		}
@@ -368,21 +371,23 @@ func (s *Schema) validateEnvelope(mt *MessageType) error {
 				if enum == nil || enum.Values().ByName(protoreflect.Name(nameValue)) == nil {
 					return newError(ErrInvalidDescriptor, "envelope %s selector term for %s names undeclared enum value %q", mt.Desc.FullName(), name, nameValue)
 				}
+				if !envelopeSelectorValueFits(f, int64(enum.Values().ByName(protoreflect.Name(nameValue)).Number())) {
+					return newError(ErrInvalidDescriptor, "envelope %s selector term for %s has enum value %q outside its wire width", mt.Desc.FullName(), name, nameValue)
+				}
 			}
-			if len(term.Enums) == 0 {
-				return newError(ErrInvalidDescriptor, "envelope %s selector term for enum field %s uses no enum value", mt.Desc.FullName(), name)
-			}
+			// The contract permits either numeric enum values or enum names.
+			// Reject overflow before converting int64 to EnumNumber (int32).
 			for _, v := range term.Integers {
-				if enum == nil || enum.Values().ByNumber(protoreflect.EnumNumber(v)) == nil {
-					return newError(ErrInvalidDescriptor, "envelope %s selector term for %s uses undeclared enum number %d", mt.Desc.FullName(), name, v)
+				if !envelopeSelectorValueFits(f, v) || enum == nil || enum.Values().ByNumber(protoreflect.EnumNumber(v)) == nil {
+					return newError(ErrInvalidDescriptor, "envelope %s selector term for %s uses invalid enum number %d", mt.Desc.FullName(), name, v)
 				}
 			}
 		} else if len(term.Enums) != 0 {
 			return newError(ErrInvalidDescriptor, "envelope %s selector term for non-enum field %s uses enum names", mt.Desc.FullName(), name)
 		} else {
 			for _, v := range term.Integers {
-				if fd := f.Desc; fd.Kind() >= protoreflect.Int32Kind && fd.Kind() <= protoreflect.Uint64Kind {
-					_ = v
+				if !envelopeSelectorValueFits(f, v) {
+					return newError(ErrInvalidDescriptor, "envelope %s selector term for %s uses integer %d outside its scalar type or wire width", mt.Desc.FullName(), name, v)
 				}
 			}
 		}
@@ -398,6 +403,9 @@ func (s *Schema) validateEnvelope(mt *MessageType) error {
 	payload, ok := mt.FieldByName[protoreflect.Name(payloadRef.Field)]
 	if !ok {
 		return newError(ErrInvalidDescriptor, "envelope %s opaque payload names unknown field %s", mt.Desc.FullName(), payloadRef.Field)
+	}
+	if payload.Meta.DecoderOnly || payload.Meta.EncodingOrder == nil {
+		return newError(ErrInvalidDescriptor, "envelope %s opaque payload %s must be a wire field with encoding_order", mt.Desc.FullName(), payloadRef.Field)
 	}
 	if payload.Meta.IEI != nil || payload.Meta.Presence != presenceMandatory || payload.Meta.Format != ieFormatV {
 		return newError(ErrInvalidDescriptor, "envelope %s opaque payload %s must be a mandatory non-IEI V field", mt.Desc.FullName(), payloadRef.Field)
@@ -426,4 +434,47 @@ func (s *Schema) validateEnvelope(mt *MessageType) error {
 		}
 	}
 	return nil
+}
+
+// envelopeSelectorValueFits checks the Protobuf scalar representation and the
+// declared fixed wire width without truncating an out-of-range selector.
+func envelopeSelectorValueFits(f *Field, v int64) bool {
+	var typeBits uint64
+	var signed bool
+	switch f.Desc.Kind() {
+	case protoreflect.EnumKind, protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind:
+		typeBits, signed = 32, true
+	case protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
+		typeBits, signed = 64, true
+	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind:
+		typeBits = 32
+	case protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+		typeBits = 64
+	default:
+		return false
+	}
+	if signed && typeBits == 32 && (v < -1<<31 || v > 1<<31-1) {
+		return false
+	}
+	if !signed && (v < 0 || (typeBits == 32 && uint64(v) > 1<<32-1)) {
+		return false
+	}
+	var wireBits uint64
+	switch {
+	case f.Meta.BitWidth != nil:
+		wireBits = uint64(*f.Meta.BitWidth)
+	case f.Meta.ValueBits != nil:
+		wireBits = uint64(*f.Meta.ValueBits)
+	case f.Meta.ValueMinOctets != nil && f.Meta.ValueMaxOctets != nil && *f.Meta.ValueMinOctets == *f.Meta.ValueMaxOctets:
+		wireBits = uint64(*f.Meta.ValueMinOctets) * 8
+	default:
+		return false
+	}
+	if wireBits == 0 {
+		return false
+	}
+	if v < 0 {
+		return signed && (wireBits >= 64 || v >= -(int64(1) << (wireBits - 1)))
+	}
+	return wireBits >= 64 || uint64(v) < uint64(1)<<wireBits
 }

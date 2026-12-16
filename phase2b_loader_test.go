@@ -74,6 +74,15 @@ func TestNasWireRoleIsRequiredAndChecked(t *testing.T) {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for role/metadata contradiction", err)
 		}
 	})
+	t.Run("mandatory before later header", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "session_identity", func(meta protoreflect.Message) {
+			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_MANDATORY_IE")
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "does not follow the HEADER") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a mandatory field before a later header", err)
+		}
+	})
 	t.Run("decoder only is independent", func(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "extended_protocol_discriminator", func(meta protoreflect.Message) {
 			setDynamicBool(t, meta, "decoder_only", true)
@@ -181,6 +190,59 @@ func TestEnvelopeStructure(t *testing.T) {
 		_, err := Load(raw, LoadOptions{})
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "opaque payload") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a missing opaque payload", err)
+		}
+	})
+	t.Run("decoder-only payload without encoding order", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "SampleEnvelopeMessage", "payload", func(meta protoreflect.Message) {
+			setDynamicBool(t, meta, "decoder_only", true)
+			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_UNSPECIFIED")
+			meta.Clear(dynamicField(t, meta, "encoding_order"))
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "opaque payload") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR instead of panic", err)
+		}
+	})
+	t.Run("decoder-only selector", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "SampleEnvelopeMessage", "security_header_type", func(meta protoreflect.Message) {
+			setDynamicBool(t, meta, "decoder_only", true)
+			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_UNSPECIFIED")
+			meta.Clear(dynamicField(t, meta, "encoding_order"))
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "selector field") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a decoder-only selector", err)
+		}
+	})
+	t.Run("integer-only enum selector", func(t *testing.T) {
+		raw := mutateFixtureMessageOption(t, base, "SampleEnvelopeMessage", base.exts.envelope, func(meta protoreflect.Message) {
+			term := meta.Mutable(dynamicField(t, meta, "selector")).List().Get(1).Message()
+			term.Clear(dynamicField(t, term, "enum_values"))
+			term.Mutable(dynamicField(t, term, "integer_values")).List().Append(protoreflect.ValueOfInt64(1))
+		})
+		if _, err := Load(raw, LoadOptions{}); err != nil {
+			t.Fatalf("Load = %v, want success for declared numeric enum value", err)
+		}
+	})
+	t.Run("enum selector overflow", func(t *testing.T) {
+		raw := mutateFixtureMessageOption(t, base, "SampleEnvelopeMessage", base.exts.envelope, func(meta protoreflect.Message) {
+			term := meta.Mutable(dynamicField(t, meta, "selector")).List().Get(1).Message()
+			term.Mutable(dynamicField(t, term, "integer_values")).List().Append(protoreflect.ValueOfInt64(1<<32 + 1))
+		})
+		if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for enum overflow", err)
+		}
+	})
+	t.Run("non-numeric selector", func(t *testing.T) {
+		raw := mutateFixtureMessageOption(t, base, "SampleEnvelopeMessage", base.exts.envelope, func(meta protoreflect.Message) {
+			term := meta.Mutable(dynamicField(t, meta, "selector")).List().Get(1).Message()
+			ref := term.Mutable(dynamicField(t, term, "field")).Message()
+			setDynamicString(t, ref, "field", "payload")
+			term.Clear(dynamicField(t, term, "enum_values"))
+			term.Mutable(dynamicField(t, term, "integer_values")).List().Append(protoreflect.ValueOfInt64(1))
+		})
+		if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a bytes selector", err)
 		}
 	})
 	t.Run("envelope must not have message_type_code", func(t *testing.T) {
