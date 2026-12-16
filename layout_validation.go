@@ -474,7 +474,7 @@ func envelopeSelectorValueFits(f *Field, v int64) bool {
 		return false
 	}
 	if v < 0 {
-		return signed && (wireBits >= 64 || v >= -(int64(1) << (wireBits - 1)))
+		return signed && (wireBits >= 64 || v >= -(int64(1)<<(wireBits-1)))
 	}
 	return wireBits >= 64 || uint64(v) < uint64(1)<<wireBits
 }
