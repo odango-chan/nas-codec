@@ -1,9 +1,45 @@
-# NewNAS UL/DL Cooperation example
+# NewNAS UL/DL Cooperation example (Registry v6 source fixture)
 
-This directory is a self-contained, schema-driven example for the project-owned
-**NewNAS 6G UL/DL Cooperation Protocol v0.5** vendor extension.
+This directory preserves a project-owned **NewNAS 6G UL/DL Cooperation
+Protocol v0.5** vendor extension as an example and future cross-validation
+source fixture. It is not a supported engine schema.
 
-**Status:** Vendor-specific Draft; not a 3GPP standard.
+**Status:** Vendor-specific Draft; not a 3GPP standard. The example is retained,
+but the current engine cannot load it and does not claim NewNAS protocol
+support.
+
+## Current support status
+
+| Object | Status |
+|---|---|
+| CA Registry v5 | SUPPORTED |
+| Registry v6 | UNSUPPORTED |
+| NewNAS Schema Example | RETAINED as a source fixture |
+| NewNAS Descriptor Generation | SUPPORTED |
+| NewNAS Engine Load | EXPECTED REJECTION: `UNSUPPORTED_REGISTRY_VERSION` |
+| NewNAS Decode/Encode | NOT_RUN |
+| NewNAS formal protocol support | OUT OF SCOPE |
+
+The source registry snapshot recorded in
+[provenance.json](provenance.json) is
+`odango-chan/ca-schemas` at
+`b29c833f08218cb7d8f8616739a103a0f014f582`. It declares registry generation 6
+and contains 496 rules, including the eight `R-NEWNAS-*` rules.
+
+`nas_newnas_rules.proto` is an **extracted eight-rule subset** of that source
+registry. It declares generation 6, the true source generation, and is
+explicitly not described as:
+
+- the complete generation-6 registry (it has 8 of 496 rules);
+- a new formal registry generation;
+- the formal CA v5 registry (the CA-wide v5 registry does not contain these
+  eight NewNAS rules).
+
+The engine supports registry generation 5 only. It therefore rejects this
+source fixture at `Load` with the structured error
+`UNSUPPORTED_REGISTRY_VERSION`. This is the intended result, not a skipped
+version-conflict test. `LoadOptions` can only narrow the accepted set `{5}`; no
+configuration can enable generation 6.
 
 ## What is included
 
@@ -13,64 +49,82 @@ This directory is a self-contained, schema-driven example for the project-owned
   eight full-octet V-framed header fields, and adds a 10-octet minimum for a
   present UL/DL AP Container IE so at least one complete Entry is required.
 - `schema/nas_newnas_common.proto`: a minimal example-local dependency containing
-  only the `ExtendedProtocolDiscriminator` enum used by NewNAS. The enum is
-  extracted from the source `nas_5gsm_common.proto`; unrelated 5GSM common enums
-  are deliberately not copied. The source NewNAS schema's incorrect common-file
-  import is redirected to this minimal dependency.
-- `schema/nas_newnas_rules.proto`: an example-local registry containing only
-  the eight NewNAS rules referenced by `nas_newnas.proto`. The structured rule
-  payloads are extracted without semantic changes from the source registry.
-  The example-local registry declares version 5, the only generation this
-  engine supports; the eight NewNAS rules are not part of the CA-wide v5
-  registry.
+  only the `ExtendedProtocolDiscriminator` enum used by NewNAS. The source
+  NewNAS schema's incorrect common-file import is redirected to this minimal
+  dependency.
+- `schema/nas_newnas_rules.proto`: the extracted eight-rule source fixture.
+  The structured payloads are unchanged from the source registry; the
+  `APPLICATION-PAYLOAD` rule has a documentation-only example-local
+  clarification for the owner-approved zero-length Application Payload
+  semantics.
 - `testdata/real-vectors.json`: the actual UERANSIM 3.2.6 NAS-library output
-  used by the regression test.
+  retained as a source asset. It is not executed through the current engine.
 
 The public options contract is reused from the repository root:
 `contracts/nascodec/v1/nas_options.proto`. No `ca-schemas` checkout or runtime
 dependency is required.
 
-## Generate the descriptor and run the test
+## Generate the descriptor and run the tests
 
-The descriptor is generated from the same example schema that the test exercises;
-there is no simplified test-only schema.
+The descriptor is generated from the same example schema that the current tests
+inspect for structure and provenance:
 
 ```sh
 # Requires the pinned protoc version: libprotoc 37.0
 bash scripts/gen-newnas-fixture.sh
-go test -run '^TestNewNASExample' .
+go test -count=1 -run '^TestNewNASExample' -v .
 ```
 
 CI installs the pinned compiler, verifies its SHA-256, generates the descriptor,
 and then runs the normal build, vet, test and race-test jobs. The generated
 `newnas.descriptor.pb` is intentionally not committed.
 
-## What the test proves
+## What the current tests prove
 
-The test feeds the real UERANSIM output bytes through:
+The current tests prove only the following source-fixture properties:
 
-`Load → Decode → field assertions → Encode`
+- the example schema compiles with the pinned protoc and produces a descriptor
+  containing the expected files;
+- the descriptor declares registry generation 6 and contains the eight expected
+  `R-NEWNAS-*` rule IDs;
+- the rule payloads match an independent source baseline derived from the
+  source commit (full definitions for seven rules, structured payload equality
+  plus the documented documentation-only delta for `APPLICATION-PAYLOAD`);
+- `Load` returns `UNSUPPORTED_REGISTRY_VERSION` with default options and with
+  caller requests `{5}`, `{6}` and `{5, 6}`;
+- the source vector manifest is still present and records generation 6.
 
-It checks the UL message type, Message ID, AP Container entry type and length,
-PTI, payload ID, flags, fragment offset, selected `intent` variant and opaque
-payload bytes. The encoded NAS-PDU must be byte-for-byte identical to the input.
+The tests do **not** Decode or Encode the NewNAS vector. Those operations are
+`NOT_RUN` because the descriptor is rejected at `Load`. The retained vector and
+the documented DL example are future cross-validation materials, not current
+codec acceptance results.
 
-A separate test covers the documented DL AP Container example in the handoff's
-Appendix B.2 with the same Decode → field assertions → Encode byte-equality
-check. It is explicitly a documented example, not an implementation-output
-vector or capture.
+## Historical Round 1.1 acceptance record (superseded)
 
-A positive derived regression case also covers a zero-length Application
-Payload in both UL and DL. The payload field remains present with 0 octets,
-Entry Length is 6, the complete Entry is 10 octets, and both directions
-round-trip byte-for-byte. This does not make an empty AP Container valid.
+Round 1.1 temporarily redeclared the extracted eight-rule registry as version 5
+so that the then-current engine could load it. That declaration violated the
+registry-generation semantics in the public contract. The Round 1.1 reports and
+the source vector assets are retained as historical evidence; their positive
+NewNAS engine results are **superseded and must not be cited as current
+acceptance**.
 
-Negative tests mutate or truncate the real UL vector and verify that empty UL
-and DL AP Container values are rejected. An AP Container IE is optional at the
-message level, but when present its value must contain at least one complete
-Entry (minimum 10 octets). Header-only UL/DL messages remain valid when the
-optional AP Container IE is absent. These cases are derived tests, not
-additional captured vectors.
+For the historical record only, the superseded Round 1.1 tests ran the actual
+UERANSIM vector through Load, Decode, field assertions and Encode, checked byte
+equality, checked the UL message type, Message ID, AP Container entry type and
+length, PTI, payload ID, flags, fragment offset, selected `intent` variant and
+opaque payload bytes. A separate superseded test used the documented DL AP
+Container example from the handoff's Appendix B.2. Additional superseded
+derived tests covered a zero-length Application Payload in both UL and DL, empty
+UL/DL AP Container rejection, header-only messages without the optional AP
+Container, truncation, and an Entry Length crossing the enclosing container
+boundary. Those tests are not part of the current acceptance suite, and the
+v5 declaration that made them loadable was incorrect.
+
+The generic engine paths previously exercised through NewNAS (container-end
+element lists, nested Entry layouts with a length field and oneof variant,
+minimum IE length, and a present zero-length opaque payload) are now covered by
+an independent synthetic Registry-v5 fixture in
+[`testdata/schema/container.proto`](../../testdata/schema/container.proto).
 
 ## Security boundary
 
@@ -84,17 +138,17 @@ context handling.
 ## Scope and limitations
 
 - This is a vendor-specific Draft extension, not a 3GPP 6G or 5G standard.
+- It is not a supported engine schema and is not formal NewNAS protocol support.
 - The example is not a complete conformance suite and does not claim that all
   NewNAS procedures or open items are resolved.
-- The example includes one actual implementation-output vector. The handoff
-  also names pcap and JSON verification artifacts, but those raw artifacts were
-  not present in the accessible source repository or file library during this
-  change. They are not fabricated, reconstructed from field tables or bundled.
-  Add further vectors only from the actual source artifacts, with provenance.
+- The example includes one actual implementation-output vector. Further pcap or
+  JSON artifacts named by the handoff were not available and were not fabricated.
 - No raw pcap, subscriber identity, key material, secured NAS frame or 3GPP
   specification text is included.
 
 ## Provenance
 
-See [provenance.json](provenance.json) for source commit, source blob SHAs,
-the example-local registry extraction and the exact vector source.
+See [provenance.json](provenance.json) for the source repository, commit, source
+registry version and rule count, the eight extracted rule IDs, the independent
+source content SHA-256 baselines, the declared source-fixture identity, and the
+exact vector source.

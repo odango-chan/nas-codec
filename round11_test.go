@@ -81,6 +81,7 @@ func TestRegistryV5Only(t *testing.T) {
 	}{
 		{"example fixture", loadFixture},
 		{"framing fixture", loadFramingFixture},
+		{"container fixture", loadContainerFixture},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			schema := tc.load(t)

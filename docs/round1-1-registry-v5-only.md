@@ -2,6 +2,14 @@
 
 Date: 2026-12-16
 
+> **Round 1.2 errata (2026-12-16):** The NewNAS registry redeclaration to v5
+> described below was incorrect. The eight NewNAS rules originate from source
+> registry generation 6 and are an extracted subset, not a formal v5 registry.
+> Round 1.2 restores the true source generation in the source fixture and keeps
+> the engine at v5 only, so the NewNAS example now fails `Load` as expected.
+> The historical record below is retained unchanged; see
+> [full-schema-round1-2-report.md](full-schema-round1-2-report.md).
+
 This report records the D-01 corrective change. The engine now accepts
 **rule-registry generation 5 only**. The `nascodec.v1` Protobuf options package
 is a separate namespace: its `v1` names the contract package, not a registry

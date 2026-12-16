@@ -62,6 +62,11 @@ generation acceptable. Tests cover the default v5 load, explicit v5 narrowing,
 the descriptor-declared v1 rejection, an unknown requested version, and a
 descriptor that declares v6.
 
+The retained NewNAS example is a source fixture that declares its true source
+generation 6. It is an extracted eight-rule subset, not a complete generation-6
+registry and not a formal v5 registry. Its expected outcome is
+`UNSUPPORTED_REGISTRY_VERSION` at Load; NewNAS Decode/Encode is `NOT_RUN`.
+
 ## What Load validates for the v5 full registry
 
 - The descriptor sets a consistent schema version (`2.2.0`) and rule registry

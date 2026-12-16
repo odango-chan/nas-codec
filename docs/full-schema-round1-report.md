@@ -11,6 +11,14 @@ PASS and is not a complete protocol implementation.**
 > loads" statements below describe the Round 1 snapshot and are no longer
 > current. See [full-schema-round1-1-report.md](full-schema-round1-1-report.md).
 
+> **Round 1.2 errata (2026-12-16):** The historical NewNAS positive results
+> noted in this report depended on an invalid registry-v5 redeclaration of
+> eight rules extracted from source registry generation 6. Round 1.2 restores
+> the true source generation and keeps the engine v5-only; NewNAS Engine Load
+> is an expected `UNSUPPORTED_REGISTRY_VERSION` rejection and NewNAS
+> Decode/Encode is `NOT_RUN`. See
+> [full-schema-round1-2-report.md](full-schema-round1-2-report.md).
+
 ## Baselines verified at start
 
 - `odango-chan/nas-codec`: branch built from `origin/main`

@@ -1,14 +1,17 @@
-// Example-local NewNAS rule registry.
+// NewNAS source fixture: an extracted subset of the NewNAS rule registry.
+//
 // The eight structured payloads below are extracted from the project-owned CA
-// NAS registry snapshot recorded in provenance.json. The APPLICATION-PAYLOAD
-// rule includes an example-local clarification for the owner-approved
-// zero-length Application Payload semantics.
-// The example registry is an example-local extraction and declares registry
-// version 5, the only registry generation this engine build supports. The full
-// CA registry (833 rules at registry v5) is intentionally not bundled; these
-// eight NewNAS rules are not part of that CA-wide registry. The source NewNAS
-// registry generation was v6; every payload below uses the same closed rule
-// vocabulary and is validated by Load and the NewNAS example tests.
+// NAS registry snapshot recorded in provenance.json. That source registry is
+// generation 6 and contains 496 rules; this file is only an eight-rule subset,
+// not a complete generation-6 registry. The APPLICATION-PAYLOAD rule includes
+// an example-local documentation-only clarification for the owner-approved
+// zero-length Application Payload semantics; its structured payload is
+// unchanged from the source.
+//
+// The declared registry version is the true source generation (6), so this
+// source fixture cannot be mistaken for the formal CA v5 registry. The engine
+// accepts registry generation 5 only: Load rejects this descriptor with
+// UNSUPPORTED_REGISTRY_VERSION. Decode/Encode are not run for this example.
 
 syntax = "proto3";
 
@@ -22,8 +25,8 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "ca.protocol.nas.v1.nas_newnas_rules"
   field_number_policy: "field numbers are a stable ABI namespace; they are never derived from or changed with NAS IEIs"
   iei_mapping_policy: "NAS IEIs are stored in field option (nas).iei only; a field number must never equal an IEI by construction"
-  rules_registry_version: 5
-  rules_registry_description: "Example-local registry containing only the eight NewNAS v0.5 rules referenced by nas_newnas.proto."
+  rules_registry_version: 6
+  rules_registry_description: "Source fixture: eight R-NEWNAS-* rules extracted from the source CA NAS registry generation 6 (496 rules). This is not a complete generation-6 registry and is not a supported engine schema."
     rules {
       id: "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED"
       kind: NAS_RULE_KIND_CONDITIONAL

@@ -27,7 +27,7 @@
       "nas_newnas_rules.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_rules.proto",
         "source_blob_sha": "d86664687e408a6f127ccb673871c2a47c0e1112",
-        "migration": "example-local extraction of the eight R-NEWNAS-* structured rule payloads; the APPLICATION-PAYLOAD rule includes an example-local clarification that zero-length payload is valid; full CA registry is not copied"
+        "migration": "source-fixture extraction of the eight R-NEWNAS-* structured rule payloads from registry generation 6; the declared generation stays 6 and the subset is not a complete generation-6 registry. The APPLICATION-PAYLOAD rule includes an example-local documentation-only clarification that zero-length payload is valid; full CA registry is not copied"
       },
       "nas_newnas_common.proto": {
         "source_path": "packages/ca/protocol/nas/v1/nas_5gsm_common.proto",
@@ -57,8 +57,53 @@
       "blocking": true
     }
   },
+  "source_registry": {
+    "repository": "odango-chan/ca-schemas",
+    "source_ref": "feat/newnas-real-vector-schema-20261215",
+    "commit": "b29c833f08218cb7d8f8616739a103a0f014f582",
+    "path": "packages/ca/protocol/nas/v1/nas_rules.proto",
+    "blob_sha1": "d86664687e408a6f127ccb673871c2a47c0e1112",
+    "file_sha256": "ab9b87ab22d02fc6216e0ebead43d3d63e44cfaf7277acd838d215bb7c189fae",
+    "registry_version": 6,
+    "rule_count": 496,
+    "extracted_rule_count": 8,
+    "extracted_rule_ids": [
+      "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED",
+      "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED",
+      "R-NEWNAS-DL-NETWORK-CAPABILITY-IE-ALLOWED",
+      "R-NEWNAS-DL-AP-CONTAINER-IE-ALLOWED",
+      "R-NEWNAS-AP-CONTAINER-LAYOUT",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH",
+      "R-NEWNAS-APPLICATION-PAYLOAD"
+    ],
+    "extracted_rule_sha256": {
+      "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED": "afcf4ce42f66eee1a3f54b0f1bee70153598d4effd14dbe0612d328c64238f0f",
+      "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED": "b9506f916552ae6efe53495896f00b42a4cf17f4665a38a37a918537180cd783",
+      "R-NEWNAS-DL-NETWORK-CAPABILITY-IE-ALLOWED": "e3d3fa250bab762dbd4d6857ad061df039b465348572702acf4a486afebf15fc",
+      "R-NEWNAS-DL-AP-CONTAINER-IE-ALLOWED": "c2a34920c5f0c20e5b7feb7ba3645172e53291dabc2a2c5b5f1d20c9edcd60a8",
+      "R-NEWNAS-AP-CONTAINER-LAYOUT": "8c8172e2d4988ddf5f55e9962eab219c87d5cd68b2275474cf901802ed4216f9",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT": "df8a51133fa6eeb68d69fb7beccd1f6e541992cdde07545769e1f3cd3a5cb850",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH": "8b3438e20b807c64b5f94ea734adbc7707d5a89b2b2fb2e3dd03eb895808f646",
+      "R-NEWNAS-APPLICATION-PAYLOAD": "0cf0c6e61959180f9e490a5a51f7239963daec844c6e772a98528ed674e9c795"
+    },
+    "extracted_rule_payload_sha256": {
+      "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED": "970811b11bdfffa7c6424620734c2e9ec24c175de5595bd052117eeba67d6a7e",
+      "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED": "ddfcb5bcea9ec061fad62a1f692e2d3dba83938860a25a9fc092075027dda168",
+      "R-NEWNAS-DL-NETWORK-CAPABILITY-IE-ALLOWED": "fe4bfcbf3aae041e2ac650d97e6e8d7e1c9d1c8f623a27506444c1aa03a61b67",
+      "R-NEWNAS-DL-AP-CONTAINER-IE-ALLOWED": "44e4e104b27d6879e50652d8669cc41b457afeb096c28272cb0342c345c6b290",
+      "R-NEWNAS-AP-CONTAINER-LAYOUT": "00b42547e94903a35f153226789b27235204cf4f572a0a2b1abd42f575a170b2",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LAYOUT": "b57c33d75df6f1903ec30767bff89ad9d21e14bc525cfa876667ec0c61c51804",
+      "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH": "71b8482992bc6bbb24d1ec22f3c3b99c6383d9ec9c7f4b1a11da392f53e0c3eb",
+      "R-NEWNAS-APPLICATION-PAYLOAD": "f740e5b4801e42922ae7950714c29d3a91841bc4ed8037a4ff2c29f4ea53abdc"
+    },
+    "canonicalization": "SHA-256 of the deterministic ProtoBuf binary encoding of NasRuleDefinition from the compiled source registry. extracted_rule_sha256 retains all fields. extracted_rule_payload_sha256 clears only the documentation-only summary and delegated.note fields before hashing; all structured fields are retained."
+  },
   "example_registry": {
-    "version": 5,
+    "identity": "source fixture: an eight-rule extracted subset of source registry generation 6; it is not a complete generation-6 registry and not a supported engine schema",
+    "source_registry_version": 6,
+    "declared_registry_version": 6,
+    "complete_registry": false,
     "rule_ids": [
       "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED",
       "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED",
@@ -69,7 +114,19 @@
       "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH",
       "R-NEWNAS-APPLICATION-PAYLOAD"
     ],
-    "note": "The example-local registry declares version 5, the only registry generation this engine build supports. The eight rule payloads were extracted from the source NewNAS registry snapshot whose registry generation is version 6; they use the same closed rule vocabulary and were validated by Load and the NewNAS example tests. They are not part of the CA-wide v5 registry, and the CA-wide registry is not bundled."
+    "rule_count": 8,
+    "engine_registry_support": "v5 only",
+    "engine_load": "UNSUPPORTED_REGISTRY_VERSION",
+    "decode_encode": "NOT_RUN",
+    "note": "The declared registry generation is the true source generation, retained so the artifact cannot be mistaken for the formal CA v5 registry. The eight rules are an extracted subset, not the complete generation-6 registry (496 rules) and not a new formal registry generation. Registry v5 is the only generation the engine accepts; the NewNAS descriptor is intentionally rejected at Load before Decode/Encode, and no LoadOptions value can enable generation 6."
+  },
+  "engine_support": {
+    "schema_compilation": "PASS",
+    "descriptor_generation": "PASS",
+    "registry_provenance": "PASS",
+    "engine_load": "EXPECTED REJECTION: UNSUPPORTED_REGISTRY_VERSION",
+    "decode_encode": "NOT_RUN",
+    "formal_protocol_support": "OUT OF SCOPE"
   },
   "vector": {
     "file": "testdata/real-vectors.json",

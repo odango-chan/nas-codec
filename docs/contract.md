@@ -158,9 +158,12 @@ The exact coverage of the full 833-rule v5 registry is recorded in
 | Framing fixture source | [`testdata/schema/framing.proto`](../testdata/schema/framing.proto) (original, synthetic, non-normative; registry v5) |
 | Framing fixture descriptor | [`testdata/schema/framing.descriptor.pb`](../testdata/schema/framing.descriptor.pb) |
 | Framing fixture generator | [`scripts/gen-framing-fixture.sh`](../scripts/gen-framing-fixture.sh) |
+| Container fixture source | [`testdata/schema/container.proto`](../testdata/schema/container.proto) (original, synthetic, non-normative; registry v5) |
+| Container fixture descriptor | [`testdata/schema/container.descriptor.pb`](../testdata/schema/container.descriptor.pb) |
+| Container fixture generator | [`scripts/gen-container-fixture.sh`](../scripts/gen-container-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
 | NewNAS common enum dependency | [`examples/newnas/schema/nas_newnas_common.proto`](../examples/newnas/schema/nas_newnas_common.proto) |
-| NewNAS example rule registry | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), registry version 5 (example-local subset) |
+| NewNAS source-fixture rule subset | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), source registry generation 6 (8 of 496 rules; unsupported by the engine) |
 | NewNAS example descriptor | Generated at test time by [`scripts/gen-newnas-fixture.sh`](../scripts/gen-newnas-fixture.sh); not committed |
 
 The synthetic fixture is not a NAS schema. It invents one EPD (0x7E), two
@@ -171,6 +174,12 @@ The NewNAS example descriptor is compiled from the actual example schema files
 with the same pinned `protoc 37.0` toolchain. CI generates it before running
 the NewNAS example tests. The schema used by the test is the same schema
 published in `examples/newnas/schema`; there is no separate simplified
-test-only schema. Its eight-rule example-local registry declares registry
-version 5. The eight rules are not part of the CA-wide v5 registry; they are an
-example-local NewNAS extraction validated under the same v5 vocabulary.
+test-only schema. Its eight-rule source fixture declares the true source
+registry generation 6 and is explicitly an extracted subset, not a complete
+generation-6 registry. The eight rules are not part of the CA-wide v5 registry.
+The engine accepts generation 5 only and rejects this example at Load with
+`UNSUPPORTED_REGISTRY_VERSION`; its Decode/Encode status is `NOT_RUN`.
+
+The synthetic container fixture is an independent Registry-v5 regression for
+the generic paths that the unsupported NewNAS example no longer executes. It is
+not derived from NewNAS and must not be cited as protocol evidence.

@@ -7,6 +7,15 @@ Previous head: `ce33184070ec2e2e9f93f5fead90a20135b42d21`
 Status: incremental commits on the original branch; PR remains OPEN / Draft.
 **This report does not declare final acceptance.**
 
+> **Round 1.2 errata (2026-12-16):** This historical report records a superseded
+> NewNAS acceptance result. The example's eight rules originate from source
+> registry generation 6 and were incorrectly redeclared as generation 5. Round
+> 1.2 restores the true source generation in the source fixture and keeps the
+> engine at v5 only; NewNAS Engine Load now returns
+> `UNSUPPORTED_REGISTRY_VERSION`, and NewNAS Decode/Encode is `NOT_RUN`. The
+> original report is retained as evidence; see
+> [full-schema-round1-2-report.md](full-schema-round1-2-report.md).
+
 ## 1. Baseline re-read
 
 - `nas-codec` PR #5 was OPEN/Draft with head
