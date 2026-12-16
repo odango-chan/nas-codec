@@ -5,7 +5,7 @@
 | Component | Files | Responsibility |
 |---|---|---|
 | Descriptor loader | `schema.go`, `metadata.go` | Parse the `FileDescriptorSet`, optionally verify a digest, resolve the option extension descriptors from the set itself, decode typed options dynamically (no generated Go types), build the rule registry and message index. |
-| Message registry | `message.go` | Index dispatchable NAS messages by EPD + message type, derive the fixed header bit layout and message-type selector, split the mandatory imperative part after the selector into its V block and length-framed fields, index non-dispatchable wrappers without inventing a type, and resolve/kind-check rule references. |
+| Message registry | `message.go` | Index dispatchable NAS messages by EPD + message type, derive the fixed header bit layout and message-type selector, split the mandatory imperative part after the selector into its V block and length-framed fields, classify IEI-bearing fields by presence as optional or conditional (rejecting mandatory IEI), index non-dispatchable wrappers without inventing a type, and resolve/kind-check rule references. |
 | Wire primitives | `wire.go` | Bounded octet reader/writer, TS 24.007 bit coordinates, length indicators, IEI framing. |
 | IE interpreter | `decode.go`, `encode.go` | V/TV/TLV/TLV-E framing, value structures, duplicate/unknown IEI handling, trailing-octet detection. |
 | Rule interpreter | `decode.go`, `encode.go`, `condition.go` | Conditional, element-layout, count, length-derivation and delegated-with-known-boundary execution; explicit fail-closed for everything else. |
@@ -24,7 +24,7 @@ descriptor bytes
   -> proto.Unmarshal into descriptorpb.FileDescriptorSet
   -> protodesc.NewFiles: descriptor graph in a protoregistry.Files
   -> resolve the five nascodec.v1 extension descriptors from that graph
-  -> per-file (nas_file) metadata: schema version, registry version, identity
+  -> per-file (nas_file) metadata: schema version, registry version (must be 5), identity
   -> decode the embedded rule registry into typed Rule values
   -> scan every message/field: (nas_ie), (nas_wire), (nas), kind-check rules
   -> locate the message-type selector and partition top-level mandatory fields

@@ -57,6 +57,13 @@ repository. The full descriptor is loaded only from an external path in an
 environment-gated test. The new committed test descriptor is built from the
 original synthetic `testdata/schema/framing.proto`.
 
+Round 1.1 (2026-12-16) makes registry v5 the only accepted generation (registry
+v1 compatibility is removed), rejects Mandatory IEI occurrences at Load instead
+of classifying them as optional IEs, separates optional and conditional IEI
+classification, and moves the committed synthetic fixtures and the example-local
+NewNAS registry declaration to v5. It does not change the public `nascodec.v1`
+contract or migrate any restricted CA schema artifact.
+
 ### Genericity probe
 
 - Repository: `https://github.com/odango-chan/ca-client-tools`
@@ -140,9 +147,12 @@ Why this is publishable here:
 - `nas_newnas_rules.proto` contains only the eight `R-NEWNAS-*` structured
   rule payloads extracted without semantic changes from the source
   `nas_rules.proto` (source blob
-  `d86664687e408a6f127ccb673871c2a47c0e1112`). The example-local registry is
-  version 1 to match the current public codec contract; the full CA registry
-  version 6 and its other rules are not bundled.
+  `d86664687e408a6f127ccb673871c2a47c0e1112`). The source registry generation
+  at that snapshot is version 6; the example-local registry declares version 5,
+  the only generation this engine build supports. The eight rules use the same
+  closed rule vocabulary and are validated by Load and the NewNAS example tests;
+  they are not part of the CA-wide v5 registry and the full registry is not
+  bundled.
 - The public options contract is the existing repository file
   `contracts/nascodec/v1/nas_options.proto` (blob
   `980ac6ee2d41fd0dc58e201324fed2cbfd9683b2`).
@@ -173,7 +183,7 @@ unresolved, or they are project-specific rather than part of a neutral engine.
 |---|---|
 | Remaining 3GPP TS 24.501 NAS schema protos (`nas_5gsm.proto`, `nas_5gmm.proto`, `nas_5gsm_ies.proto`, `nas_5gmm_ies.proto`, etc.) | Restricted full schema package; `rights_status: review-required`; no relicensing authorization. Only the `ExtendedProtocolDiscriminator` enum required by NewNAS is extracted into an example-local dependency; the rest of the 5GSM common schema is excluded. |
 | Full CA `evidence/nas_schema.descriptor.pb` and descriptor identity records | Compiled artifact of the full restricted schema; not redistributed. The NewNAS example descriptor is generated from its example-local schema at test time and is not committed. |
-| Full CA embedded rule registry / `conditional-rules.json` / full-schema evidence JSON / generated Python | Derived from the restricted schema and 3GPP tables; not cleared. Only the eight NewNAS rules needed by the example are included in an example-local registry v1. |
+| Full CA embedded rule registry / `conditional-rules.json` / full-schema evidence JSON / generated Python | Derived from the restricted schema and 3GPP tables; not cleared. Only the eight NewNAS rules needed by the example are included in an example-local registry declaring v5. |
 | 3GPP golden NAS wire vectors and raw packet captures | Tied to the restricted schema and external implementation/oracle provenance; not cleared for public redistribution. No raw pcap is included. The NewNAS example includes only the one UERANSIM output vector documented above. |
 | `tools/nas5gsm-oracle` (C oracle, shell runner) and its data | Third-party-derived test material; not needed by the generic engine. |
 | `protocol/nas5gsm` and `protocol/codec` packages | Project-specific 5GSM classifier/projection code, not the generic DescriptorSet-driven engine. |

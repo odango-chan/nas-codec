@@ -16,8 +16,10 @@ to the contract does not require message-specific Go code.
 - Module: `github.com/odango-chan/nas-codec`
 - License: [0BSD](LICENSE)
 - Public contract: [`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
+- Rule registry: **v5 only** (the engine rejects v1 and unknown generations with `UNSUPPORTED_REGISTRY_VERSION`).
 - Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
 - Round 1 report: [full-schema-round1-report.md](docs/full-schema-round1-report.md)
+- Round 1.1 report: [full-schema-round1-1-report.md](docs/full-schema-round1-1-report.md)
 
 ## Design
 
@@ -33,6 +35,10 @@ to the contract does not require message-specific Go code.
   imperative part after the selector carries no-IEI `V`, `LV` and `LV-E` fields
   before the optional IEI part; a leading fixed V block can also share half
   octets.
+- Field presence, not the presence of an IEI, decides the wire role. Optional
+  IEI-bearing fields and conditional IEI-bearing fields are classified
+  separately. Mandatory IEI occurrences are not implemented and are rejected at
+  Load instead of being indexed as optional IEs.
 - A message with no message type (for example a security-protected wrapper) is
   loaded and described but is not dispatchable and receives no invented message
   type.
@@ -135,7 +141,7 @@ not a 3GPP standard and is never loaded automatically by the library.
 | `Load(descriptorSet []byte, opts LoadOptions) (*Schema, error)` | Parse and validate a `FileDescriptorSet`, derive the immutable schema. |
 | `LoadOptions.ExpectedSHA256` | Optional expected descriptor SHA-256. Empty means "do not pin"; a supplied value is verified strictly and case-insensitively. |
 | `LoadOptions.SupportedSchemaVersions` | Optional caller restriction on the `schema_version` declared by the schema files. Empty accepts the declared version. |
-| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts the engine's closed set `{1, 5}`. A caller list can only narrow that set; it cannot enable an unimplemented version. |
+| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts the engine's closed set `{5}`. A caller list can only narrow that set; it cannot enable an unimplemented version. |
 | `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one plain NAS message. |
 | `DecodeOptions.Context` | Caller decisions for conditional rules (`map[string]bool`). Missing keys fail closed. |
 | `Decoded.MessageType` | Resolved message descriptor metadata (EPD, message type, direction, ...). |
@@ -143,7 +149,7 @@ not a 3GPP standard and is never loaded automatically by the library.
 | `Decoded.DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion` | Provenance of the loaded schema. |
 | `(*Schema).Encode(message proto.Message, opts EncodeOptions) ([]byte, error)` | Encode a message built from the same descriptor set. |
 | `EncodeOptions.Context` | Caller decisions for conditional rules. |
-| `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule`, `Rules` | Schema inspection. `MessageType.Dispatchable` separates normal EPD/message-type dispatch from a non-dispatchable outer message; `MessageType.Mandatory` exposes the mandatory imperative part after the selector. |
+| `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule`, `Rules` | Schema inspection. `MessageType.Dispatchable` separates normal EPD/message-type dispatch from a non-dispatchable outer message; `MessageType.Mandatory` exposes the mandatory imperative part after the selector; `MessageType.Optional` and `MessageType.Conditional` expose the two IEI-bearing presence classes. |
 | `*Error`, `ErrorCode`, `IsCode`, `CodeOf` | Structured errors: `Code`, octet `Offset`, `RuleID`, `Field`, `ContextKey`, `MessageTy`. |
 
 Error codes are stable strings (for example `MISSING_CONTEXT`, `UNKNOWN_IEI`,
@@ -236,6 +242,9 @@ Not supported (fails closed with an explicit error):
   `NEXT_MARKER`; conditional-block encoding when the block is included.
 - Condition operands `SEQUENCE_PREDECESSOR` / `SEQUENCE_SUCCESSOR`, and
   conditions that read another message.
+- Mandatory IEI occurrences (rejected at Load) and optional/conditional
+  non-IEI occurrences. Cross-message COUNT, LENGTH_DERIVATION and condition
+  references remain explicitly unsupported.
 - IE format T; IEI-bearing LV/LV-E occurrences; string-typed value fields.
 - Dispatch of a non-dispatchable message (for example the security-protected
   wrapper) or any message-type inference for it.

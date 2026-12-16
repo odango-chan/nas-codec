@@ -6,6 +6,11 @@ This report records the Round 1 result for making `nas-codec` load the CA full
 5GMM + 5GSM DescriptorSet with default `LoadOptions`. **Load PASS is not Decode
 PASS and is not a complete protocol implementation.**
 
+> **Round 1.1 update (superseding statement):** the engine now supports
+> rule-registry **v5 only**. The `{1, 5}` acceptance and "v1 fixture still
+> loads" statements below describe the Round 1 snapshot and are no longer
+> current. See [full-schema-round1-1-report.md](full-schema-round1-1-report.md).
+
 ## Baselines verified at start
 
 - `odango-chan/nas-codec`: branch built from `origin/main`
@@ -41,7 +46,9 @@ PASS and is not a complete protocol implementation.**
 
 ### Registry v5
 
-- Default `LoadOptions{}` accepts registry generations 1 and 5.
+- *Round 1 snapshot:* default `LoadOptions{}` accepted registry generations 1
+  and 5. **Superseded by Round 1.1:** only v5 is accepted; v1 and unknown
+  generations are rejected.
 - An unknown generation is rejected. `SupportedRegistryVersions` can only narrow
   the accepted set and can never make an unimplemented generation acceptable.
 - Unknown rule kinds are rejected while loading. Known rule kinds that the
@@ -129,7 +136,7 @@ The full 833-rule matrix is in
 
 | Gate | Status | Evidence |
 |---|---|---|
-| A — Registry | **PASS** | v1 fixture still loads; v5 fixture and full descriptor load by default; unknown generations are rejected; caller narrowing cannot bypass. |
+| A — Registry | **PASS (Round 1 snapshot)** | *Superseded by Round 1.1:* v1 is rejected; v5 fixture and full descriptor load by default; unknown generations are rejected; caller narrowing cannot bypass. |
 | B — Descriptor | **PASS (Load only)** | `Load(fullDescriptor, LoadOptions{})` succeeds: schema 2.2.0, registry 5, 833 rules, 58 messages, digest matches. |
 | C — Header / mandatory IE | **PASS with one schema-metadata gap** | 234 header fields and 70 mandatory imperative fields (including 26 LV/LV-E) classified; half-octet header and mandatory V layouts and selector offsets derive from metadata; wrapper is non-dispatchable. The 46 spare half-octet fields in the formal schema do not declare fixed-zero ranges, so zero-spare validation is not active for those fields unless metadata declares it; the generic mechanism is tested on the synthetic fixture. |
 | D — Regression | **PASS** | `go test ./...`, `go test -race ./...`, `go vet ./...`, and the format check were run for this branch. |

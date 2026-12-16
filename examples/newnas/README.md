@@ -20,6 +20,9 @@ This directory is a self-contained, schema-driven example for the project-owned
 - `schema/nas_newnas_rules.proto`: an example-local registry containing only
   the eight NewNAS rules referenced by `nas_newnas.proto`. The structured rule
   payloads are extracted without semantic changes from the source registry.
+  The example-local registry declares version 5, the only generation this
+  engine supports; the eight NewNAS rules are not part of the CA-wide v5
+  registry.
 - `testdata/real-vectors.json`: the actual UERANSIM 3.2.6 NAS-library output
   used by the regression test.
 

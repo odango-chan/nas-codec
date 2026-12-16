@@ -15,6 +15,9 @@ It is not a 3GPP schema. It must not be presented as NAS protocol conformance
 evidence, and no real NAS message, capture or restricted schema is derived from
 it or bundled with it.
 
+All committed fixture schemas use rule-registry version 5, the only generation
+the engine accepts.
+
 `example.descriptor.pb` is the `FileDescriptorSet` compiled from
 `example.proto` with `--include_imports` (libprotoc 37.0) by
 `scripts/gen-test-fixture.sh`. The descriptor set contains three files:

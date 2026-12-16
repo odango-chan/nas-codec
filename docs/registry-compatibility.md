@@ -19,13 +19,12 @@ Decode/Encode when a rule is reached.
 
 ## Supported generations
 
-This build accepts registry versions **1** and **5**. Version 1 is the synthetic
-fixture's original registry; version 5 is the generation declared by the CA full
-5GMM + 5GSM DescriptorSet.
+This build accepts registry version **5 only**. Version 1 has no compatibility
+path and is rejected with `UNSUPPORTED_REGISTRY_VERSION`, as is any unknown
+generation. The `nascodec.v1` Protobuf options namespace is a separate concept:
+its `v1` names the contract package, not a registry generation.
 
-Both generations use the same closed `NasRuleKind` vocabulary and the same typed
-payload messages. Version 5 changes the entries, not the rule-kind/payload
-structure. The full v5 schema declares:
+The full v5 registry used by the CA full 5GMM + 5GSM DescriptorSet declares:
 
 | Kind | Rules | Readiness summary |
 |---|---:|---|
@@ -40,9 +39,9 @@ structure. The full v5 schema declares:
 | CONSISTENCY | 2 | executable metadata (interpreter not implemented) |
 | **Total** | **833** | |
 
-The registry supports the same nine rule kinds in both generations. All 833 v5
-payloads are decoded by `Load`; unsupported execution is not the same as
-unsupported registry structure. The rule-level implementation audit is in
+The registry supports the nine rule kinds. All 833 v5 payloads are decoded by
+`Load`; unsupported execution is not the same as unsupported registry structure.
+The rule-level implementation audit is in
 [rule-coverage-matrix.md](rule-coverage-matrix.md).
 
 ## No version bypass
@@ -50,18 +49,18 @@ unsupported registry structure. The rule-level implementation audit is in
 `LoadOptions.SupportedRegistryVersions` is an acceptance restriction, not an
 override:
 
-- Empty selects the engine's closed set `{1, 5}`.
+- Empty selects the engine's closed set `{5}`.
 - A non-empty list may narrow that set.
 - Every requested version must itself be in the engine's implemented set.
 - The embedded registry version must appear in both the engine's set and the
   caller's (narrowed) list.
 
-Consequently, a descriptor declaring registry version 6 is rejected with
-`UNSUPPORTED_REGISTRY_VERSION` even if the caller passes
-`SupportedRegistryVersions: []uint32{6}`. A caller cannot make an unknown
-generation acceptable. Tests cover the default v5 load, narrowed v1 rejection,
-an unimplemented requested version, and a descriptor that declares an unknown
-generation.
+Consequently, a descriptor declaring registry version 1 or 6 is rejected with
+`UNSUPPORTED_REGISTRY_VERSION` even if the caller passes a matching
+`SupportedRegistryVersions` list. A caller cannot make an unimplemented
+generation acceptable. Tests cover the default v5 load, explicit v5 narrowing,
+the descriptor-declared v1 rejection, an unknown requested version, and a
+descriptor that declares v6.
 
 ## What Load validates for the v5 full registry
 
@@ -101,5 +100,6 @@ repository.
 
 ## Compatibility statement
 
-The public `nascodec.v1` Protobuf contract was not changed. Version 5 is
+The public `nascodec.v1` Protobuf contract was not changed. Registry v5 is
 accepted natively by default; no caller-supplied version override is needed.
+Registry v1 is **not** supported by any compatibility path.
