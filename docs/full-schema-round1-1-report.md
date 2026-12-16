@@ -173,10 +173,18 @@ descriptor is not in the repository and is not available to GitHub CI. CI does
 not run the external-descriptor tests or any C-oracle.
 
 GitHub CI runs the ordinary Go gates and generates the NewNAS example
-descriptor from the committed example schema. The Round 1.1 CI outcome is
-recorded in the PR checks and in the follow-up note to this report after the
-push; local PASS results above must not be read as CI execution of the external
-descriptor.
+descriptor from the committed example schema. The Go workflow triggered by the
+Round 1.1 code/fixtures/tests commit `5921219` and the initial report commit
+`a5397f8` completed with conclusion `success`:
+
+- run `49751277687` (push): success;
+- run `49751287247` (pull_request): success;
+- URLs: <https://github.com/odango-chan/nas-codec/actions/runs/49751277687>
+  and <https://github.com/odango-chan/nas-codec/actions/runs/49751287247>.
+
+This report's CI-result note is a documentation-only follow-up commit; it does
+not change the tested code or external-descriptor path. Local PASS results
+above must not be read as CI execution of the external descriptor.
 
 ## 6. Remaining issues
 
