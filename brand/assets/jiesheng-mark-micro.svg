@@ -1,10 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" role="img" aria-label="Jiesheng experimental micro woven mark">
-  <defs><mask id="micro-under" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">
-    <rect x="0" y="0" width="256" height="256" fill="#FFFFFF"/>
-    <circle cx="128" cy="128" r="22" fill="#000000"/>
-  </mask></defs>
-  <g fill="none" stroke-linecap="square" stroke-linejoin="round" stroke-width="28" vector-effect="non-scaling-stroke">
-    <path d="M 56 200 L 200 56" stroke="#789581" mask="url(#micro-under)"/>
-    <path d="M 56 56 L 200 200" stroke="#344F4A"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64" role="img" aria-label="Jiesheng B3-2-open micro weave candidate"><defs><mask id="micro-a-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect x="0" y="0" width="64" height="64" fill="#FFFFFF"/><circle cx="41" cy="32" r="6.8" fill="#000000"/></mask><mask id="micro-b-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect x="0" y="0" width="64" height="64" fill="#FFFFFF"/><circle cx="23" cy="32" r="6.8" fill="#000000"/></mask></defs><g fill="none" stroke-width="9" stroke-linecap="square" stroke-linejoin="round"><path d="M 8 20 L 18 20 L 28 44 L 36 44 L 46 20 L 56 20" stroke="#344F4A" mask="url(#micro-a-mask)"/><path d="M 8 44 L 18 44 L 28 20 L 36 20 L 46 44 L 56 44" stroke="#789581" mask="url(#micro-b-mask)"/></g></svg>

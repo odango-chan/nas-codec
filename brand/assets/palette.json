@@ -1,45 +1,34 @@
 {
   "brand_name_zh": "结绳",
   "brand_name_en": "Jiesheng",
-  "positioning": "Schema-driven Protocol Codec Infrastructure",
-  "status": "B3-2-open working candidate; not final",
+  "status": "B3-2-open working candidate; brand not finally frozen",
   "colors": {
-    "cangdai": {
-      "name": "苍黛",
-      "hex": "#344F4A",
-      "role": "primary brand mark and headings"
-    },
-    "zhuqing": {
-      "name": "竹青",
-      "hex": "#789581",
-      "role": "secondary graphic accent; not small text on yuebai"
-    },
-    "zheshi": {
-      "name": "赭石",
-      "hex": "#B47A55",
-      "role": "limited emphasis; not small text on yuebai"
-    },
-    "yuebai": {
-      "name": "月白",
-      "hex": "#F3F1E8",
-      "role": "light document surface"
-    },
-    "mose": {
-      "name": "墨色",
-      "hex": "#292E2B",
-      "role": "body text and dark neutral"
-    }
+    "cangdai": {"name": "苍黛", "hex": "#344F4A"},
+    "zhuqing": {"name": "竹青", "hex": "#789581"},
+    "zheshi": {"name": "赭石", "hex": "#B47A55"},
+    "yuebai": {"name": "月白", "hex": "#F3F1E8"},
+    "mose": {"name": "墨色", "hex": "#292E2B"}
   },
-  "logo_direction": "B / 经纬成章: two open-ended ribbons with three alternating over-under crossings; no closed loops",
-  "engineering_identifiers": {
-    "repository": "nas-codec",
-    "go_module": "github.com/odango-chan/nas-codec",
-    "go_package": "nascodec"
+  "logo_direction": "B / 经纬成章: two open-ended continuous zig-zag ribbons, three alternating over-under crossings, no closed loops",
+  "micro_mark": {
+    "design": "Horizontal two-ribbon weave with two alternating over-under crossings",
+    "minimum_recommended_px": 32,
+    "24px": "limited to inline use when accompanied by the brand name; not a standalone brand identifier",
+    "16px": "test-only; not approved for production",
+    "32px_and_above": "recommended standalone micro size; use the full B3-2-open mark from 64px where space allows",
+    "color_rule": "two brand colors for color variant; monochrome or reverse variants for constrained contexts"
+  },
+  "wordmark": {
+    "distribution_svg": "outlined paths; no font dependency",
+    "editable_source": "source/jiesheng-lockup-horizontal-live-text.svg and source/jiesheng-lockup-stacked-live-text.svg",
+    "source_fonts": ["Noto Sans CJK SC Bold", "Inter Regular"]
   },
   "notes": [
-    "B3-2-open is a working candidate, not a final approved mark.",
-    "The 16/24/32px micro mark is experimental and not approved for production use.",
-    "Wordmark SVG uses live text; font rendering and outlines need final verification.",
+    "B3-2-open is a working candidate, not a final approved trademark or brand mark.",
+    "Full three-crossing mark is recommended from 64px.",
+    "The horizontal micro weave is a size-specific optical adaptation; 32px is the recommended standalone size.",
+    "24px is limited to inline use with the brand name; 16px is not approved for production.",
+    "Outlined wordmark SVGs do not require installed fonts; live-text source SVGs are retained separately.",
     "The 0BSD code license does not automatically license brand marks."
   ]
 }

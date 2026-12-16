@@ -1,8 +1,11 @@
 # 结绳 Jiesheng 品牌与应用规范
 
-**状态：品牌应用试行稿；Logo B3-2-open 仍为候选，不是最终定稿。**
+**状态：品牌应用候选 v0.5.0；Logo B3-2-open 尚未最终冻结。**
 
-![B3-2-open logo candidate](assets/jiesheng-mark-primary.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/jiesheng-lockup-horizontal-reverse.svg">
+  <img alt="结绳 Jiesheng — B3-2-open working logo candidate" src="assets/jiesheng-lockup-horizontal.svg" width="480">
+</picture>
 
 ## 1. 品牌定位
 
@@ -26,21 +29,26 @@
 
 ## 3. 标识方向
 
-当前工作主候选为 **B3-2-open / B「经纬成章」**：两条开放式连续带状路径，通过交替上下穿插形成结构关系。四个端点外露，不形成闭环。
+完整主标为 **B3-2-open / B「经纬成章」**：两条开放式连续带状路径，三处交替上下穿插，四个端点外露，不形成闭环。完整主标建议从 64px 起使用。B3-1-balanced 与 B3-3-compact 保留为比较候选。
 
-B3-1-balanced 与 B3-3-compact 仅作比较候选。B3-2-open 当前用于品牌资产试验，但仍须通过微型尺寸和真实载体验证后才能冻结。
+旧版单次斜向交叉微型稿在 16px / 24px 下会塌缩成普通 X。v0.5.0 改为**横向双交织微型适配标**：两条开放织带、两处交替上下穿插、四端外露。它是尺寸优化后的独立简化稿，不是完整主标的直接缩小。
+
+- 16px：仅保留测试输出，不批准生产使用。
+- 24px：仅限与品牌名称共同出现的内嵌小图标，不单独承担品牌识别。
+- 32px 及以上：推荐独立微型尺寸。
+- 64px 及以上：优先使用完整 B3-2-open 主标。
 
 ### 资产
 
 - 彩色主标：[`assets/jiesheng-mark-primary.svg`](assets/jiesheng-mark-primary.svg)
 - 单色标：[`assets/jiesheng-mark-mono.svg`](assets/jiesheng-mark-mono.svg)
 - 反白标：[`assets/jiesheng-mark-reverse.svg`](assets/jiesheng-mark-reverse.svg)
-- 微型试验标：[`assets/jiesheng-mark-micro.svg`](assets/jiesheng-mark-micro.svg)
-- 横向组合：[`assets/jiesheng-lockup-horizontal.svg`](assets/jiesheng-lockup-horizontal.svg)
-- 上下组合：[`assets/jiesheng-lockup-stacked.svg`](assets/jiesheng-lockup-stacked.svg)
+- 微型标：[`assets/jiesheng-mark-micro.svg`](assets/jiesheng-mark-micro.svg)（彩色），另有单色与反白版本。
+- 横向组合字标：[`assets/jiesheng-lockup-horizontal.svg`](assets/jiesheng-lockup-horizontal.svg)，另有反白版本。
+- 上下组合字标：[`assets/jiesheng-lockup-stacked.svg`](assets/jiesheng-lockup-stacked.svg)。
 - 色彩令牌：[`assets/palette.json`](assets/palette.json)、[`assets/theme-tokens.css`](assets/theme-tokens.css)
 
-组合字标目前使用 SVG live text；跨平台字体渲染尚未冻结。正式发布前需转曲或建立明确的字体使用策略。
+分发用横向与上下组合字标已将中英文文字转为 SVG path，不依赖用户设备是否安装字体。生成时使用 Noto Sans CJK SC Bold 与 Inter Regular；可编辑的 live-text 源文件和字体来源说明保留在品牌资产包的 source/ 目录，字体文件不随资产包分发。
 
 ## 4. 色彩系统
 
@@ -81,9 +89,9 @@ B3-1-balanced 与 B3-3-compact 仅作比较候选。B3-2-open 当前用于品牌
 | 核心色谱 | 已建立，正文对比度规则明确 |
 | B3-2-open 主标候选 | 已进入仓库资产试验，未最终批准 |
 | 单色与反白 SVG | 已提供 |
-| 中英文字标组合 | 已提供，字体转曲待处理 |
-| 16/24/32px 微型标 | 仍待人工识别验收，不得视为通过 |
-| README / package docs 集成 | 本轮进行中 |
+| 中英文字标组合 | 分发 SVG 已转曲；live-text 源保留 |
+| 横向双交织微型标 | 32px 推荐独立使用；24px 仅限伴随品牌名；16px 不批准 |
+| README / package docs 集成 | Draft PR #4 中；Go CI 已通过，线上呈现仍待 PR 可见后复核 |
 | 商标与同名品牌复核 | 未完成 |
 | 品牌资产许可边界 | 待项目负责人确认；0BSD 代码许可不自动覆盖品牌标识 |
 
