@@ -203,8 +203,63 @@ func TestContainerFixtureRejectsEntryLengthBeyondContainer(t *testing.T) {
 	wire := mustHex(t, containerZeroPayloadWire)
 	// Entry Length is the two-octet field at offsets 8..9 of this vector.
 	wire[9] = 0x0c
-	if _, err := schema.Decode(wire, DecodeOptions{}); err == nil {
-		t.Fatal("entry length exceeding the container boundary unexpectedly decoded")
+	// The mutated Entry declares a 12-octet body, but only 6 octets remain
+	// inside the container. That boundary violation is INVALID_LENGTH.
+	if _, err := schema.Decode(wire, DecodeOptions{}); !IsCode(err, ErrInvalidLength) {
+		t.Fatalf("decode entry length beyond container error = %v (code %q), want INVALID_LENGTH", err, CodeOf(err))
+	}
+}
+
+// TestContainerFixtureRejectsTruncatedWire restores the regression coverage
+// from the retired NewNAS truncated-vector test: a complete legal container
+// vector must decode, while the same declared lengths with the actual input
+// truncated must fail closed as TRUNCATED by the framing that ran out.
+func TestContainerFixtureRejectsTruncatedWire(t *testing.T) {
+	schema := loadContainerFixture(t)
+
+	tests := []struct {
+		name    string
+		wireHex string
+		keep    int // leading input octets retained after truncation
+	}{
+		{
+			name:    "two-entry message loses its final payload octet",
+			wireHex: containerTwoEntryWire,
+			keep:    len(containerTwoEntryWire)/2 - 1,
+		},
+		{
+			name:    "zero-length payload message loses its final octet",
+			wireHex: containerZeroPayloadWire,
+			keep:    len(containerZeroPayloadWire)/2 - 1,
+		},
+		{
+			name:    "container two-octet length indicator loses its second octet",
+			wireHex: containerTwoEntryWire,
+			keep:    5, // header (3) + IEI + first length octet
+		},
+		{
+			name:    "first entry two-octet length field loses its second octet",
+			wireHex: containerTwoEntryWire,
+			keep:    9, // through the first octet of the Entry Length field
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			full := mustHex(t, tc.wireHex)
+			if _, err := schema.Decode(full, DecodeOptions{}); err != nil {
+				t.Fatalf("decode complete vector: %v", err)
+			}
+			if tc.keep >= len(full) {
+				t.Fatalf("truncation retains %d of %d octets", tc.keep, len(full))
+			}
+
+			wire := full[:tc.keep]
+			_, err := schema.Decode(wire, DecodeOptions{})
+			if !IsCode(err, ErrTruncated) {
+				t.Fatalf("decode %x error = %v (code %q), want TRUNCATED", wire, err, CodeOf(err))
+			}
+		})
 	}
 }
 
