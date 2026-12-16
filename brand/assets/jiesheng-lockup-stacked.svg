@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="560" viewBox="0 0 480 560" role="img" aria-label="结绳 Jiesheng stacked logo lockup candidate">
+  <svg x="112" y="16" width="256" height="256" viewBox="0 0 256 256">
+    <defs>
+      <mask id="lock-over" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect x="0" y="0" width="256" height="256" fill="#FFFFFF"/><circle cx="88" cy="112" r="18" fill="#000000"/><circle cx="168" cy="112" r="18" fill="#000000"/></mask>
+      <mask id="lock-under" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse"><rect x="0" y="0" width="256" height="256" fill="#FFFFFF"/><circle cx="128" cy="112" r="18" fill="#000000"/></mask>
+    </defs>
+    <g transform="translate(128 112) scale(0.84) translate(-128 -112)"><g transform="rotate(-45 128 112)"><g transform="translate(0 112) scale(1 2.1) translate(0 -112)" fill="none" stroke-linecap="square" stroke-linejoin="round" stroke-width="20" vector-effect="non-scaling-stroke">
+      <path d="M 44 156 L 104 96 L 152 128 L 212 68" stroke="#789581" mask="url(#lock-over)"/>
+      <path d="M 44 68 L 104 128 L 152 96 L 212 156" stroke="#344F4A" mask="url(#lock-under)"/>
+    </g></g></g>
+  </svg>
+  <text x="240" y="394" text-anchor="middle" font-family="Noto Sans CJK SC, Noto Sans SC, Source Han Sans SC, Microsoft YaHei, sans-serif" font-size="76" font-weight="700" fill="#344F4A">结绳</text>
+  <text x="240" y="450" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="32" letter-spacing="3" fill="#789581">Jiesheng</text>
+</svg>

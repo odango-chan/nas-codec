@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" role="img" aria-label="Jiesheng experimental micro woven mark">
+  <defs><mask id="micro-under" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">
+    <rect x="0" y="0" width="256" height="256" fill="#FFFFFF"/>
+    <circle cx="128" cy="128" r="22" fill="#000000"/>
+  </mask></defs>
+  <g fill="none" stroke-linecap="square" stroke-linejoin="round" stroke-width="28" vector-effect="non-scaling-stroke">
+    <path d="M 56 200 L 200 56" stroke="#789581" mask="url(#micro-under)"/>
+    <path d="M 56 56 L 200 200" stroke="#344F4A"/>
+  </g>
+</svg>

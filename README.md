@@ -1,6 +1,10 @@
-# nas-codec
+# 结绳 Jiesheng
 
-A descriptor-driven 5GS NAS codec engine for Go.
+**Schema-driven Protocol Codec Infrastructure for Go**
+
+`nas-codec` remains the GitHub repository and Go module identifier; the project brand is `结绳 Jiesheng`. The Go import path and package name are unchanged.
+
+A descriptor-driven 5GS NAS codec engine for Go. It is distributed as a Go library; the project does not ship a first-party UI, CLI, or network service.
 
 `nas-codec` decodes plain (unprotected) 5GS NAS wire octets into dynamic
 Protocol Buffers messages and encodes such messages back into NAS wire octets.
@@ -14,6 +18,7 @@ from descriptor metadata. Adding a message or information element that conforms
 to the contract does not require message-specific Go code.
 
 - Module: `github.com/odango-chan/nas-codec`
+- Brand identity: [结绳 Jiesheng](brand/README.md) (B3-2-open logo remains a candidate, not a final mark).
 - License: [0BSD](LICENSE)
 - Public contract: [`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
 - Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).

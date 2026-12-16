@@ -1,0 +1,45 @@
+{
+  "brand_name_zh": "结绳",
+  "brand_name_en": "Jiesheng",
+  "positioning": "Schema-driven Protocol Codec Infrastructure",
+  "status": "B3-2-open working candidate; not final",
+  "colors": {
+    "cangdai": {
+      "name": "苍黛",
+      "hex": "#344F4A",
+      "role": "primary brand mark and headings"
+    },
+    "zhuqing": {
+      "name": "竹青",
+      "hex": "#789581",
+      "role": "secondary graphic accent; not small text on yuebai"
+    },
+    "zheshi": {
+      "name": "赭石",
+      "hex": "#B47A55",
+      "role": "limited emphasis; not small text on yuebai"
+    },
+    "yuebai": {
+      "name": "月白",
+      "hex": "#F3F1E8",
+      "role": "light document surface"
+    },
+    "mose": {
+      "name": "墨色",
+      "hex": "#292E2B",
+      "role": "body text and dark neutral"
+    }
+  },
+  "logo_direction": "B / 经纬成章: two open-ended ribbons with three alternating over-under crossings; no closed loops",
+  "engineering_identifiers": {
+    "repository": "nas-codec",
+    "go_module": "github.com/odango-chan/nas-codec",
+    "go_package": "nascodec"
+  },
+  "notes": [
+    "B3-2-open is a working candidate, not a final approved mark.",
+    "The 16/24/32px micro mark is experimental and not approved for production use.",
+    "Wordmark SVG uses live text; font rendering and outlines need final verification.",
+    "The 0BSD code license does not automatically license brand marks."
+  ]
+}
