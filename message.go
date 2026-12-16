@@ -20,9 +20,10 @@ var supportedRuleKinds = map[int32]bool{
 
 func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageMeta) (*MessageType, error) {
 	mt := &MessageType{
-		Desc:        md,
-		Meta:        mm,
-		FieldByName: map[protoreflect.Name]*Field{},
+		Desc:         md,
+		Meta:         mm,
+		FieldByName:  map[protoreflect.Name]*Field{},
+		Dispatchable: mm.MessageTypeCode != 0,
 	}
 	if wm, ok := s.wireMeta[md.FullName()]; ok {
 		mt.Wire = wm
@@ -53,13 +54,50 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 
 	iei8 := map[uint32]bool{}
 	iei4 := map[uint32]bool{}
+	// mandatoryFields holds every mandatory, non-IEI occurrence in encoding
+	// order. The message-type selector decides which of them belong to the
+	// fixed header and which form the mandatory imperative part after it.
+	var mandatoryFields []*Field
+	seenOrders := map[uint32]*Field{}
 	for _, f := range mt.Fields {
-		switch {
-		case f.Meta.DecoderOnly:
+		if f.Meta.DecoderOnly {
 			// decoder-only evidence fields never occupy a wire position.
-		case f.Meta.IEI != nil:
+			continue
+		}
+		// Every wire-positioned field must carry an explicit, unique canonical
+		// order. Falling back to declaration order or field numbers would make
+		// the mandatory occurrence order implicit.
+		if f.Meta.EncodingOrder == nil {
+			return nil, newError(ErrInvalidDescriptor, "field %s declares no encoding_order; wire order must be deterministic", f.Desc.FullName())
+		}
+		if previous, exists := seenOrders[*f.Meta.EncodingOrder]; exists {
+			return nil, newError(ErrInvalidDescriptor, "fields %s and %s share encoding_order %d", previous.Desc.FullName(), f.Desc.FullName(), *f.Meta.EncodingOrder)
+		}
+		seenOrders[*f.Meta.EncodingOrder] = f
+
+		if f.Meta.IEI != nil {
 			if f.Meta.Format == ieFormatError || f.Meta.Format == ieFormatUnspecified {
-				return nil, newError(ErrInvalidDescriptor, "optional field %s declares no IE format", f.Desc.FullName())
+				return nil, newError(ErrInvalidDescriptor, "IEI-bearing field %s declares no IE format", f.Desc.FullName())
+			}
+			// Presence, not the presence of an IEI, decides the wire role.
+			// A mandatory IEI occurrence has a different framing contract from
+			// an optional/conditional IE and must not be silently indexed as an
+			// optional IE. This build does not implement Mandatory IEI framing,
+			// so the declaration is rejected at Load.
+			switch f.Meta.Presence {
+			case presenceMandatory:
+				return nil, &Error{Code: ErrUnsupportedFormat, Offset: -1, MessageTy: string(md.FullName()), Field: string(f.Desc.Name()),
+					Message: "mandatory IEI occurrence is not implemented by this engine build; it must not be classified as an optional IE"}
+			case presenceOptional:
+				mt.Optional = append(mt.Optional, f)
+			case presenceConditional:
+				if f.Condition == nil {
+					return nil, newError(ErrInvalidDescriptor, "conditional IEI field %s declares no condition rule", f.Desc.FullName())
+				}
+				mt.Conditional = append(mt.Conditional, f)
+			default:
+				return nil, newError(ErrInvalidDescriptor, "IEI-bearing field %s must declare optional or conditional presence (declared presence %d)",
+					f.Desc.FullName(), f.Meta.Presence)
 			}
 			width := 8
 			if f.Meta.IEIWidthBits != nil {
@@ -80,90 +118,348 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 				return nil, &Error{Code: ErrInvalidIEIWidth, Field: string(f.Desc.Name()), Offset: -1,
 					Message: "IEI width must be 4 or 8 bits"}
 			}
-			mt.Optional = append(mt.Optional, f)
-		default:
-			if f.Meta.Format != ieFormatV {
+		} else {
+			if f.Meta.Presence != presenceMandatory {
+				return nil, newError(ErrInvalidDescriptor, "non-IEI field %s must be mandatory (declared presence %d)", f.Desc.FullName(), f.Meta.Presence)
+			}
+			switch f.Meta.Format {
+			case ieFormatV:
+				mandatoryFields = append(mandatoryFields, f)
+			case ieFormatLV:
+				if f.Meta.LengthIndicator != lengthIndicatorOne {
+					return nil, newError(ErrInvalidDescriptor, "mandatory LV field %s declares length_indicator %d, want one octet",
+						f.Desc.FullName(), f.Meta.LengthIndicator)
+				}
+				mandatoryFields = append(mandatoryFields, f)
+			case ieFormatLVE:
+				if f.Meta.LengthIndicator != lengthIndicatorTwo {
+					return nil, newError(ErrInvalidDescriptor, "mandatory LV-E field %s declares length_indicator %d, want two octets",
+						f.Desc.FullName(), f.Meta.LengthIndicator)
+				}
+				mandatoryFields = append(mandatoryFields, f)
+			default:
 				return nil, newError(ErrInvalidDescriptor, "field %s has no IEI but format %d", f.Desc.FullName(), f.Meta.Format)
 			}
-			if f.Meta.Presence == presenceMandatory {
+		}
+	}
+	// The optional/conditional IE part is one canonical IEI index. Optional
+	// and Conditional remain separate classification views; decoding and
+	// encoding both follow the message's canonical encoding order.
+	for _, f := range mt.Fields {
+		if f.Meta.DecoderOnly || f.Meta.IEI == nil {
+			continue
+		}
+		mt.ieFields = append(mt.ieFields, f)
+	}
+
+	// Determine the message-type selector field: a mandatory V field whose enum
+	// type enumerates the message_type_code declared by the message option.
+	// This is descriptor metadata, not a message-specific switch. A message with
+	// message_type_code == 0 has no selector by definition; absence of the field
+	// is the structured representation of a wrapper or other non-dispatchable
+	// outer message. No message type is invented for it.
+	if mt.Dispatchable {
+		for _, f := range mandatoryFields {
+			if f.Meta.Format != ieFormatV || f.Desc.Kind() != protoreflect.EnumKind {
+				continue
+			}
+			enum := f.Desc.Enum()
+			if enum == nil || enum.Values().ByNumber(protoreflect.EnumNumber(mm.MessageTypeCode)) == nil {
+				continue
+			}
+			if mt.Selector != nil {
+				return nil, newError(ErrInvalidDescriptor, "message %s has more than one candidate message-type selector field", md.FullName())
+			}
+			mt.Selector = f
+		}
+		if mt.Selector == nil {
+			return nil, newError(ErrInvalidDescriptor, "message %s has no message-type selector field metadata", md.FullName())
+		}
+		if mt.Selector.Meta.EncodingOrder == nil {
+			return nil, newError(ErrInvalidDescriptor, "message-type selector %s declares no encoding_order", mt.Selector.Desc.FullName())
+		}
+		selectorOrder := *mt.Selector.Meta.EncodingOrder
+		for _, f := range mandatoryFields {
+			if f.Meta.EncodingOrder == nil {
+				return nil, newError(ErrInvalidDescriptor, "mandatory field %s declares no encoding_order", f.Desc.FullName())
+			}
+			if *f.Meta.EncodingOrder <= selectorOrder {
+				if f.Meta.Format != ieFormatV {
+					return nil, newError(ErrInvalidDescriptor, "mandatory non-IEI field %s with format %d appears before the message-type selector",
+						f.Desc.FullName(), f.Meta.Format)
+				}
 				mt.Header = append(mt.Header, f)
+			} else {
+				mt.Mandatory = append(mt.Mandatory, f)
+			}
+		}
+	} else {
+		// Without a selector there is no declared header boundary. A fixed
+		// outer wrapper carries its V fields as the header; any length-framed
+		// mandatory fields remain in the mandatory part.
+		for _, f := range mandatoryFields {
+			if f.Meta.Format == ieFormatV {
+				mt.Header = append(mt.Header, f)
+			} else {
+				mt.Mandatory = append(mt.Mandatory, f)
 			}
 		}
 	}
-
-	// Determine the message-type selector field: a mandatory header field whose
-	// enum type enumerates the message_type_code declared by the message option.
-	// This is descriptor metadata, not a message-specific switch: a message type
-	// is located by the schema's own metadata for every NAS message.
-	for _, f := range mt.Header {
-		if f.Desc.Kind() != protoreflect.EnumKind {
-			continue
-		}
-		enum := f.Desc.Enum()
-		if enum == nil {
-			continue
-		}
-		if enum.Values().ByNumber(protoreflect.EnumNumber(mm.MessageTypeCode)) == nil {
-			continue
-		}
-		if mt.Selector != nil {
-			return nil, newError(ErrInvalidDescriptor, "message %s has more than one candidate message-type selector field", md.FullName())
-		}
-		mt.Selector = f
+	if err := validatePartEncodingOrder(mt); err != nil {
+		return nil, err
 	}
-	if mt.Selector == nil {
-		return nil, newError(ErrInvalidDescriptor, "message %s has no message-type selector field metadata", md.FullName())
+	if err := s.buildHeaderLayout(mt); err != nil {
+		return nil, err
 	}
-
-	offset := 0
-	for _, f := range mt.Header {
-		width, err := headerFieldWidth(f)
-		if err != nil {
-			return nil, err
-		}
-		if f == mt.Selector {
-			if width != 1 {
-				return nil, newError(ErrInvalidDescriptor, "message-type selector %s must be one octet, declared %d", f.Desc.FullName(), width)
-			}
-			mt.SelectorOffset = offset
-		}
-		offset += width
+	if err := s.buildMandatoryLayout(mt); err != nil {
+		return nil, err
 	}
 
 	// Register the EPD group. Messages sharing an EPD must agree on the selector
 	// offset: the plain NAS header layout is a family-level fact.
-	epd := mm.ExtendedProtocolDiscriminator
-	group, ok := s.epdGroups[epd]
-	if !ok {
-		group = &epdGroup{epd: epd, selectorOffset: mt.SelectorOffset, selectorWidth: 1, messages: map[uint32]*MessageType{}}
-		s.epdGroups[epd] = group
-	} else if group.selectorOffset != mt.SelectorOffset {
-		return nil, newError(ErrInvalidDescriptor, "EPD 0x%02X groups messages with different message-type selector offsets", epd)
+	if mt.Dispatchable {
+		epd := mm.ExtendedProtocolDiscriminator
+		group, ok := s.epdGroups[epd]
+		if !ok {
+			group = &epdGroup{epd: epd, selectorOffset: mt.SelectorOffset, selectorWidth: 1, messages: map[uint32]*MessageType{}}
+			s.epdGroups[epd] = group
+		} else if group.selectorOffset != mt.SelectorOffset {
+			return nil, newError(ErrInvalidDescriptor, "EPD 0x%02X groups messages with different message-type selector offsets", epd)
+		}
+		if _, exists := group.messages[mm.MessageTypeCode]; exists {
+			return nil, newError(ErrInvalidDescriptor, "EPD 0x%02X message type 0x%02X is declared by more than one message", epd, mm.MessageTypeCode)
+		}
+		group.messages[mm.MessageTypeCode] = mt
 	}
-	if _, exists := group.messages[mm.MessageTypeCode]; exists {
-		return nil, newError(ErrInvalidDescriptor, "EPD 0x%02X message type 0x%02X is declared by more than one message", epd, mm.MessageTypeCode)
-	}
-	group.messages[mm.MessageTypeCode] = mt
 
 	return mt, nil
 }
 
-// headerFieldWidth returns the fixed octet width of a mandatory header field.
-func headerFieldWidth(f *Field) (int, error) {
-	if f.Meta.ValueMinOctets == nil {
-		return 0, newError(ErrInvalidDescriptor, "mandatory header field %s declares no octet width", f.Desc.FullName())
+// validatePartEncodingOrder checks the canonical three-part message shape: the
+// fixed V header first, then the mandatory non-IEI imperative part, then the
+// optional/conditional IEI-bearing part. Every wire-positioned field has an
+// explicit encoding_order, so no fallback order is needed here.
+func validatePartEncodingOrder(mt *MessageType) error {
+	parts := []struct {
+		name   string
+		fields []*Field
+	}{
+		{"mandatory header", mt.Header},
+		{"mandatory imperative part", mt.Mandatory},
+		{"optional/conditional IE part", mt.ieFields},
 	}
-	w := *f.Meta.ValueMinOctets
-	if f.Meta.ValueMaxOctets != nil && *f.Meta.ValueMaxOctets != w {
-		return 0, newError(ErrInvalidDescriptor, "mandatory header field %s has a variable octet width", f.Desc.FullName())
+	prevMax := -1
+	prevName := ""
+	for _, part := range parts {
+		if len(part.fields) == 0 {
+			continue
+		}
+		minOrder, maxOrder := -1, -1
+		for _, f := range part.fields {
+			order := int(*f.Meta.EncodingOrder)
+			if minOrder == -1 || order < minOrder {
+				minOrder = order
+			}
+			if maxOrder == -1 || order > maxOrder {
+				maxOrder = order
+			}
+		}
+		if minOrder == -1 {
+			continue
+		}
+		if prevMax != -1 && minOrder <= prevMax {
+			return newError(ErrInvalidDescriptor, "message %s encoding_order places %s before %s ended (order %d)",
+				mt.Desc.FullName(), part.name, prevName, minOrder)
+		}
+		prevMax = maxOrder
+		prevName = part.name
 	}
-	if f.Meta.BitOctet != nil || f.Meta.BitWidth != nil {
-		return 0, newError(ErrUnsupportedRule, "mandatory header field %s uses bit coordinates, which this engine does not combine with V framing", f.Desc.FullName())
+	return nil
+}
+
+// buildHeaderLayout derives the fixed header placement. Header fields precede
+// or include the message-type selector.
+//
+// The only variable-width V header field accepted is a trailing bytes field of
+// a non-dispatchable message (the opaque payload of an outer wrapper). It is
+// kept in the header layout but is not part of the fixed header prefix.
+func (s *Schema) buildHeaderLayout(mt *MessageType) error {
+	layouts, octets, err := deriveFixedLayout(mt.Desc, mt.Header, 0, !mt.Dispatchable, "mandatory header")
+	if err != nil {
+		return err
 	}
-	if w == 0 || w > 8 {
-		return 0, newError(ErrInvalidDescriptor, "mandatory header field %s has unsupported width %d", f.Desc.FullName(), w)
+	mt.headerLayout = layouts
+	mt.fixedHeaderOctets = octets
+	if mt.Selector != nil {
+		found := false
+		for _, layout := range mt.headerLayout {
+			if layout.field != mt.Selector {
+				continue
+			}
+			if layout.variable || layout.bitWidth != 8 || layout.bitOffset%8 != 0 {
+				return newError(ErrInvalidDescriptor, "message-type selector %s must be one octet at a byte boundary", mt.Selector.Desc.FullName())
+			}
+			mt.SelectorOffset = layout.bitOffset / 8
+			found = true
+			break
+		}
+		if !found {
+			return newError(ErrInvalidDescriptor, "message-type selector %s is not in the mandatory header", mt.Selector.Desc.FullName())
+		}
 	}
-	return int(w), nil
+	return nil
+}
+
+// buildMandatoryLayout derives the fixed layout of the leading V-format fields
+// of the mandatory imperative part. Length-prefixed LV/LV-E mandatory fields
+// follow that block; a V field after a length-framed field is rejected because
+// the engine would not know where the variable block ends.
+func (s *Schema) buildMandatoryLayout(mt *MessageType) error {
+	var vFields []*Field
+	seenLength := false
+	for _, f := range mt.Mandatory {
+		switch f.Meta.Format {
+		case ieFormatV:
+			if seenLength {
+				return newError(ErrInvalidDescriptor, "mandatory V field %s follows a length-framed mandatory field", f.Desc.FullName())
+			}
+			vFields = append(vFields, f)
+		case ieFormatLV, ieFormatLVE:
+			seenLength = true
+		default:
+			return newError(ErrInvalidDescriptor, "mandatory non-IEI field %s has unsupported format %d", f.Desc.FullName(), f.Meta.Format)
+		}
+	}
+	if len(vFields) == 0 {
+		return nil
+	}
+	baseBits := mt.fixedHeaderOctets * 8
+	layouts, octets, err := deriveFixedLayout(mt.Desc, vFields, baseBits, false, "mandatory imperative part")
+	if err != nil {
+		return err
+	}
+	mt.mandatoryLayout = layouts
+	mt.fixedMandatoryVOctets = octets
+	return nil
+}
+
+// deriveFixedLayout derives the relative bit placement of one fixed V block.
+// Encoding order defines the declaration order; explicit bit coordinates win
+// over that order so two half-octet fields can share one octet. baseBits is the
+// absolute bit position where the block starts (zero for the header, the end of
+// the fixed header for the mandatory V block). No message or field name is
+// consulted.
+func deriveFixedLayout(desc protoreflect.MessageDescriptor, fields []*Field, baseBits int, allowTrailingVariable bool, label string) ([]headerFieldLayout, int, error) {
+	occupied := []bool{}
+	maxEnd := 0
+	mark := func(start, end int) error {
+		for len(occupied) < end {
+			occupied = append(occupied, false)
+		}
+		for b := start; b < end; b++ {
+			if occupied[b] {
+				return newError(ErrInvalidDescriptor, "%s fields of %s overlap at bit %d", label, desc.FullName(), b)
+			}
+			occupied[b] = true
+		}
+		return nil
+	}
+	alignOctet := func(n int) int { return (n + 7) / 8 * 8 }
+	layouts := make([]headerFieldLayout, 0, len(fields))
+	for i, f := range fields {
+		layout := headerFieldLayout{field: f}
+		if f.Desc.IsList() {
+			return nil, 0, newError(ErrInvalidDescriptor, "%s field %s must not be repeated", label, f.Desc.FullName())
+		}
+		switch f.Desc.Kind() {
+		case protoreflect.BoolKind, protoreflect.EnumKind,
+			protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
+			protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind,
+			protoreflect.Uint32Kind, protoreflect.Fixed32Kind,
+			protoreflect.Uint64Kind, protoreflect.Fixed64Kind,
+			protoreflect.BytesKind, protoreflect.MessageKind:
+		default:
+			return nil, 0, newError(ErrInvalidDescriptor, "%s field %s has unsupported kind %s", label, f.Desc.FullName(), f.Desc.Kind())
+		}
+		explicitBits := f.Meta.BitOctet != nil || f.Meta.BitWidth != nil
+		if explicitBits {
+			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+				return nil, 0, newError(ErrInvalidDescriptor, "%s field %s declares only part of its bit coordinates", label, f.Desc.FullName())
+			}
+			if *f.Meta.BitOctet < 1 {
+				return nil, 0, newError(ErrInvalidDescriptor, "%s field %s declares bit_octet 0", label, f.Desc.FullName())
+			}
+			msb := 8
+			if f.Meta.BitMSB != nil {
+				msb = int(*f.Meta.BitMSB)
+			}
+			if msb < 1 || msb > 8 {
+				return nil, 0, newError(ErrInvalidDescriptor, "%s field %s declares bit_msb %d", label, f.Desc.FullName(), msb)
+			}
+			width := int(*f.Meta.BitWidth)
+			if width == 0 {
+				return nil, 0, newError(ErrInvalidDescriptor, "%s field %s declares a zero bit width", label, f.Desc.FullName())
+			}
+			if f.Desc.Kind() != protoreflect.BytesKind && width > 64 {
+				return nil, 0, newError(ErrInvalidDescriptor, "%s field %s declares an unsupported %d-bit width", label, f.Desc.FullName(), width)
+			}
+			absolute := bitOffset(int(*f.Meta.BitOctet), msb)
+			if absolute < baseBits {
+				return nil, 0, newError(ErrInvalidDescriptor, "%s field %s starts before its containing V block", label, f.Desc.FullName())
+			}
+			layout.bitOffset = absolute - baseBits
+			layout.bitWidth = width
+		} else {
+			if f.Meta.ValueMinOctets == nil {
+				return nil, 0, newError(ErrInvalidDescriptor, "%s field %s declares no octet width", label, f.Desc.FullName())
+			}
+			minWidth := int(*f.Meta.ValueMinOctets)
+			maxWidth := minWidth
+			if f.Meta.ValueMaxOctets != nil {
+				maxWidth = int(*f.Meta.ValueMaxOctets)
+			}
+			layout.bitOffset = alignOctet(maxEnd)
+			switch {
+			case minWidth == maxWidth:
+				if minWidth == 0 {
+					return nil, 0, newError(ErrInvalidDescriptor, "%s field %s declares a zero octet width", label, f.Desc.FullName())
+				}
+				if f.Desc.Kind() != protoreflect.BytesKind && minWidth > 8 {
+					return nil, 0, newError(ErrInvalidDescriptor, "%s field %s declares an unsupported %d-octet width", label, f.Desc.FullName(), minWidth)
+				}
+				layout.bitWidth = minWidth * 8
+			case f.Desc.Kind() == protoreflect.BytesKind && allowTrailingVariable && i == len(fields)-1 && maxWidth > minWidth:
+				// Opaque trailing payload of a non-dispatchable outer message.
+				layout.variable = true
+			default:
+				return nil, 0, newError(ErrInvalidDescriptor, "%s field %s has a variable octet width", label, f.Desc.FullName())
+			}
+		}
+		if layout.variable {
+			if layout.bitOffset != maxEnd {
+				return nil, 0, newError(ErrInvalidDescriptor, "variable %s field %s is not contiguous with the fixed block", label, f.Desc.FullName())
+			}
+			layouts = append(layouts, layout)
+			continue
+		}
+		end := layout.bitOffset + layout.bitWidth
+		if err := mark(layout.bitOffset, end); err != nil {
+			return nil, 0, err
+		}
+		if end > maxEnd {
+			maxEnd = end
+		}
+		layouts = append(layouts, layout)
+	}
+	for b := 0; b < maxEnd; b++ {
+		if !occupied[b] {
+			return nil, 0, newError(ErrInvalidDescriptor, "%s fields of %s leave a gap at bit %d", label, desc.FullName(), b)
+		}
+	}
+	if maxEnd%8 != 0 {
+		return nil, 0, newError(ErrInvalidDescriptor, "%s of %s ends at bit %d, which is not octet-aligned", label, desc.FullName(), maxEnd)
+	}
+	return layouts, maxEnd / 8, nil
 }
 
 // resolveFieldRules resolves and kind-checks every rule reference of a field.

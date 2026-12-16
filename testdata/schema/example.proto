@@ -33,7 +33,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "nascodec.test.v1.example"
   field_number_policy: "field numbers are a stable ABI namespace"
   iei_mapping_policy: "IEIs live only in the field option (nas).iei"
-  rules_registry_version: 1
+  rules_registry_version: 5
   rules_registry_description: "Rules used by the synthetic example schema."
 
   // Conditional inclusion gated by caller-supplied context.

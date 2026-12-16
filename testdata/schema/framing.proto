@@ -1,0 +1,590 @@
+// Synthetic example schema for the framing features added in round 1.
+//
+// This file is ORIGINAL, synthetic test material. It is not a 3GPP schema, does
+// not describe a real NAS message and makes no conformance claim. It exists to
+// exercise, through descriptor metadata only:
+//
+//   - a registry v5 file option with a referenced rule;
+//   - two half-octet mandatory header fields sharing one octet, in both
+//     low-then-high and high-then-low declaration order;
+//   - mandatory non-IEI LV and LV-E fields after the fixed header;
+//   - a trailing variable-width payload of a non-dispatchable wrapper with no
+//     message-type selector;
+//   - spare-half fields whose numeric range is fixed to zero by metadata.
+
+syntax = "proto3";
+
+package nascodec.test.framing.v1;
+
+import "nascodec/v1/nas_options.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "5.0.0"
+  specification: "Synthetic framing schema for nas-codec (non-normative)"
+  schema_identity: "nascodec.test.framing.v1.framing"
+  field_number_policy: "field numbers are a stable ABI namespace"
+  iei_mapping_policy: "IEIs live only in the field option (nas).iei"
+  rules_registry_version: 5
+  rules_registry_description: "Rules used by the synthetic framing schema."
+
+  rules {
+    id: "R-FRAMING-OPTIONAL-IE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic framing example, not a specification"
+    summary: "The optional IE is present only in the synthetic EPD's messages."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.framing.v1.MandatoryLvMessage"
+          field: "optional_ie"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_EQUALS
+            field {
+              field: "extended_protocol_discriminator"
+            }
+            integer_values: 0x7C
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-FRAMING-LENGTH-WIDTH"
+    kind: NAS_RULE_KIND_LENGTH_WIDTH
+    spec_ref: "synthetic framing example, not a specification"
+    summary: "A synthetic one-octet length-field width used to test metadata decoding."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_width {
+      default_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+    }
+  }
+
+  rules {
+    id: "R-FRAMING-LENGTH-DERIVATION"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic framing example, not a specification"
+    summary: "A synthetic length derivation that declares its width rule."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field {
+        field: "value"
+      }
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      length_width_rule_id: "R-FRAMING-LENGTH-WIDTH"
+    }
+  }
+};
+
+enum StructuralEpd {
+  STRUCTURAL_EPD_UNSPECIFIED = 0;
+  STRUCTURAL_EPD_5GS = 0x7C;
+}
+
+enum StructuralMessageType {
+  STRUCTURAL_MESSAGE_TYPE_UNSPECIFIED = 0;
+  STRUCTURAL_MESSAGE_TYPE_MANDATORY_LV = 0x91;
+  STRUCTURAL_MESSAGE_TYPE_HIGH_FIRST = 0x92;
+  STRUCTURAL_MESSAGE_TYPE_MANDATORY_V = 0x93;
+}
+
+enum StructuralSecurityHeaderType {
+  STRUCTURAL_SECURITY_HEADER_PLAIN = 0;
+  STRUCTURAL_SECURITY_HEADER_PROTECTED = 1;
+}
+
+message MandatoryLvMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC MANDATORY LV MESSAGE"
+    specification: "Synthetic framing schema for nas-codec (non-normative)"
+    clause: "synthetic.1"
+    message_type_code: 0x91
+    extended_protocol_discriminator: 0x7C
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 8
+    optional_ie_count: 1
+    schema_version: "5.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  StructuralEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  StructuralSecurityHeaderType security_header_type = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 2
+    bit_msb: 4
+    bit_width: 4
+    value_min: 0
+    value_max: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  uint32 spare_half_octet = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 4
+    value_min: 0
+    value_max: 0
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  StructuralMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  uint32 ng_ksi = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 4
+    bit_msb: 4
+    bit_width: 4
+    value_min: 0
+    value_max: 15
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  uint32 spare_half_octet_2 = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 4
+    bit_msb: 8
+    bit_width: 4
+    value_min: 0
+    value_max: 0
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  LvPayload mandatory_lv = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    format: NAS_IE_FORMAT_LV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  LvePayload mandatory_lve = 8 [(nascodec.v1.nas) = {
+    encoding_order: 8
+    format: NAS_IE_FORMAT_LV_E
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_indicator: NAS_LENGTH_INDICATOR_TWO_OCTETS
+    value_min_octets: 2
+    value_max_octets: 2
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  optional OptionalValue optional_ie = 9 [(nascodec.v1.nas) = {
+    encoding_order: 9
+    iei: 42
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    value_min_octets: 1
+    value_max_octets: 1
+    condition_rule_id: "R-FRAMING-OPTIONAL-IE"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message HighFirstMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC HIGH-FIRST HEADER MESSAGE"
+    specification: "Synthetic framing schema for nas-codec (non-normative)"
+    clause: "synthetic.2"
+    message_type_code: 0x92
+    extended_protocol_discriminator: 0x7C
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 0
+    schema_version: "5.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  StructuralEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  uint32 high_half = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 4
+    value_min: 0
+    value_max: 15
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  uint32 low_half = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 2
+    bit_msb: 4
+    bit_width: 4
+    value_min: 0
+    value_max: 15
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  StructuralMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message MandatoryVMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC MANDATORY V MESSAGE"
+    specification: "Synthetic framing schema for nas-codec (non-normative)"
+    clause: "synthetic.2A"
+    message_type_code: 0x93
+    extended_protocol_discriminator: 0x7C
+    direction: "both"
+    significance: "dual"
+    mandatory_ie_count: 7
+    optional_ie_count: 0
+    schema_version: "5.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  StructuralEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  StructuralSecurityHeaderType security_header_type = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 2
+    bit_msb: 4
+    bit_width: 4
+    value_min: 0
+    value_max: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  uint32 spare_half_octet = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 4
+    value_min: 0
+    value_max: 0
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  StructuralMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  HalfValue high_half = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 4
+    bit_msb: 8
+    bit_width: 4
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  HalfValue low_half = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 4
+    bit_msb: 4
+    bit_width: 4
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  FullVValue full_value = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message SecurityWrapperMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC SECURITY-PROTECTED WRAPPER"
+    specification: "Synthetic framing schema for nas-codec (non-normative)"
+    clause: "synthetic.3"
+    extended_protocol_discriminator: 0x7C
+    direction: "both"
+    significance: "dual"
+    mandatory_ie_count: 6
+    optional_ie_count: 0
+    schema_version: "5.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic wrapper fields are always present on the wire."
+  };
+
+  StructuralEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  StructuralSecurityHeaderType security_header_type = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 2
+    bit_msb: 4
+    bit_width: 4
+    value_min: 0
+    value_max: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  uint32 spare_half_octet = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    value_bits: 4
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 4
+    value_min: 0
+    value_max: 0
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  bytes message_authentication_code = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 4
+    value_max_octets: 4
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  uint32 sequence_number = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  bytes plain_payload = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 2
+    value_max_octets: 8
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message LvPayload {
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message LvePayload {
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 2
+    value_max_octets: 2
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 16
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message OptionalValue {
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message HalfValue {
+  uint32 identifier = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    bit_octet: 1
+    bit_msb: 3
+    bit_width: 3
+    value_min: 0
+    value_max: 7
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  bool flag = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    bit_octet: 1
+    bit_msb: 4
+    bit_width: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message FullVValue {
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}

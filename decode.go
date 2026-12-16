@@ -61,24 +61,17 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 	r := newWireReader(nas)
 	msg := dynamicpb.NewMessage(mt.Desc)
 
-	// Mandatory header (V format): fixed-width fields in encoding order.
-	for _, f := range mt.Header {
-		width, err := headerFieldWidth(f)
-		if err != nil {
-			return nil, err
-		}
-		offset := r.posOr0()
-		v, err := r.readUint(width)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.setScalar(msg, f.Desc, v); err != nil {
-			return nil, err
-		}
-		if f == mt.Selector && uint32(v) != mt.Meta.MessageTypeCode {
-			return nil, &Error{Code: ErrHeaderMismatch, Offset: offset, Field: string(f.Desc.Name()),
-				Message: fmt.Sprintf("header message type 0x%02X does not match descriptor metadata 0x%02X", v, mt.Meta.MessageTypeCode)}
-		}
+	// Mandatory header (V format). Field positions come from the derived bit
+	// layout, so two half-octet fields may share one octet and the selector is
+	// located after decoding the same metadata the encoder uses.
+	if err := s.decodeHeader(mt, r, msg, ctx); err != nil {
+		return nil, err
+	}
+
+	// Mandatory imperatives (LV/LV-E, no IEI). They follow the fixed header and
+	// precede the optional IEI-bearing part.
+	if err := s.decodeMandatoryPart(mt, msg, r, ctx); err != nil {
+		return nil, err
 	}
 
 	seen := map[protoreflect.Name]bool{}
@@ -134,10 +127,242 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 	}, nil
 }
 
-// findIE resolves a leading IEI octet to a declared optional field. An 8-bit IEI
-// match takes precedence over a 4-bit (type 1) match.
+// decodeHeader decodes the fixed mandatory V header through the derived bit
+// layout. Header fields can share octets (for example a security-header half
+// and a spare half), so reading is bit-coordinate based, not whole-octet based.
+func (s *Schema) decodeHeader(mt *MessageType, r *wireReader, msg protoreflect.Message, ctx *evalContext) error {
+	header, err := r.readBytes(mt.fixedHeaderOctets)
+	if err != nil {
+		return err
+	}
+	if err := s.decodeFixedFields(mt, mt.headerLayout, header, msg, ctx); err != nil {
+		return err
+	}
+	if mt.Selector != nil {
+		got := uint64(fieldNumeric(msg, mt.Selector.Desc))
+		if uint32(got) != mt.Meta.MessageTypeCode {
+			return &Error{Code: ErrHeaderMismatch, Offset: mt.SelectorOffset, Field: string(mt.Selector.Desc.Name()),
+				Message: fmt.Sprintf("header message type 0x%02X does not match descriptor metadata 0x%02X", got, mt.Meta.MessageTypeCode)}
+		}
+	}
+	for _, layout := range mt.headerLayout {
+		f := layout.field
+		if f == mt.Selector || f.Desc.Kind() != protoreflect.EnumKind || f.Desc.Enum() == nil {
+			continue
+		}
+		if f.Desc.Enum().Values().ByNumber(protoreflect.EnumNumber(mt.Meta.ExtendedProtocolDiscriminator)) == nil {
+			continue
+		}
+		got := uint64(fieldNumeric(msg, f.Desc))
+		if uint32(got) != mt.Meta.ExtendedProtocolDiscriminator {
+			return &Error{Code: ErrHeaderMismatch, Offset: layout.bitOffset / 8, Field: string(f.Desc.Name()),
+				Message: fmt.Sprintf("extended protocol discriminator 0x%02X does not match descriptor metadata 0x%02X", got, mt.Meta.ExtendedProtocolDiscriminator)}
+		}
+	}
+	return nil
+}
+
+// decodeFixedFields decodes a fixed V block through its derived bit layout.
+func (s *Schema) decodeFixedFields(mt *MessageType, layouts []headerFieldLayout, data []byte, msg protoreflect.Message, ctx *evalContext) error {
+	for _, layout := range layouts {
+		f := layout.field
+		if layout.variable {
+			return &Error{Code: ErrUnsupportedFormat, MessageTy: string(mt.Desc.FullName()),
+				Field: string(f.Desc.Name()), Offset: -1,
+				Message: "a variable-width mandatory V field is only valid for a non-dispatchable outer message"}
+		}
+		fd := f.Desc
+		if f.Delegation != nil {
+			if err := s.checkRuleExecutable(f.Delegation); err != nil {
+				return annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
+			}
+		}
+		switch fd.Kind() {
+		case protoreflect.BytesKind:
+			if layout.bitOffset%8 != 0 || layout.bitWidth%8 != 0 {
+				return &Error{Code: ErrUnsupportedFormat, MessageTy: string(mt.Desc.FullName()),
+					Field: string(fd.Name()), Offset: layout.bitOffset / 8,
+					Message: "a byte-typed fixed V field must be octet-aligned"}
+			}
+			start := layout.bitOffset / 8
+			n := layout.bitWidth / 8
+			value := append([]byte(nil), data[start:start+n]...)
+			if err := validateValueOctets(f, len(value)); err != nil {
+				return annotate(err, func(e *Error) { e.MessageTy = string(mt.Desc.FullName()) })
+			}
+			msg.Set(fd, protoreflect.ValueOfBytes(value))
+		case protoreflect.MessageKind:
+			value, err := fixedValueBytes(data, layout)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.MessageTy = string(mt.Desc.FullName()) })
+			}
+			if err := validateValueOctets(f, len(value)); err != nil {
+				return annotate(err, func(e *Error) { e.MessageTy = string(mt.Desc.FullName()) })
+			}
+			if err := s.checkIEExecutable(fd.Message()); err != nil {
+				return annotate(err, func(e *Error) {
+					e.MessageTy = string(mt.Desc.FullName())
+					e.Field = string(fd.Name())
+				})
+			}
+			ieMsg := msg.Mutable(fd).Message()
+			if err := s.decodeMessageValue(fd.Message(), ieMsg, value, ctx); err != nil {
+				return annotate(err, func(e *Error) {
+					e.MessageTy = string(mt.Desc.FullName())
+					e.Field = string(fd.Name())
+				})
+			}
+		default:
+			v, err := readBitsAt(data, layout.bitOffset, layout.bitWidth)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.MessageTy = string(mt.Desc.FullName()) })
+			}
+			if err := s.setScalar(msg, fd, v); err != nil {
+				return err
+			}
+			if err := validateValueRange(f, v); err != nil {
+				return annotate(err, func(e *Error) { e.MessageTy = string(mt.Desc.FullName()) })
+			}
+		}
+		if f.Condition != nil {
+			if err := s.checkDecodeCondition(f, msg, ctx); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// fixedValueBytes extracts a fixed bit field right-aligned into its minimal
+// big-endian byte representation. A half-octet message value is represented by
+// the low bits of one octet, which is how the value-structure descriptors
+// declare their bit coordinates.
+func fixedValueBytes(data []byte, layout headerFieldLayout) ([]byte, error) {
+	if layout.bitWidth <= 0 || layout.bitWidth > 64 {
+		return nil, &Error{Code: ErrUnsupportedFormat, Offset: layout.bitOffset / 8,
+			Message: fmt.Sprintf("message-typed fixed field width %d is not supported", layout.bitWidth)}
+	}
+	v, err := readBitsAt(data, layout.bitOffset, layout.bitWidth)
+	if err != nil {
+		return nil, err
+	}
+	n := (layout.bitWidth + 7) / 8
+	out := make([]byte, n)
+	for i := n - 1; i >= 0; i-- {
+		out[i] = byte(v)
+		v >>= 8
+	}
+	return out, nil
+}
+
+// readMandatoryValue reads the LV or LV-E framing of one mandatory non-IEI
+// field and returns its value part.
+func readMandatoryValue(f *Field, r *wireReader) ([]byte, error) {
+	var n int
+	switch f.Meta.Format {
+	case ieFormatLV:
+		b, err := r.readOctet()
+		if err != nil {
+			return nil, err
+		}
+		n = int(b)
+	case ieFormatLVE:
+		v, err := r.readUint(2)
+		if err != nil {
+			return nil, err
+		}
+		n = int(v)
+	default:
+		return nil, &Error{Code: ErrUnsupportedFormat, Field: string(f.Desc.Name()), Offset: r.pos,
+			Message: fmt.Sprintf("mandatory non-IEI field has unsupported format %d", f.Meta.Format)}
+	}
+	return r.readBytes(n)
+}
+
+// decodeMandatoryPart decodes the mandatory imperative part of a message,
+// i.e. mandatory fields after the selector. Its leading V-format fields are
+// decoded through the derived fixed layout; the following LV/LV-E fields are
+// length-framed and use the same value interpreter as an IE value.
+func (s *Schema) decodeMandatoryPart(mt *MessageType, msg protoreflect.Message, r *wireReader, ctx *evalContext) error {
+	if mt.fixedMandatoryVOctets > 0 {
+		fixed, err := r.readBytes(mt.fixedMandatoryVOctets)
+		if err != nil {
+			return err
+		}
+		if err := s.decodeFixedFields(mt, mt.mandatoryLayout, fixed, msg, ctx); err != nil {
+			return err
+		}
+	}
+	for _, f := range mt.Mandatory {
+		if f.Meta.Format == ieFormatV {
+			continue
+		}
+		offset := r.posOr0()
+		value, err := readMandatoryValue(f, r)
+		if err != nil {
+			return annotate(err, func(e *Error) {
+				e.MessageTy = string(mt.Desc.FullName())
+				e.Field = string(f.Desc.Name())
+			})
+		}
+		if err := validateValueOctets(f, len(value)); err != nil {
+			return annotate(err, func(e *Error) { e.MessageTy = string(mt.Desc.FullName()) })
+		}
+		if f.Condition != nil {
+			if err := s.checkDecodeCondition(f, msg, ctx); err != nil {
+				return err
+			}
+		}
+		if f.Delegation != nil {
+			if err := s.checkRuleExecutable(f.Delegation); err != nil {
+				return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
+			}
+		}
+		fd := f.Desc
+		if fd.IsList() {
+			return &Error{Code: ErrUnsupportedFormat, MessageTy: string(mt.Desc.FullName()), Field: string(fd.Name()), Offset: offset,
+				Message: "repeated mandatory non-IEI fields are not implemented"}
+		}
+		switch fd.Kind() {
+		case protoreflect.MessageKind:
+			if err := s.checkIEExecutable(fd.Message()); err != nil {
+				return annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
+			}
+			ieMsg := msg.Mutable(fd).Message()
+			if err := s.decodeMessageValue(fd.Message(), ieMsg, value, ctx); err != nil {
+				return annotate(err, func(e *Error) {
+					e.MessageTy = string(mt.Desc.FullName())
+					e.Field = string(fd.Name())
+				})
+			}
+		case protoreflect.BytesKind:
+			msg.Set(fd, protoreflect.ValueOfBytes(append([]byte(nil), value...)))
+		case protoreflect.StringKind:
+			msg.Set(fd, protoreflect.ValueOfString(string(value)))
+		default:
+			if len(value) == 0 || len(value) > 8 {
+				return &Error{Code: ErrInvalidLength, MessageTy: string(mt.Desc.FullName()), Field: string(fd.Name()), Offset: offset,
+					Message: fmt.Sprintf("mandatory non-IEI scalar value is %d octets, must be 1..8", len(value))}
+			}
+			var v uint64
+			for _, b := range value {
+				v = v<<8 | uint64(b)
+			}
+			if err := s.setScalar(msg, fd, v); err != nil {
+				return err
+			}
+			if err := validateValueRange(f, v); err != nil {
+				return annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
+			}
+		}
+	}
+	return nil
+}
+
+// findIE resolves a leading IEI octet to a declared optional/conditional field.
+// An 8-bit IEI match takes precedence over a 4-bit (type 1) match.
 func (mt *MessageType) findIE(b byte) (*Field, *AlternateIEI) {
-	for _, f := range mt.Optional {
+	for _, f := range mt.ieFields {
 		width := 8
 		if f.Meta.IEIWidthBits != nil {
 			width = int(*f.Meta.IEIWidthBits)
@@ -146,7 +371,7 @@ func (mt *MessageType) findIE(b byte) (*Field, *AlternateIEI) {
 			return f, nil
 		}
 	}
-	for _, f := range mt.Optional {
+	for _, f := range mt.ieFields {
 		width := 8
 		if f.Meta.IEIWidthBits != nil {
 			width = int(*f.Meta.IEIWidthBits)
@@ -158,7 +383,7 @@ func (mt *MessageType) findIE(b byte) (*Field, *AlternateIEI) {
 			return f, nil
 		}
 	}
-	for _, f := range mt.Optional {
+	for _, f := range mt.ieFields {
 		for i := range f.Meta.AlternateIEIs {
 			alt := f.Meta.AlternateIEIs[i]
 			width := int(alt.IEIWidthBits)
@@ -891,6 +1116,9 @@ func (s *Schema) decodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 		}
 		countRule = r
 		if step.Termination == layoutTerminationElementCount {
+			if err := checkCrossMessageFieldRef(r, "count field", r.Count.CountField, md.FullName()); err != nil {
+				return err
+			}
 			cfd := md.Fields().ByName(protoreflect.Name(r.Count.CountField.Field))
 			if cfd == nil {
 				return &Error{Code: ErrInvalidDescriptor, MessageTy: string(md.FullName()),
@@ -964,6 +1192,25 @@ func (s *Schema) deriveCount(rule *Rule, msg protoreflect.Message) (int, error) 
 		return 0, newError(ErrInvalidDescriptor, "nil count rule")
 	}
 	cr := rule.Count
+	current := msg.Descriptor().FullName()
+	if err := checkCrossMessageFieldRef(rule, "count field", cr.CountField, current); err != nil {
+		return 0, err
+	}
+	if err := checkCrossMessageFieldRef(rule, "count list field", cr.ListField, current); err != nil {
+		return 0, err
+	}
+	if cr.DiscriminatorField != nil {
+		if err := checkCrossMessageFieldRef(rule, "count discriminator", *cr.DiscriminatorField, current); err != nil {
+			return 0, err
+		}
+	}
+	for _, c := range cr.Cases {
+		if c.ListField != nil {
+			if err := checkCrossMessageFieldRef(rule, "count case list field", *c.ListField, current); err != nil {
+				return 0, err
+			}
+		}
+	}
 	source := cr.DefaultSource
 	constant := cr.DefaultConstant
 	listRef := cr.ListField
@@ -1045,6 +1292,20 @@ func (s *Schema) resolveListField(ref FieldRef, msg protoreflect.Message) (proto
 func (s *Schema) validateDerivedLength(rule *Rule, msg protoreflect.Message, measuredOctets int) error {
 	if rule == nil || rule.LengthDeriv == nil {
 		return newError(ErrInvalidDescriptor, "length derivation rule has no payload")
+	}
+	current := msg.Descriptor().FullName()
+	if err := checkCrossMessageFieldRef(rule, "length field", rule.LengthDeriv.LengthField, current); err != nil {
+		return err
+	}
+	if rule.LengthDeriv.MeasuredField != nil {
+		if err := checkCrossMessageFieldRef(rule, "measured field", *rule.LengthDeriv.MeasuredField, current); err != nil {
+			return err
+		}
+	}
+	if rule.LengthDeriv.DiscriminatorField != nil {
+		if err := checkCrossMessageFieldRef(rule, "length discriminator", *rule.LengthDeriv.DiscriminatorField, current); err != nil {
+			return err
+		}
 	}
 	measure := rule.LengthDeriv.DefaultMeasure
 	if rule.LengthDeriv.DiscriminatorField != nil && len(rule.LengthDeriv.Cases) > 0 {
@@ -1136,4 +1397,23 @@ func annotate(err error, fn func(*Error)) error {
 		fn(e)
 	}
 	return err
+}
+
+// checkCrossMessageFieldRef keeps cross-message field resolution explicitly
+// unsupported. The reference must be contextual (Message empty) or must name
+// the current message; another message's field path is never guessed from a
+// full name or a matching field name. COUNT and LENGTH_DERIVATION use this
+// check because their runtime resolution reads a field of the current message.
+func checkCrossMessageFieldRef(rule *Rule, what string, ref FieldRef, current protoreflect.FullName) error {
+	if ref.Message == "" || ref.Message == string(current) {
+		return nil
+	}
+	var ruleID string
+	var ruleKind string
+	if rule != nil {
+		ruleID = rule.ID
+		ruleKind = describeRuleKind(rule.Kind)
+	}
+	return &Error{Code: ErrUnsupportedRule, RuleID: ruleID, RuleKind: ruleKind, Field: ref.Field, Offset: -1,
+		Message: fmt.Sprintf("%s references message %s; cross-message field resolution is not implemented", what, ref.Message)}
 }

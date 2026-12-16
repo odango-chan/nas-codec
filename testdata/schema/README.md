@@ -15,6 +15,10 @@ It is not a 3GPP schema. It must not be presented as NAS protocol conformance
 evidence, and no real NAS message, capture or restricted schema is derived from
 it or bundled with it.
 
+All committed synthetic fixture schemas use rule-registry version 5, the only
+generation the engine accepts. The NewNAS example under `examples/newnas` is a
+Registry-v6 source fixture and is intentionally not supported.
+
 `example.descriptor.pb` is the `FileDescriptorSet` compiled from
 `example.proto` with `--include_imports` (libprotoc 37.0) by
 `scripts/gen-test-fixture.sh`. The descriptor set contains three files:
@@ -25,3 +29,39 @@ it or bundled with it.
    [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
 
 Regenerate with `scripts/gen-test-fixture.sh`.
+
+## Framing fixture (round 1)
+
+`framing.proto` is a second **original, synthetic, non-normative** schema. It
+uses registry version 5 and exercises the round-1 framing additions:
+
+- a mandatory header whose two half-octet fields share one octet, in both
+  low-then-high and high-then-low declaration order;
+- a mandatory non-IEI imperative part after the selector: message-typed `V`
+  fields (including two half-octet values sharing one octet and one full-octet
+  value) followed by `LV` and `LV-E` fields;
+- a non-dispatchable wrapper with no message-type selector and no message type;
+- spare-half fields whose allowed numeric range comes from field metadata.
+
+`framing.descriptor.pb` is compiled from `framing.proto` with the same pinned
+toolchain by `scripts/gen-framing-fixture.sh`. It contains only the synthetic
+schema, the public contract and `google/protobuf/descriptor.proto`. It is not a
+3GPP schema and is not derived from the CA full DescriptorSet.
+
+## Container fixture (Round 1.2)
+
+`container.proto` is a third **original, synthetic, non-normative** schema. It
+uses registry version 5 and preserves generic engine coverage that the
+unsupported NewNAS Registry-v6 example can no longer execute:
+
+- a count-less repeated element list terminated by the enclosing value
+  (`CONTAINER_END`);
+- an Entry element layout with a two-octet length field followed by a
+  sibling-discriminator oneof variant;
+- an optional message-typed IE with a declared minimum value length;
+- a present zero-length opaque payload with a known delegated boundary.
+
+`container.descriptor.pb` is compiled from `container.proto` with the same
+pinned toolchain by `scripts/gen-container-fixture.sh`. It contains only the
+synthetic schema, the public contract and `google/protobuf/descriptor.proto`.
+It is not derived from NewNAS or any 3GPP schema.

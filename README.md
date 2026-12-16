@@ -16,7 +16,11 @@ to the contract does not require message-specific Go code.
 - Module: `github.com/odango-chan/nas-codec`
 - License: [0BSD](LICENSE)
 - Public contract: [`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
+- Rule registry: **v5 only** (the engine rejects v1 and unknown generations with `UNSUPPORTED_REGISTRY_VERSION`).
 - Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
+- Round 1 report: [full-schema-round1-report.md](docs/full-schema-round1-report.md)
+- Round 1.1 report: [full-schema-round1-1-report.md](docs/full-schema-round1-1-report.md)
+- Round 1.2 report: [full-schema-round1-2-report.md](docs/full-schema-round1-2-report.md)
 
 ## Design
 
@@ -26,14 +30,32 @@ to the contract does not require message-specific Go code.
 - `Schema.Decode` resolves the message from the wire extended protocol
   discriminator plus message type, then builds a `dynamicpb.Message` described by
   the same descriptor set.
+- Mandatory header fields (through and including the message-type selector) are
+  placed from their bit/octet metadata, so two half-octet fields can share one
+  octet and the selector offset is derived from the same layout. The mandatory
+  imperative part after the selector carries no-IEI `V`, `LV` and `LV-E` fields
+  before the optional IEI part; a leading fixed V block can also share half
+  octets.
+- Field presence, not the presence of an IEI, decides the wire role. Optional
+  IEI-bearing fields and conditional IEI-bearing fields are classified
+  separately. Mandatory IEI occurrences are not implemented and are rejected at
+  Load instead of being indexed as optional IEs.
+- A message with no message type (for example a security-protected wrapper) is
+  loaded and described but is not dispatchable and receives no invented message
+  type.
 - `Schema.Encode` walks the same metadata and produces the NAS octets. It never
   uses `proto.Marshal` as the NAS encoder.
 - Unsupported or incomplete metadata fails closed with a structured error. The
   engine never guesses a wire boundary, a caller decision, or an unknown IEI.
 
-The library does not perform ciphering, integrity protection, or any security
-processing. Decoded NAS octets are plain, unauthenticated bytes; security is the
-caller's responsibility.
+The library does not perform ciphering, integrity protection, message
+authentication, or any security processing. Decoded NAS octets are plain,
+unauthenticated bytes; security is the caller's responsibility. The
+security-protected wrapper descriptor can be loaded and its fields can be
+carried as typed values, but the engine does not compute or verify MACs and the
+wrapper is not part of EPD/message-type dispatch. A caller must deliver plain
+frames to `Schema.Decode`; automatically distinguishing a protected outer frame
+from a plain message is outside the plain-codec contract.
 
 The engine has no dependency on any NAS runtime, 5G core implementation, or
 vendor protocol model. Its only third-party dependency is
@@ -109,9 +131,13 @@ func main() {
 A runnable example exists in [`example_test.go`](example_test.go) against the
 synthetic schema in [`testdata/schema`](testdata/schema/example.proto).
 
-A real-schema example exists in [`examples/newnas`](examples/newnas/README.md).
-It demonstrates a project-owned, vendor-specific NewNAS Draft extension; it is
-not a 3GPP standard and is never loaded automatically by the library.
+A source-fixture example exists in [`examples/newnas`](examples/newnas/README.md).
+It preserves a project-owned, vendor-specific NewNAS Draft extension; it is not
+a 3GPP standard and is never loaded automatically by the library. Its extracted
+eight-rule registry comes from source Registry generation 6 and is intentionally
+rejected by this v5-only engine with `UNSUPPORTED_REGISTRY_VERSION`. The example
+is retained for schema study and future cross-validation; NewNAS Decode/Encode
+is `NOT_RUN`.
 
 ## Public API
 
@@ -120,7 +146,7 @@ not a 3GPP standard and is never loaded automatically by the library.
 | `Load(descriptorSet []byte, opts LoadOptions) (*Schema, error)` | Parse and validate a `FileDescriptorSet`, derive the immutable schema. |
 | `LoadOptions.ExpectedSHA256` | Optional expected descriptor SHA-256. Empty means "do not pin"; a supplied value is verified strictly and case-insensitively. |
 | `LoadOptions.SupportedSchemaVersions` | Optional caller restriction on the `schema_version` declared by the schema files. Empty accepts the declared version. |
-| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts `ContractRulesRegistryVersion` only. |
+| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts the engine's closed set `{5}`. A caller list can only narrow that set; it cannot enable an unimplemented version. |
 | `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one plain NAS message. |
 | `DecodeOptions.Context` | Caller decisions for conditional rules (`map[string]bool`). Missing keys fail closed. |
 | `Decoded.MessageType` | Resolved message descriptor metadata (EPD, message type, direction, ...). |
@@ -128,7 +154,7 @@ not a 3GPP standard and is never loaded automatically by the library.
 | `Decoded.DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion` | Provenance of the loaded schema. |
 | `(*Schema).Encode(message proto.Message, opts EncodeOptions) ([]byte, error)` | Encode a message built from the same descriptor set. |
 | `EncodeOptions.Context` | Caller decisions for conditional rules. |
-| `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule` | Schema inspection. |
+| `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule`, `Rules` | Schema inspection. `MessageType.Dispatchable` separates normal EPD/message-type dispatch from a non-dispatchable outer message; `MessageType.Mandatory` exposes the mandatory imperative part after the selector; `MessageType.Optional` and `MessageType.Conditional` expose the two IEI-bearing presence classes. |
 | `*Error`, `ErrorCode`, `IsCode`, `CodeOf` | Structured errors: `Code`, octet `Offset`, `RuleID`, `Field`, `ContextKey`, `MessageTy`. |
 
 Error codes are stable strings (for example `MISSING_CONTEXT`, `UNKNOWN_IEI`,
@@ -185,7 +211,12 @@ is rejected explicitly.
 Supported:
 
 - Plain, unprotected NAS messages only.
-- Mandatory header fields with fixed octet width (V framing).
+- Mandatory header fields with fixed octet width or bit coordinates (V framing),
+  through the selector, including shared half-octet fields and derived selector
+  offsets.
+- Mandatory imperative-part fields with no IEI after the selector: a fixed V
+  block (scalar, bytes or message-typed values, including shared half octets)
+  followed by LV or LV-E fields.
 - IE occurrences in V, TV (8-bit IEI and 4-bit type 1 IEI), TLV and TLV-E
   framing.
 - Value structures driven by bit coordinates, including fields spanning several
@@ -216,15 +247,21 @@ Not supported (fails closed with an explicit error):
   `NEXT_MARKER`; conditional-block encoding when the block is included.
 - Condition operands `SEQUENCE_PREDECESSOR` / `SEQUENCE_SUCCESSOR`, and
   conditions that read another message.
-- IE formats LV, LV-E and T, and string-typed value fields.
+- Mandatory IEI occurrences (rejected at Load) and optional/conditional
+  non-IEI occurrences. Cross-message COUNT, LENGTH_DERIVATION and condition
+  references remain explicitly unsupported.
+- IE format T; IEI-bearing LV/LV-E occurrences; string-typed value fields.
+- Dispatch of a non-dispatchable message (for example the security-protected
+  wrapper) or any message-type inference for it.
 - A default descriptor digest, a default schema version, or any built-in NAS
   schema. Nothing is inferred from field names or free-form `notes`/`summary`
   text.
 
 NAS message coverage is exactly the coverage of the schema the caller supplies.
 The library ships no built-in schema. The repository includes one optional,
-vendor-specific NewNAS Draft example under `examples/newnas`; it is not a
-3GPP standard schema and does not imply standard protocol conformance.
+vendor-specific NewNAS Draft source fixture under `examples/newnas`; it is not a
+3GPP standard schema, is not a supported engine schema, and does not imply
+standard protocol conformance.
 
 ## Testing
 
@@ -242,20 +279,42 @@ ten invented IEs and an invented rule registry. It exercises the generic engine
 paths listed above, plus fail-closed behavior, context decisions and the
 "add a message without Go changes" property.
 
-A separate NewNAS example test compiles the example's actual `.proto` schema
-with pinned `protoc 37.0`, then runs one actual UERANSIM 3.2.6 NAS-library
-output through Decode, field assertions and Encode. It also round-trips the
-documented DL AP Container example from the implementation handoff's Appendix
-B.2; that example is a documentation fixture, not a capture or implementation
-output. Positive derived coverage also verifies a zero-length Application
-Payload in both UL and DL: N=0, Entry Length=6 and complete Entry length=10
-octets. Negative coverage includes truncation/mutation of the actual UL vector
-and explicit empty UL/DL AP Container cases. A zero-length payload does not
-make an empty AP Container valid. These derived cases are not additional
-captured or implementation-output vectors.
+[`testdata/schema/framing.proto`](testdata/schema/framing.proto) is a second
+original synthetic schema with a v5 registry. It exercises shared half-octet
+headers, mandatory V and LV/LV-E parts, message-typed half-octet mandatory
+fields, metadata-declared spare ranges and a non-dispatchable wrapper.
+
+The full CA DescriptorSet is **not** committed here. Its acceptance test is
+environment-gated and can be run against the external descriptor:
+
+```sh
+NAS_CODEC_FULL_DESCRIPTOR=/path/to/nas_schema.descriptor.pb \
+  go test -count=1 -run '^TestFullDescriptor' -v .
+```
+
+The NewNAS source fixture is generated from its actual `.proto` schema with
+pinned `protoc 37.0`. Its tests verify descriptor structure, source registry
+version 6, and the eight rule payloads against pinned source digests. They also
+verify that `Load` returns `UNSUPPORTED_REGISTRY_VERSION` under the default
+options and with caller requests `{5}`, `{6}` and `{5, 6}`. NewNAS
+Decode/Encode is `NOT_RUN`; the retained UERANSIM vector and documented DL
+example are future cross-validation materials, not current codec acceptance
+results.
+
+An independent synthetic Registry-v5 container fixture in
+[`testdata/schema/container.proto`](testdata/schema/container.proto) preserves
+the generic engine coverage that the unsupported NewNAS example can no longer
+execute: a count-less container-end element list, nested Entry layouts with a
+length field and oneof variant, a declared IE minimum length, and a present
+zero-length opaque payload. It is original synthetic test material, not a copy
+of the eight NewNAS rules.
 
 The synthetic descriptor set is committed and generated by
-[`scripts/gen-test-fixture.sh`](scripts/gen-test-fixture.sh). The NewNAS example
+[`scripts/gen-test-fixture.sh`](scripts/gen-test-fixture.sh); the framing
+fixture is generated by
+[`scripts/gen-framing-fixture.sh`](scripts/gen-framing-fixture.sh); the
+container fixture is generated by
+[`scripts/gen-container-fixture.sh`](scripts/gen-container-fixture.sh). The NewNAS example
 descriptor is generated at test time by
 [`scripts/gen-newnas-fixture.sh`](scripts/gen-newnas-fixture.sh) with pinned
 `protoc 37.0`; it is ignored by Git. CI installs the pinned compiler and
