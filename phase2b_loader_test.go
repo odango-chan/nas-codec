@@ -233,6 +233,51 @@ func TestEnvelopeStructure(t *testing.T) {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for enum overflow", err)
 		}
 	})
+	for _, tc := range []struct {
+		name string
+		v    int64
+		ok   bool
+	}{
+		{"uint32 selector valid", 255, true},
+		{"uint32 selector exceeds wire width", 256, false},
+		{"uint32 selector negative", -1, false},
+		{"uint32 selector exceeds protobuf width", 1 << 32, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := mutateFixtureMessageOption(t, base, "SampleEnvelopeMessage", base.exts.envelope, func(meta protoreflect.Message) {
+				term := meta.Mutable(dynamicField(t, meta, "selector")).List().Get(1).Message()
+				term.Clear(dynamicField(t, term, "enum_values"))
+				term.Mutable(dynamicField(t, term, "integer_values")).List().Append(protoreflect.ValueOfInt64(tc.v))
+			})
+			set := &descriptorpb.FileDescriptorSet{}
+			if err := proto.Unmarshal(raw, set); err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range set.File {
+				if file.GetName() != "testdata/schema/example.proto" {
+					continue
+				}
+				msg := findDescriptorProto(t, file.MessageType, "SampleEnvelopeMessage")
+				for _, fd := range msg.Field {
+					if fd.GetName() == "security_header_type" {
+						fd.Type = descriptorpb.FieldDescriptorProto_TYPE_UINT32.Enum()
+						fd.TypeName = nil
+					}
+				}
+			}
+			raw, err := proto.Marshal(set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = Load(raw, LoadOptions{})
+			if tc.ok && err != nil {
+				t.Fatalf("Load = %v, want success", err)
+			}
+			if !tc.ok && !IsCode(err, ErrInvalidDescriptor) {
+				t.Fatalf("Load = %v, want INVALID_DESCRIPTOR", err)
+			}
+		})
+	}
 	t.Run("non-numeric selector", func(t *testing.T) {
 		raw := mutateFixtureMessageOption(t, base, "SampleEnvelopeMessage", base.exts.envelope, func(meta protoreflect.Message) {
 			term := meta.Mutable(dynamicField(t, meta, "selector")).List().Get(1).Message()
