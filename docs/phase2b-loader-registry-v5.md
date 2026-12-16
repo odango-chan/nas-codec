@@ -104,7 +104,11 @@ The full-descriptor test is `TestPhase2BFullDescriptorLoad`. When
 
 ## Not executed
 
-- GitHub Actions CI for this branch: pending; report the actual run separately.
+- No `workflow_dispatch` engine run was needed. The `pull_request` workflow run
+  `49767296502` and the `push` workflow run `49765689414` both completed
+  SUCCESS for the implementation commit
+  `777de33fb857899ee10fb528adbe677435d64dc6`. This docs-only evidence update
+  does not change code; its own run is reported with the PR.
 - `go test` against an unprovisioned external C/OpenAMSM oracle: NOT_RUN.
 - Security runtime, Wire Decode/Encode Runtime and Phase 2-C/D/E tests: out of
   scope, not RUN.
