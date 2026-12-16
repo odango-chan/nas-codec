@@ -10,7 +10,7 @@
       <circle cx="128" cy="112" r="18" fill="#000000"/>
     </mask>
   </defs>
-  <g transform="translate(128 112) scale(0.84) translate(-128 -112)">
+  <g transform="translate(128 112) scale(0.76) translate(-128 -112)">
     <g transform="rotate(-45 128 112)">
       <g transform="translate(0 112) scale(1 2.1) translate(0 -112)" fill="none" stroke-linecap="square" stroke-linejoin="round" stroke-width="20" vector-effect="non-scaling-stroke">
         <path d="M 44 156 L 104 96 L 152 128 L 212 68" stroke="#789581" mask="url(#mask-over)"/>
