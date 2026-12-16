@@ -1,6 +1,15 @@
-# nas-codec
+# 结绳 Jiesheng
 
-A descriptor-driven 5GS NAS codec engine for Go.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/assets/jiesheng-lockup-horizontal-reverse.svg">
+  <img alt="结绳 Jiesheng — B3-2-open working logo candidate" src="brand/assets/jiesheng-lockup-horizontal.svg" width="480">
+</picture>
+
+**Schema-driven Protocol Codec Infrastructure for Go**
+
+`nas-codec` remains the GitHub repository and Go module identifier; the project brand is `结绳 Jiesheng`. The Go import path and package name are unchanged.
+
+A descriptor-driven 5GS NAS codec engine for Go. It is distributed as a Go library; the project does not ship a first-party UI, CLI, or network service.
 
 `nas-codec` decodes plain (unprotected) 5GS NAS wire octets into dynamic
 Protocol Buffers messages and encodes such messages back into NAS wire octets.
@@ -14,6 +23,7 @@ from descriptor metadata. Adding a message or information element that conforms
 to the contract does not require message-specific Go code.
 
 - Module: `github.com/odango-chan/nas-codec`
+- Brand identity: [结绳 Jiesheng](brand/README.md). B3-2-open remains a working candidate, not a final approved mark. The full mark is recommended from 64px; the horizontal micro adaptation is recommended at 32px and above, limited to inline use with the name at 24px, and not approved at 16px.
 - License: [0BSD](LICENSE)
 - Public contract: [`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
 - Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
@@ -287,3 +297,7 @@ No HTTP/gRPC service, no CLI, no Python runtime, no protoc plugin, no second
 schema language or intermediate representation, no plugin framework, no
 compatibility layer for the engine's former project-specific namespace, and no
 built-in NAS message-type switch or protocol-specific runtime branch.
+
+## Brand assets
+
+The repository includes light/dark outlined wordmarks and SVG mark variants. Use the full B3-2-open mark from 64px; use the horizontal two-crossing micro weave at 32px and above. At 24px it must appear with the brand name; 16px is not approved for production. See [brand usage](brand/README.md).

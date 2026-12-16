@@ -1,0 +1,7 @@
+Outlined distribution wordmarks were generated from the following source typography:
+
+- Chinese wordmark: Noto Sans CJK SC Bold
+- Latin wordmark: Inter Regular
+- Original SVGs are retained in this folder as live-text editing sources.
+- Distribution SVGs in assets/ contain paths rather than text elements and therefore do not depend on local font availability.
+- The wordmark paths are vector artwork; the font binaries are not redistributed.
