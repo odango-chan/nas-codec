@@ -49,6 +49,14 @@ Migration changes:
 head. The copyright holder is the author of this migration and grants the
 migrated code under 0BSD in this repository.
 
+Round 1 (2026-12-16) adds generic registry-v5 acceptance, mandatory non-IEI
+LV/LV-E framing, shared half-octet header placement, and non-dispatchable
+wrapper classification. It does not migrate the CA full schema, its descriptor,
+its rule registry data, or any restricted 3GPP-derived artifact into this
+repository. The full descriptor is loaded only from an external path in an
+environment-gated test. The new committed test descriptor is built from the
+original synthetic `testdata/schema/framing.proto`.
+
 ### Genericity probe
 
 - Repository: `https://github.com/odango-chan/ca-client-tools`

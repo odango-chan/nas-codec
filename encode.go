@@ -40,29 +40,16 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 	}
 
 	out := make([]byte, 0, 64)
-	for _, f := range mt.Header {
-		width, err := headerFieldWidth(f)
-		if err != nil {
-			return nil, err
-		}
-		v := headerValue(m, f)
-		if f == mt.Selector {
-			if uint32(v) != mt.Meta.MessageTypeCode {
-				return nil, &Error{Code: ErrHeaderMismatch, Offset: len(out), Field: string(f.Desc.Name()),
-					Message: fmt.Sprintf("message type value 0x%02X does not match descriptor metadata 0x%02X", v, mt.Meta.MessageTypeCode)}
-			}
-		} else if f.Desc.Kind() == protoreflect.EnumKind && f.Desc.Enum() != nil {
-			if f.Desc.Enum().Values().ByNumber(protoreflect.EnumNumber(mt.Meta.ExtendedProtocolDiscriminator)) != nil &&
-				uint32(v) != mt.Meta.ExtendedProtocolDiscriminator {
-				return nil, &Error{Code: ErrHeaderMismatch, Offset: len(out), Field: string(f.Desc.Name()),
-					Message: fmt.Sprintf("extended protocol discriminator 0x%02X does not match descriptor metadata 0x%02X", v, mt.Meta.ExtendedProtocolDiscriminator)}
-			}
-		}
-		if err := validateScalarRange(f, v); err != nil {
-			return nil, err
-		}
-		out = writeUint(out, v, width)
+	header, err := s.encodeHeader(mt, m, ctx)
+	if err != nil {
+		return nil, err
 	}
+	out = append(out, header...)
+	mandatory, err := s.encodeMandatoryPart(mt, m, ctx)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, mandatory...)
 
 	for _, f := range mt.Optional {
 		if !fieldIsPresent(m, f.Desc) {
@@ -91,6 +78,225 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 		if err != nil {
 			return nil, err
 		}
+	}
+	return out, nil
+}
+
+// encodeHeader writes the fixed mandatory V header through the derived bit
+// layout. A trailing variable bytes field is accepted only for a
+// non-dispatchable outer message; it is appended after the fixed prefix.
+func (s *Schema) encodeHeader(mt *MessageType, m protoreflect.Message, ctx *evalContext) ([]byte, error) {
+	return s.encodeFixedFields(mt, mt.headerLayout, mt.fixedHeaderOctets, m, false, true, ctx)
+}
+
+// encodeFixedFields writes one fixed V block through its derived bit layout.
+// requireMessagePresence enforces that a mandatory message-typed V field is
+// present in the ProtoBuf input; header V fields follow the header presence
+// policy and are always emitted.
+func (s *Schema) encodeFixedFields(mt *MessageType, layouts []headerFieldLayout, fixedOctets int, m protoreflect.Message, requireMessagePresence, checkEPD bool, ctx *evalContext) ([]byte, error) {
+	fixed := make([]byte, fixedOctets)
+	var variable []byte
+	for _, layout := range layouts {
+		f := layout.field
+		fd := f.Desc
+		if f.Condition != nil {
+			if err := s.checkEncodeCondition(f, m, ctx); err != nil {
+				return nil, err
+			}
+		}
+		if f.Delegation != nil {
+			if err := s.checkRuleExecutable(f.Delegation); err != nil {
+				return nil, annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
+			}
+		}
+		if layout.variable {
+			if fd.Kind() != protoreflect.BytesKind {
+				return nil, &Error{Code: ErrUnsupportedFormat, Field: string(fd.Name()), Offset: -1,
+					MessageTy: string(mt.Desc.FullName()), Message: "variable-width mandatory header field must be bytes"}
+			}
+			raw := m.Get(fd).Bytes()
+			if err := validateValueOctets(f, len(raw)); err != nil {
+				return nil, err
+			}
+			variable = append(variable, raw...)
+			continue
+		}
+		if fd.Kind() == protoreflect.BytesKind {
+			if layout.bitOffset%8 != 0 || layout.bitWidth%8 != 0 {
+				return nil, &Error{Code: ErrUnsupportedFormat, Field: string(fd.Name()), Offset: -1,
+					MessageTy: string(mt.Desc.FullName()), Message: "a byte-typed mandatory header field must be octet-aligned"}
+			}
+			raw := m.Get(fd).Bytes()
+			n := layout.bitWidth / 8
+			if len(raw) != n {
+				return nil, &Error{Code: ErrInvalidLength, Field: string(fd.Name()), Offset: layout.bitOffset / 8,
+					MessageTy: string(mt.Desc.FullName()),
+					Message:   fmt.Sprintf("mandatory header field carries %d octets, schema declares %d", len(raw), n)}
+			}
+			if err := validateValueOctets(f, len(raw)); err != nil {
+				return nil, err
+			}
+			copy(fixed[layout.bitOffset/8:], raw)
+			continue
+		}
+		if fd.Kind() == protoreflect.MessageKind {
+			if requireMessagePresence && !fieldIsPresent(m, fd) {
+				return nil, &Error{Code: ErrMissingMandatory, Field: string(fd.Name()), Offset: -1,
+					MessageTy: string(mt.Desc.FullName()), Message: "mandatory message-typed V field is absent from the ProtoBuf message"}
+			}
+			if err := s.checkIEExecutable(fd.Message()); err != nil {
+				return nil, annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
+			}
+			encoded, err := s.encodeMessageValue(fd.Message(), m.Get(fd).Message())
+			if err != nil {
+				return nil, annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
+			}
+			if err := validateValueOctets(f, len(encoded)); err != nil {
+				return nil, err
+			}
+			n := (layout.bitWidth + 7) / 8
+			if len(encoded) > n {
+				return nil, &Error{Code: ErrInvalidLength, Offset: layout.bitOffset / 8, Field: string(fd.Name()),
+					MessageTy: string(mt.Desc.FullName()),
+					Message:   fmt.Sprintf("message-typed fixed field encodes to %d octets, field width is %d bits", len(encoded), layout.bitWidth)}
+			}
+			var v uint64
+			for _, b := range encoded {
+				v = v<<8 | uint64(b)
+			}
+			if layout.bitWidth < 64 && v >= uint64(1)<<uint(layout.bitWidth) {
+				return nil, &Error{Code: ErrInvalidMessage, Offset: layout.bitOffset / 8, Field: string(fd.Name()),
+					MessageTy: string(mt.Desc.FullName()), Message: "message-typed fixed field value does not fit its declared bit width"}
+			}
+			writeBitsAt(fixed, layout.bitOffset, layout.bitWidth, v)
+			continue
+		}
+		v := headerValue(m, f)
+		if f == mt.Selector {
+			if uint32(v) != mt.Meta.MessageTypeCode {
+				return nil, &Error{Code: ErrHeaderMismatch, Offset: layout.bitOffset / 8, Field: string(fd.Name()),
+					Message: fmt.Sprintf("message type value 0x%02X does not match descriptor metadata 0x%02X", v, mt.Meta.MessageTypeCode)}
+			}
+		} else if checkEPD && fd.Kind() == protoreflect.EnumKind && fd.Enum() != nil {
+			if fd.Enum().Values().ByNumber(protoreflect.EnumNumber(mt.Meta.ExtendedProtocolDiscriminator)) != nil &&
+				uint32(v) != mt.Meta.ExtendedProtocolDiscriminator {
+				return nil, &Error{Code: ErrHeaderMismatch, Offset: layout.bitOffset / 8, Field: string(fd.Name()),
+					Message: fmt.Sprintf("extended protocol discriminator 0x%02X does not match descriptor metadata 0x%02X", v, mt.Meta.ExtendedProtocolDiscriminator)}
+			}
+		}
+		if err := validateValueRange(f, v); err != nil {
+			return nil, err
+		}
+		writeBitsAt(fixed, layout.bitOffset, layout.bitWidth, v)
+	}
+	return append(fixed, variable...), nil
+}
+
+// appendMandatoryFrame writes the LV/LV-E framing of one mandatory non-IEI
+// field.
+func appendMandatoryFrame(out []byte, f *Field, value []byte) ([]byte, error) {
+	switch f.Meta.Format {
+	case ieFormatLV:
+		if len(value) > 255 {
+			return nil, &Error{Code: ErrInvalidLength, Field: string(f.Desc.Name()), Offset: -1,
+				Message: "mandatory LV value exceeds one-octet length"}
+		}
+		out = append(out, byte(len(value)))
+	case ieFormatLVE:
+		if len(value) > 65535 {
+			return nil, &Error{Code: ErrInvalidLength, Field: string(f.Desc.Name()), Offset: -1,
+				Message: "mandatory LV-E value exceeds two-octet length"}
+		}
+		out = append(out, byte(len(value)>>8), byte(len(value)))
+	default:
+		return nil, &Error{Code: ErrUnsupportedFormat, Field: string(f.Desc.Name()), Offset: -1,
+			Message: fmt.Sprintf("mandatory non-IEI field has unsupported format %d", f.Meta.Format)}
+	}
+	return append(out, value...), nil
+}
+
+// encodeMandatoryPart encodes the mandatory imperative part in encoding order.
+func (s *Schema) encodeMandatoryPart(mt *MessageType, m protoreflect.Message, ctx *evalContext) ([]byte, error) {
+	var out []byte
+	if mt.fixedMandatoryVOctets > 0 {
+		fixed, err := s.encodeFixedFields(mt, mt.mandatoryLayout, mt.fixedMandatoryVOctets, m, true, false, ctx)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, fixed...)
+	}
+	for _, f := range mt.Mandatory {
+		if f.Meta.Format == ieFormatV {
+			continue
+		}
+		// Mandatory scalar/bytes/string fields are always emitted, including
+		// their zero value; only a missing message-typed value is unambiguously
+		// absent from a proto3 message.
+		if f.Desc.Kind() == protoreflect.MessageKind && !fieldIsPresent(m, f.Desc) {
+			return nil, &Error{Code: ErrMissingMandatory, Field: string(f.Desc.Name()), Offset: -1,
+				MessageTy: string(mt.Desc.FullName()), Message: "mandatory non-IEI field is absent from the ProtoBuf message"}
+		}
+		if f.Condition != nil {
+			if err := s.checkEncodeCondition(f, m, ctx); err != nil {
+				return nil, err
+			}
+		}
+		if f.Delegation != nil {
+			if err := s.checkRuleExecutable(f.Delegation); err != nil {
+				return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
+			}
+		}
+		fd := f.Desc
+		if fd.IsList() {
+			return nil, &Error{Code: ErrUnsupportedFormat, MessageTy: string(mt.Desc.FullName()), Field: string(fd.Name()), Offset: -1,
+				Message: "repeated mandatory non-IEI fields are not implemented"}
+		}
+		var value []byte
+		switch fd.Kind() {
+		case protoreflect.MessageKind:
+			if err := s.checkIEExecutable(fd.Message()); err != nil {
+				return nil, annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
+			}
+			encoded, err := s.encodeMessageValue(fd.Message(), m.Get(fd).Message())
+			if err != nil {
+				return nil, annotate(err, func(e *Error) {
+					e.MessageTy = string(mt.Desc.FullName())
+					e.Field = string(fd.Name())
+				})
+			}
+			value = encoded
+		case protoreflect.BytesKind:
+			value = append([]byte(nil), m.Get(fd).Bytes()...)
+		case protoreflect.StringKind:
+			value = []byte(m.Get(fd).String())
+		default:
+			if f.Meta.ValueMinOctets == nil {
+				return nil, &Error{Code: ErrUnsupportedRule, MessageTy: string(mt.Desc.FullName()), Field: string(fd.Name()), Offset: -1,
+					Message: "mandatory non-IEI scalar field declares no fixed octet width"}
+			}
+			width := int(*f.Meta.ValueMinOctets)
+			if f.Meta.ValueMaxOctets != nil && int(*f.Meta.ValueMaxOctets) != width {
+				return nil, &Error{Code: ErrUnsupportedRule, MessageTy: string(mt.Desc.FullName()), Field: string(fd.Name()), Offset: -1,
+					Message: "mandatory non-IEI scalar field has a variable octet width"}
+			}
+			if width < 1 || width > 8 {
+				return nil, &Error{Code: ErrInvalidDescriptor, MessageTy: string(mt.Desc.FullName()), Field: string(fd.Name()), Offset: -1,
+					Message: fmt.Sprintf("mandatory non-IEI scalar width %d is not supported", width)}
+			}
+			v := scalarEncodeValue(fd, m)
+			if err := validateValueRange(f, v); err != nil {
+				return nil, err
+			}
+			value = writeUint(nil, v, width)
+		}
+		if err := validateValueOctets(f, len(value)); err != nil {
+			return nil, err
+		}
+		framed, err := appendMandatoryFrame(out, f, value)
+		if err != nil {
+			return nil, err
+		}
+		out = framed
 	}
 	return out, nil
 }

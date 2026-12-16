@@ -28,10 +28,23 @@ func readBits(data []byte, octet, msb, width int) (uint64, error) {
 	if width < 0 {
 		return 0, newError(ErrInvalidDescriptor, "negative bit width")
 	}
+	return readBitsAt(data, bitOffset(octet, msb), width)
+}
+
+// readBitsAt reads width bits after a 0-based bit offset counted from the most
+// significant bit of the first octet. It is the coordinate-independent form of
+// readBits used by the fixed header layout, where a field's start can be
+// derived rather than declared.
+func readBitsAt(data []byte, start, width int) (uint64, error) {
+	if start < 0 {
+		return 0, newError(ErrInvalidDescriptor, "negative bit offset")
+	}
+	if width < 0 {
+		return 0, newError(ErrInvalidDescriptor, "negative bit width")
+	}
 	if width == 0 {
 		return 0, nil
 	}
-	start := bitOffset(octet, msb)
 	if start+width > bitCapacity(len(data)) {
 		return 0, &Error{Code: ErrTruncated, Offset: start / 8,
 			Message: "bit field exceeds the available value octets"}
@@ -54,7 +67,16 @@ func writeBits(buf []byte, octet, msb, width int, v uint64) {
 	if width == 0 {
 		return
 	}
-	start := bitOffset(octet, msb)
+	writeBitsAt(buf, bitOffset(octet, msb), width, v)
+}
+
+// writeBitsAt writes width bits of v into buf at a 0-based bit offset counted
+// from the most significant bit of the first octet. The buffer must already be
+// large enough.
+func writeBitsAt(buf []byte, start, width int, v uint64) {
+	if width == 0 {
+		return
+	}
 	for k := 0; k < width; k++ {
 		i := start + k
 		octetIndex := i / 8

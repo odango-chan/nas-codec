@@ -13,12 +13,25 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-// ContractRulesRegistryVersion is the version of the rule vocabulary declared by
-// the public contract in contracts/nascodec/v1/nas_options.proto that this engine
-// build implements. A descriptor set that declares a different registry version
-// is rejected instead of interpreted unless the caller explicitly accepts it
-// through LoadOptions.
+// ContractRulesRegistryVersion is the first rule-registry version implemented by
+// this engine build. It is the registry generation of the synthetic v1 fixture
+// and remains part of the public API.
+//
+// A registry version identifies the rule vocabulary generation: it changes when
+// rules are added, removed, renamed or re-kinded. It is not a declaration that
+// every rule in the generation is executable by this engine build; rule
+// execution capability is a separate axis and unsupported rule kinds,
+// unsupported condition operands and INCOMPLETE rules still fail closed when an
+// operation needs them.
 const ContractRulesRegistryVersion uint32 = 1
+
+// supportedRulesRegistryVersions is the closed set of rule-registry
+// generations whose rule structure this engine build can decode. Version 1 is
+// the original vocabulary; version 5 is the generation used by the current CA
+// full 5GMM/5GSM DescriptorSet. The two generations use the same contract rule
+// kinds and payload shapes; version 5 only adds/re-kinds registry entries. An
+// unlisted version is rejected instead of being interpreted or bypassed.
+var supportedRulesRegistryVersions = [...]uint32{1, 5}
 
 // LoadOptions controls descriptor loading and schema identity verification.
 //
@@ -39,7 +52,12 @@ type LoadOptions struct {
 	// belongs to the caller's schema and not to this engine.
 	SupportedSchemaVersions []string
 	// SupportedRegistryVersions restricts the accepted embedded rule registry
-	// versions. When empty it selects {ContractRulesRegistryVersion}.
+	// versions. When empty it selects the engine's closed set of implemented
+	// registry generations ({1, 5}). A non-empty value may only narrow that set:
+	// it can never make an unimplemented version acceptable. A requested version
+	// outside the engine's implemented set is rejected, and the embedded
+	// registry version must appear in both the engine's set and the caller's
+	// list.
 	SupportedRegistryVersions []uint32
 }
 
@@ -81,17 +99,46 @@ type extSet struct {
 
 // MessageType is one NAS message descriptor with its decoded metadata.
 type MessageType struct {
-	Desc        protoreflect.MessageDescriptor
-	Meta        MessageMeta
-	Wire        *WireMeta
-	Fields      []*Field
-	Header      []*Field
+	Desc   protoreflect.MessageDescriptor
+	Meta   MessageMeta
+	Wire   *WireMeta
+	Fields []*Field
+	// Header contains mandatory, non-IEI fields with format V: the fixed header
+	// whose field positions are declared by bit coordinates or fixed octet
+	// widths. The message-type selector, when present, is one of these fields.
+	Header []*Field
+	// Mandatory contains the mandatory imperative part of a dispatchable
+	// message: every mandatory non-IEI field after the message-type selector,
+	// whether its format is V, LV or LV-E. They are encoded after the fixed
+	// header and before the optional IEI-bearing part.
+	Mandatory   []*Field
 	Optional    []*Field
 	FieldByName map[protoreflect.Name]*Field
 	Selector    *Field
 	// SelectorOffset is the octet offset of the message-type selector inside
 	// the plain NAS header.
 	SelectorOffset int
+	// Dispatchable reports whether this message is selected by EPD and message
+	// type and can be the target of Schema.Decode. A non-dispatchable message
+	// (for example the security-protected wrapper) carries no message-type
+	// selector; no synthetic type code is assigned to it.
+	Dispatchable bool
+
+	// headerLayout and fixedHeaderOctets are derived from Header at Load time.
+	headerLayout      []headerFieldLayout
+	fixedHeaderOctets int
+	// mandatoryLayout and fixedMandatoryVOctets describe the leading V-format
+	// fields of the mandatory imperative part. Length-prefixed LV/LV-E fields
+	// follow that fixed V block.
+	mandatoryLayout       []headerFieldLayout
+	fixedMandatoryVOctets int
+}
+
+type headerFieldLayout struct {
+	field     *Field
+	bitOffset int
+	bitWidth  int
+	variable  bool
 }
 
 type epdGroup struct {
@@ -145,6 +192,9 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 		return nil, err
 	}
 	if err := s.loadRuleRegistry(); err != nil {
+		return nil, err
+	}
+	if err := s.validateRuleRegistryReferences(); err != nil {
 		return nil, err
 	}
 	if err := s.scanDescriptors(); err != nil {
@@ -221,6 +271,12 @@ func (s *Schema) Rule(id string) (*Rule, bool) {
 	r, ok := s.rules[id]
 	return r, ok
 }
+
+// Rules returns the embedded rule registry keyed by rule id. The returned map
+// and its Rule values are derived from the DescriptorSet and must not be
+// modified. It is intended for coverage and audit tooling; execution still goes
+// through the message/field metadata and the fail-closed rule checks.
+func (s *Schema) Rules() map[string]*Rule { return s.rules }
 
 // allFiles returns the descriptor files of the set in a stable order.
 func (s *Schema) allFiles() []protoreflect.FileDescriptor {
@@ -322,9 +378,15 @@ func (s *Schema) loadFileMetadata(opts LoadOptions) error {
 		return &Error{Code: ErrUnsupportedSchemaVersion, Offset: -1,
 			Message: fmt.Sprintf("schema version %q is not accepted by the caller (accepted %v)", s.schemaVersion, acceptedSchemas)}
 	}
-	acceptedRegistry := opts.SupportedRegistryVersions
-	if len(acceptedRegistry) == 0 {
-		acceptedRegistry = []uint32{ContractRulesRegistryVersion}
+	acceptedRegistry := append([]uint32(nil), supportedRulesRegistryVersions[:]...)
+	if requested := opts.SupportedRegistryVersions; len(requested) != 0 {
+		for _, v := range requested {
+			if !containsUint32(acceptedRegistry, v) {
+				return &Error{Code: ErrUnsupportedRegistryVersion, Offset: -1,
+					Message: fmt.Sprintf("requested rule registry version %d is not supported by this engine build (supported %v)", v, acceptedRegistry)}
+			}
+		}
+		acceptedRegistry = append([]uint32(nil), requested...)
 	}
 	if !containsUint32(acceptedRegistry, s.registryVersion) {
 		return &Error{Code: ErrUnsupportedRegistryVersion, Offset: -1,

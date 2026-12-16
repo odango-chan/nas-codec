@@ -5,7 +5,7 @@
 | Component | Files | Responsibility |
 |---|---|---|
 | Descriptor loader | `schema.go`, `metadata.go` | Parse the `FileDescriptorSet`, optionally verify a digest, resolve the option extension descriptors from the set itself, decode typed options dynamically (no generated Go types), build the rule registry and message index. |
-| Message registry | `message.go` | Index NAS messages by EPD + message type, derive the message-type selector field and the field plan, resolve and kind-check rule references. |
+| Message registry | `message.go` | Index dispatchable NAS messages by EPD + message type, derive the fixed header bit layout and message-type selector, split the mandatory imperative part after the selector into its V block and length-framed fields, index non-dispatchable wrappers without inventing a type, and resolve/kind-check rule references. |
 | Wire primitives | `wire.go` | Bounded octet reader/writer, TS 24.007 bit coordinates, length indicators, IEI framing. |
 | IE interpreter | `decode.go`, `encode.go` | V/TV/TLV/TLV-E framing, value structures, duplicate/unknown IEI handling, trailing-octet detection. |
 | Rule interpreter | `decode.go`, `encode.go`, `condition.go` | Conditional, element-layout, count, length-derivation and delegated-with-known-boundary execution; explicit fail-closed for everything else. |
@@ -27,7 +27,13 @@ descriptor bytes
   -> per-file (nas_file) metadata: schema version, registry version, identity
   -> decode the embedded rule registry into typed Rule values
   -> scan every message/field: (nas_ie), (nas_wire), (nas), kind-check rules
-  -> index NAS messages by (EPD, message type)
+  -> locate the message-type selector and partition top-level mandatory fields
+     into the fixed header (through the selector) and the mandatory imperative
+     part (V block, then LV/LV-E)
+  -> derive header and mandatory V bit layouts, shared-octet positions and
+     selector offset
+  -> index dispatchable NAS messages by (EPD, message type); keep message with
+     no message type as non-dispatchable
   -> prewarm derived rule caches
 ```
 
@@ -44,7 +50,10 @@ NAS octets
   -> EPD = octet 0
   -> message type = octet at the EPD group's selector offset
   -> index lookup (no switch on message type)
-  -> read fixed-width mandatory header fields in encoding order
+  -> read the fixed V header through the derived bit layout (half-octet fields
+     can share an octet; the selector is located from the same layout)
+  -> read the mandatory imperative part: leading fixed V fields through their
+     derived bit layout, then LV/LV-E fields in encoding order
   -> loop over remaining octets:
        resolve IEI -> field (8-bit first, then 4-bit type 1, then alternate IEIs)
        validate presence/condition/duplicate
@@ -66,11 +75,12 @@ descriptor from the loaded set (the field-by-field compatibility is checked).
 It then:
 
 1. writes the mandatory header fields, validating EPD/message-type against the
-   descriptor metadata;
-2. for each present IE, evaluates its inclusion condition (missing caller
+   descriptor metadata, through the same derived bit layout used by Decode;
+2. writes the mandatory imperative part (its fixed V block, then LV/LV-E);
+3. for each present IE, evaluates its inclusion condition (missing caller
    context is an error), encodes the value structure, then writes the IEI/LI
    framing;
-3. returns the canonical NAS octets.
+4. returns the canonical NAS octets.
 
 `proto.Marshal` is never used as the NAS encoder.
 
@@ -90,6 +100,7 @@ refuses to:
 - accept an alternative codepoint it cannot frame;
 - interpret a rule marked `INCOMPLETE`;
 - execute a rule kind or layout step it does not implement;
+- invent a message type for a message that declares none;
 - accept spare bits that do not carry the declared value;
 - accept a second occurrence of a non-repeatable IE;
 - guess a length, count or oneof member.

@@ -23,12 +23,16 @@ numbers 52210–52214 are stable:
   It must set `schema_version`, `rules_registry_version` and, for every rule
   referenced by a `*_rule_id` option, a matching `NasRuleDefinition` in `rules`.
   `schema_version` is the caller's own schema version; the engine does not pin
-  one. `rules_registry_version` must be `1` unless a future engine build
-  explicitly accepts another version.
+  one. `rules_registry_version` identifies the rule-registry generation; this
+  engine build accepts the declared generations `1` and `5`.
 - One `(nascodec.v1.nas_message)` option per top-level NAS message, declaring its
   EPD and message type code. The message's mandatory header must contain an enum
   field whose enum declares that message type code; the engine derives the
-  message-type selector from that metadata.
+  message-type selector from that metadata. A message with no message type (a
+  wrapper or other outer message) omits `message_type_code`; it is loaded as a
+  non-dispatchable message and is not given an invented selector. Mandatory
+  non-IEI fields in and before the selector are header fields; mandatory
+  non-IEI fields after it form the mandatory imperative part.
 - `(nascodec.v1.nas_ie)` / `(nascodec.v1.nas_wire)` on information-element value
   messages and other value structures when their layout is not derived from the
   field plan.
@@ -61,8 +65,10 @@ declaration outside this set fails closed when an operation needs it, with
 
 | Area | Executable |
 |---|---|
-| Message dispatch | EPD group + message-type selector derived from header metadata. |
-| IE framing | V (header), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. |
+| Message dispatch | EPD group + message-type selector derived from header metadata; selector offset derived from the bit/octet header layout; non-dispatchable messages (no message type) are indexed but excluded from the EPD dispatch groups. |
+| Mandatory header | Fields through and including the message-type selector, with positions from `bit_octet`/`bit_msb`/`bit_width` or fixed octet widths; two half-octet fields may share one octet in either declaration order; the fixed header must be contiguous and octet-aligned. |
+| Mandatory imperative part | No-IEI mandatory fields after the selector and before the optional IEI part: a leading V block (fixed-width scalar, bytes or message-typed values, including shared half octets), then LV or LV-E fields for message-typed, bytes, string and fixed-width scalar values. |
+| IE framing | V (fixed header or mandatory V block), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. |
 | Value layout | Field plan by `bit_octet`/`bit_msb`/`bit_width`, multi-octet bit fields, fixed bit regions, value ranges, optional byte fields with a known delegation boundary. |
 | Repeated lists in a value part | Element layout rule plus optional `count_source_field` / `ENCODED_ELEMENT_COUNT` count rule. |
 | Element layout steps | `FIELD`, `LENGTH_FIELD` (followed by `ONE_OF_VARIANT`), `ONE_OF_VARIANT` (sibling-field discriminator), `REPEATED_ELEMENT` (`ELEMENT_COUNT` or `CONTAINER_END`), `CONDITIONAL_BLOCK` (decode), `FIXED_OCTETS`, `END`. |
@@ -81,7 +87,8 @@ Declared but **not** executable in this engine build (fail closed):
 - Condition operands `SEQUENCE_PREDECESSOR`, `SEQUENCE_SUCCESSOR`, and field
   references into another message.
 - Any rule with `readiness = NAS_RULE_READINESS_INCOMPLETE`.
-- IE formats `LV`, `LV_E`, `T`; string-typed value fields.
+- IE format `T`; IEI-bearing `LV`/`LV-E` (the implemented `LV`/`LV-E` path is the
+  mandatory non-IEI imperative part); string-typed value-structure fields.
 
 `NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT` rules are executable only when the
 caller supplies the declared `context_key` in `DecodeOptions.Context` /
@@ -96,11 +103,31 @@ inclusion is required is `CONDITION_VIOLATION`.
 - `LoadOptions.SupportedSchemaVersions` restricts the declared schema version.
   When empty, any version declared consistently by the schema files is accepted,
   because the version belongs to the caller's schema.
-- `LoadOptions.SupportedRegistryVersions` defaults to
-  `ContractRulesRegistryVersion` (currently `1`). A different embedded registry
-  version is rejected unless the caller explicitly accepts it.
+- `LoadOptions.SupportedRegistryVersions` defaults to the engine's closed
+  implemented set `{1, 5}`. A non-empty caller list can only narrow that set; it
+  can never make an unimplemented registry version acceptable. The embedded
+  version must be in both sets.
 - A loaded `Schema` is immutable and safe for concurrent use. Derived caches are
   populated during `Load`.
+
+## Registry generations and execution capability
+
+`rules_registry_version` is a generation identifier for the embedded rule
+collection: it changes when rules are added, removed, renamed or re-kinded. It
+is not a promise that this engine executes every rule in that generation.
+Registry acceptance and rule execution are separate gates:
+
+- `Load` decodes every rule payload, rejects unknown rule kinds, validates the
+  registry structure and resolves every rule identifier referenced from field
+  and message metadata (including nested element-layout references and layout
+  cycles).
+- Decode/Encode fail closed when an operation needs a rule kind, layout step,
+  condition operand or readiness class this engine does not implement.
+
+Versions 1 and 5 use the same closed rule-kind vocabulary and payload shapes;
+version 5 changes the registry contents. The public contract file is unchanged.
+The exact coverage of the full 833-rule v5 registry is recorded in
+[rule-coverage-matrix.md](rule-coverage-matrix.md).
 
 ## Toolchain used for the committed fixtures
 
@@ -112,6 +139,9 @@ inclusion is required is `CONDITION_VIOLATION`.
 | Fixture source | [`testdata/schema/example.proto`](../testdata/schema/example.proto) (original, synthetic, non-normative) |
 | Fixture descriptor | [`testdata/schema/example.descriptor.pb`](../testdata/schema/example.descriptor.pb) |
 | Generator | [`scripts/gen-test-fixture.sh`](../scripts/gen-test-fixture.sh) |
+| Framing fixture source | [`testdata/schema/framing.proto`](../testdata/schema/framing.proto) (original, synthetic, non-normative; registry v5) |
+| Framing fixture descriptor | [`testdata/schema/framing.descriptor.pb`](../testdata/schema/framing.descriptor.pb) |
+| Framing fixture generator | [`scripts/gen-framing-fixture.sh`](../scripts/gen-framing-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
 | NewNAS common enum dependency | [`examples/newnas/schema/nas_newnas_common.proto`](../examples/newnas/schema/nas_newnas_common.proto) |
 | NewNAS example rule registry | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), registry version 1 |

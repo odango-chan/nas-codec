@@ -25,3 +25,21 @@ it or bundled with it.
    [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
 
 Regenerate with `scripts/gen-test-fixture.sh`.
+
+## Framing fixture (round 1)
+
+`framing.proto` is a second **original, synthetic, non-normative** schema. It
+uses registry version 5 and exercises the round-1 framing additions:
+
+- a mandatory header whose two half-octet fields share one octet, in both
+  low-then-high and high-then-low declaration order;
+- a mandatory non-IEI imperative part after the selector: message-typed `V`
+  fields (including two half-octet values sharing one octet and one full-octet
+  value) followed by `LV` and `LV-E` fields;
+- a non-dispatchable wrapper with no message-type selector and no message type;
+- spare-half fields whose allowed numeric range comes from field metadata.
+
+`framing.descriptor.pb` is compiled from `framing.proto` with the same pinned
+toolchain by `scripts/gen-framing-fixture.sh`. It contains only the synthetic
+schema, the public contract and `google/protobuf/descriptor.proto`. It is not a
+3GPP schema and is not derived from the CA full DescriptorSet.

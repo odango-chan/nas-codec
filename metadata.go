@@ -1605,7 +1605,7 @@ func convertLengthDerivationRule(m protoreflect.Message) (*LengthDerivationRule,
 		}
 		out.DiscriminatorField = &ref
 	}
-	if out.LengthWidthRuleID, err = optString(m, "length_width_rule_id"); err != nil {
+	if out.LengthWidthRuleID, err = getString(m, "length_width_rule_id"); err != nil {
 		return nil, err
 	}
 	if out.IncludesLengthFieldItself, err = getBool(m, "includes_length_field_itself"); err != nil {
