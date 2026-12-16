@@ -3,8 +3,12 @@
 // NAS registry snapshot recorded in provenance.json. The APPLICATION-PAYLOAD
 // rule includes an example-local clarification for the owner-approved
 // zero-length Application Payload semantics.
-// The example registry is version 1 so it is accepted by nas-codec's public
-// custom-options contract; the full CA registry is intentionally not bundled.
+// The example registry is an example-local extraction and declares registry
+// version 5, the only registry generation this engine build supports. The full
+// CA registry (833 rules at registry v5) is intentionally not bundled; these
+// eight NewNAS rules are not part of that CA-wide registry. The source NewNAS
+// registry generation was v6; every payload below uses the same closed rule
+// vocabulary and is validated by Load and the NewNAS example tests.
 
 syntax = "proto3";
 
@@ -18,7 +22,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "ca.protocol.nas.v1.nas_newnas_rules"
   field_number_policy: "field numbers are a stable ABI namespace; they are never derived from or changed with NAS IEIs"
   iei_mapping_policy: "NAS IEIs are stored in field option (nas).iei only; a field number must never equal an IEI by construction"
-  rules_registry_version: 1
+  rules_registry_version: 5
   rules_registry_description: "Example-local registry containing only the eight NewNAS v0.5 rules referenced by nas_newnas.proto."
     rules {
       id: "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED"

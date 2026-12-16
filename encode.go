@@ -51,7 +51,7 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 	}
 	out = append(out, mandatory...)
 
-	for _, f := range mt.Optional {
+	for _, f := range mt.ieFields {
 		if !fieldIsPresent(m, f.Desc) {
 			// An absent IE needs no inclusion decision and therefore no
 			// caller context.

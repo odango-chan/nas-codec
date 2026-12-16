@@ -359,10 +359,10 @@ func (s *Schema) decodeMandatoryPart(mt *MessageType, msg protoreflect.Message, 
 	return nil
 }
 
-// findIE resolves a leading IEI octet to a declared optional field. An 8-bit IEI
-// match takes precedence over a 4-bit (type 1) match.
+// findIE resolves a leading IEI octet to a declared optional/conditional field.
+// An 8-bit IEI match takes precedence over a 4-bit (type 1) match.
 func (mt *MessageType) findIE(b byte) (*Field, *AlternateIEI) {
-	for _, f := range mt.Optional {
+	for _, f := range mt.ieFields {
 		width := 8
 		if f.Meta.IEIWidthBits != nil {
 			width = int(*f.Meta.IEIWidthBits)
@@ -371,7 +371,7 @@ func (mt *MessageType) findIE(b byte) (*Field, *AlternateIEI) {
 			return f, nil
 		}
 	}
-	for _, f := range mt.Optional {
+	for _, f := range mt.ieFields {
 		width := 8
 		if f.Meta.IEIWidthBits != nil {
 			width = int(*f.Meta.IEIWidthBits)
@@ -383,7 +383,7 @@ func (mt *MessageType) findIE(b byte) (*Field, *AlternateIEI) {
 			return f, nil
 		}
 	}
-	for _, f := range mt.Optional {
+	for _, f := range mt.ieFields {
 		for i := range f.Meta.AlternateIEIs {
 			alt := f.Meta.AlternateIEIs[i]
 			width := int(alt.IEIWidthBits)
@@ -1116,6 +1116,9 @@ func (s *Schema) decodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 		}
 		countRule = r
 		if step.Termination == layoutTerminationElementCount {
+			if err := checkCrossMessageFieldRef(r, "count field", r.Count.CountField, md.FullName()); err != nil {
+				return err
+			}
 			cfd := md.Fields().ByName(protoreflect.Name(r.Count.CountField.Field))
 			if cfd == nil {
 				return &Error{Code: ErrInvalidDescriptor, MessageTy: string(md.FullName()),
@@ -1189,6 +1192,25 @@ func (s *Schema) deriveCount(rule *Rule, msg protoreflect.Message) (int, error) 
 		return 0, newError(ErrInvalidDescriptor, "nil count rule")
 	}
 	cr := rule.Count
+	current := msg.Descriptor().FullName()
+	if err := checkCrossMessageFieldRef(rule, "count field", cr.CountField, current); err != nil {
+		return 0, err
+	}
+	if err := checkCrossMessageFieldRef(rule, "count list field", cr.ListField, current); err != nil {
+		return 0, err
+	}
+	if cr.DiscriminatorField != nil {
+		if err := checkCrossMessageFieldRef(rule, "count discriminator", *cr.DiscriminatorField, current); err != nil {
+			return 0, err
+		}
+	}
+	for _, c := range cr.Cases {
+		if c.ListField != nil {
+			if err := checkCrossMessageFieldRef(rule, "count case list field", *c.ListField, current); err != nil {
+				return 0, err
+			}
+		}
+	}
 	source := cr.DefaultSource
 	constant := cr.DefaultConstant
 	listRef := cr.ListField
@@ -1270,6 +1292,20 @@ func (s *Schema) resolveListField(ref FieldRef, msg protoreflect.Message) (proto
 func (s *Schema) validateDerivedLength(rule *Rule, msg protoreflect.Message, measuredOctets int) error {
 	if rule == nil || rule.LengthDeriv == nil {
 		return newError(ErrInvalidDescriptor, "length derivation rule has no payload")
+	}
+	current := msg.Descriptor().FullName()
+	if err := checkCrossMessageFieldRef(rule, "length field", rule.LengthDeriv.LengthField, current); err != nil {
+		return err
+	}
+	if rule.LengthDeriv.MeasuredField != nil {
+		if err := checkCrossMessageFieldRef(rule, "measured field", *rule.LengthDeriv.MeasuredField, current); err != nil {
+			return err
+		}
+	}
+	if rule.LengthDeriv.DiscriminatorField != nil {
+		if err := checkCrossMessageFieldRef(rule, "length discriminator", *rule.LengthDeriv.DiscriminatorField, current); err != nil {
+			return err
+		}
 	}
 	measure := rule.LengthDeriv.DefaultMeasure
 	if rule.LengthDeriv.DiscriminatorField != nil && len(rule.LengthDeriv.Cases) > 0 {
@@ -1361,4 +1397,23 @@ func annotate(err error, fn func(*Error)) error {
 		fn(e)
 	}
 	return err
+}
+
+// checkCrossMessageFieldRef keeps cross-message field resolution explicitly
+// unsupported. The reference must be contextual (Message empty) or must name
+// the current message; another message's field path is never guessed from a
+// full name or a matching field name. COUNT and LENGTH_DERIVATION use this
+// check because their runtime resolution reads a field of the current message.
+func checkCrossMessageFieldRef(rule *Rule, what string, ref FieldRef, current protoreflect.FullName) error {
+	if ref.Message == "" || ref.Message == string(current) {
+		return nil
+	}
+	var ruleID string
+	var ruleKind string
+	if rule != nil {
+		ruleID = rule.ID
+		ruleKind = describeRuleKind(rule.Kind)
+	}
+	return &Error{Code: ErrUnsupportedRule, RuleID: ruleID, RuleKind: ruleKind, Field: ref.Field, Offset: -1,
+		Message: fmt.Sprintf("%s references message %s; cross-message field resolution is not implemented", what, ref.Message)}
 }

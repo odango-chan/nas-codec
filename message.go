@@ -58,13 +58,46 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 	// order. The message-type selector decides which of them belong to the
 	// fixed header and which form the mandatory imperative part after it.
 	var mandatoryFields []*Field
+	seenOrders := map[uint32]*Field{}
 	for _, f := range mt.Fields {
-		switch {
-		case f.Meta.DecoderOnly:
+		if f.Meta.DecoderOnly {
 			// decoder-only evidence fields never occupy a wire position.
-		case f.Meta.IEI != nil:
+			continue
+		}
+		// Every wire-positioned field must carry an explicit, unique canonical
+		// order. Falling back to declaration order or field numbers would make
+		// the mandatory occurrence order implicit.
+		if f.Meta.EncodingOrder == nil {
+			return nil, newError(ErrInvalidDescriptor, "field %s declares no encoding_order; wire order must be deterministic", f.Desc.FullName())
+		}
+		if previous, exists := seenOrders[*f.Meta.EncodingOrder]; exists {
+			return nil, newError(ErrInvalidDescriptor, "fields %s and %s share encoding_order %d", previous.Desc.FullName(), f.Desc.FullName(), *f.Meta.EncodingOrder)
+		}
+		seenOrders[*f.Meta.EncodingOrder] = f
+
+		if f.Meta.IEI != nil {
 			if f.Meta.Format == ieFormatError || f.Meta.Format == ieFormatUnspecified {
-				return nil, newError(ErrInvalidDescriptor, "optional field %s declares no IE format", f.Desc.FullName())
+				return nil, newError(ErrInvalidDescriptor, "IEI-bearing field %s declares no IE format", f.Desc.FullName())
+			}
+			// Presence, not the presence of an IEI, decides the wire role.
+			// A mandatory IEI occurrence has a different framing contract from
+			// an optional/conditional IE and must not be silently indexed as an
+			// optional IE. This build does not implement Mandatory IEI framing,
+			// so the declaration is rejected at Load.
+			switch f.Meta.Presence {
+			case presenceMandatory:
+				return nil, &Error{Code: ErrUnsupportedFormat, Offset: -1, MessageTy: string(md.FullName()), Field: string(f.Desc.Name()),
+					Message: "mandatory IEI occurrence is not implemented by this engine build; it must not be classified as an optional IE"}
+			case presenceOptional:
+				mt.Optional = append(mt.Optional, f)
+			case presenceConditional:
+				if f.Condition == nil {
+					return nil, newError(ErrInvalidDescriptor, "conditional IEI field %s declares no condition rule", f.Desc.FullName())
+				}
+				mt.Conditional = append(mt.Conditional, f)
+			default:
+				return nil, newError(ErrInvalidDescriptor, "IEI-bearing field %s must declare optional or conditional presence (declared presence %d)",
+					f.Desc.FullName(), f.Meta.Presence)
 			}
 			width := 8
 			if f.Meta.IEIWidthBits != nil {
@@ -85,8 +118,7 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 				return nil, &Error{Code: ErrInvalidIEIWidth, Field: string(f.Desc.Name()), Offset: -1,
 					Message: "IEI width must be 4 or 8 bits"}
 			}
-			mt.Optional = append(mt.Optional, f)
-		default:
+		} else {
 			if f.Meta.Presence != presenceMandatory {
 				return nil, newError(ErrInvalidDescriptor, "non-IEI field %s must be mandatory (declared presence %d)", f.Desc.FullName(), f.Meta.Presence)
 			}
@@ -109,6 +141,15 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 				return nil, newError(ErrInvalidDescriptor, "field %s has no IEI but format %d", f.Desc.FullName(), f.Meta.Format)
 			}
 		}
+	}
+	// The optional/conditional IE part is one canonical IEI index. Optional
+	// and Conditional remain separate classification views; decoding and
+	// encoding both follow the message's canonical encoding order.
+	for _, f := range mt.Fields {
+		if f.Meta.DecoderOnly || f.Meta.IEI == nil {
+			continue
+		}
+		mt.ieFields = append(mt.ieFields, f)
 	}
 
 	// Determine the message-type selector field: a mandatory V field whose enum
@@ -196,8 +237,8 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 
 // validatePartEncodingOrder checks the canonical three-part message shape: the
 // fixed V header first, then the mandatory non-IEI imperative part, then the
-// optional IEI-bearing part. Fields without an encoding_order are ignored
-// because the schema has not declared a global position for them.
+// optional/conditional IEI-bearing part. Every wire-positioned field has an
+// explicit encoding_order, so no fallback order is needed here.
 func validatePartEncodingOrder(mt *MessageType) error {
 	parts := []struct {
 		name   string
@@ -205,7 +246,7 @@ func validatePartEncodingOrder(mt *MessageType) error {
 	}{
 		{"mandatory header", mt.Header},
 		{"mandatory imperative part", mt.Mandatory},
-		{"optional IE part", mt.Optional},
+		{"optional/conditional IE part", mt.ieFields},
 	}
 	prevMax := -1
 	prevName := ""
@@ -215,9 +256,6 @@ func validatePartEncodingOrder(mt *MessageType) error {
 		}
 		minOrder, maxOrder := -1, -1
 		for _, f := range part.fields {
-			if f.Meta.EncodingOrder == nil {
-				continue
-			}
 			order := int(*f.Meta.EncodingOrder)
 			if minOrder == -1 || order < minOrder {
 				minOrder = order

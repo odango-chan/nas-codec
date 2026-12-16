@@ -536,21 +536,41 @@ func TestFullDescriptorLoadFromEnvironment(t *testing.T) {
 		t.Errorf("messages = %d, want 58", got)
 	}
 	dispatchable, wrappers, header, headerDispatchable, mandatory, mandatoryLength := 0, 0, 0, 0, 0, 0
+	optional, conditional, decoderOnly := 0, 0, 0
+	selectorOffsets := map[int]int{}
 	for _, mt := range schema.Messages() {
 		if mt.Dispatchable {
 			dispatchable++
 			headerDispatchable += len(mt.Header)
+			selectorOffsets[mt.SelectorOffset]++
 		} else {
 			wrappers++
 			if mt.Selector != nil {
 				t.Errorf("non-dispatchable message %s has a selector", mt.Desc.FullName())
 			}
 		}
+		optional += len(mt.Optional)
+		conditional += len(mt.Conditional)
 		mandatory += len(mt.Mandatory)
 		header += len(mt.Header)
 		for _, f := range mt.Mandatory {
 			if f.Meta.Format == ieFormatLV || f.Meta.Format == ieFormatLVE {
 				mandatoryLength++
+			}
+		}
+		for _, f := range mt.Fields {
+			if f.Meta.DecoderOnly {
+				decoderOnly++
+				continue
+			}
+			// Presence, not the presence of an IEI, must decide the wire
+			// role. The formal schema has no mandatory IEI and no optional
+			// non-IEI field; such declarations would fail Load in any case.
+			if f.Meta.IEI != nil && f.Meta.Presence == presenceMandatory {
+				t.Errorf("message %s field %s declares a mandatory IEI", mt.Desc.FullName(), f.Desc.Name())
+			}
+			if f.Meta.IEI == nil && f.Meta.Presence != presenceMandatory {
+				t.Errorf("message %s field %s has no IEI but is not mandatory", mt.Desc.FullName(), f.Desc.Name())
 			}
 		}
 	}
@@ -563,6 +583,12 @@ func TestFullDescriptorLoadFromEnvironment(t *testing.T) {
 	if mandatory != 70 || mandatoryLength != 26 {
 		t.Errorf("mandatory imperative fields = %d (%d LV/LV-E), want 70 (26 LV/LV-E)", mandatory, mandatoryLength)
 	}
+	if optional != 362 || conditional != 3 || decoderOnly != 1 {
+		t.Errorf("IE classification optional/conditional/decoder-only = %d/%d/%d, want 362/3/1", optional, conditional, decoderOnly)
+	}
+	if selectorOffsets[2] != 37 || selectorOffsets[3] != 20 || len(selectorOffsets) != 2 {
+		t.Errorf("message-type selector offsets = %v, want octet 2:37 and octet 3:20", selectorOffsets)
+	}
 	authRequest, ok := schema.MessageByFullName("ca.protocol.nas.v1.AuthenticationRequest")
 	if !ok {
 		t.Fatal("AuthenticationRequest is missing")
@@ -570,6 +596,60 @@ func TestFullDescriptorLoadFromEnvironment(t *testing.T) {
 	if authRequest.SelectorOffset != 2 || len(authRequest.Header) != 4 || len(authRequest.Mandatory) != 3 {
 		t.Errorf("AuthenticationRequest selector/header/mandatory = %d/%d/%d, want 2/4/3",
 			authRequest.SelectorOffset, len(authRequest.Header), len(authRequest.Mandatory))
+	}
+	// D-02 evidence: top-level bit coordinates are relative to the NAS message
+	// start. AuthenticationRequest's SHT is in message octet 2 and the
+	// mandatory ng_ksi is in message octet 4, after the three-octet header.
+	for _, tc := range []struct {
+		name  string
+		octet uint32
+		msb   uint32
+		width uint32
+	}{
+		{"security_header_type", 2, 4, 4},
+		{"ng_ksi", 4, 4, 4},
+	} {
+		f := authRequest.FieldByName[protoreflect.Name(tc.name)]
+		if f == nil || f.Meta.BitOctet == nil || f.Meta.BitMSB == nil || f.Meta.BitWidth == nil {
+			t.Errorf("AuthenticationRequest.%s has no bit coordinates", tc.name)
+			continue
+		}
+		if *f.Meta.BitOctet != tc.octet || *f.Meta.BitMSB != tc.msb || *f.Meta.BitWidth != tc.width {
+			t.Errorf("AuthenticationRequest.%s bit coordinates = (%d,%d,%d), want (%d,%d,%d)",
+				tc.name, *f.Meta.BitOctet, *f.Meta.BitMSB, *f.Meta.BitWidth, tc.octet, tc.msb, tc.width)
+		}
+	}
+	// D-02 evidence: IE value-structure coordinates are relative to the IE
+	// value part start. NasKeySetIdentifier declares its identifier in value
+	// octet 1, bits 3..1, and its TSC flag in bit 4.
+	valueFields := schema.fieldsByMessage[protoreflect.FullName("ca.protocol.nas.v1.NasKeySetIdentifier")]
+	if len(valueFields) != 2 {
+		t.Fatalf("NasKeySetIdentifier value fields = %d, want 2", len(valueFields))
+	}
+	for _, tc := range []struct {
+		name  string
+		octet uint32
+		msb   uint32
+		width uint32
+	}{
+		{"nas_key_set_identifier", 1, 3, 3},
+		{"tsc", 1, 4, 1},
+	} {
+		var found *Field
+		for _, f := range valueFields {
+			if f.Desc.Name() == protoreflect.Name(tc.name) {
+				found = f
+				break
+			}
+		}
+		if found == nil || found.Meta.BitOctet == nil || found.Meta.BitMSB == nil || found.Meta.BitWidth == nil {
+			t.Errorf("NasKeySetIdentifier.%s has no bit coordinates", tc.name)
+			continue
+		}
+		if *found.Meta.BitOctet != tc.octet || *found.Meta.BitMSB != tc.msb || *found.Meta.BitWidth != tc.width {
+			t.Errorf("NasKeySetIdentifier.%s bit coordinates = (%d,%d,%d), want (%d,%d,%d)",
+				tc.name, *found.Meta.BitOctet, *found.Meta.BitMSB, *found.Meta.BitWidth, tc.octet, tc.msb, tc.width)
+		}
 	}
 	estAccept, ok := schema.MessageByFullName("ca.protocol.nas.v1.PduSessionEstablishmentAccept")
 	if !ok {

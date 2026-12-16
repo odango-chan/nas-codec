@@ -58,7 +58,7 @@
     }
   },
   "example_registry": {
-    "version": 1,
+    "version": 5,
     "rule_ids": [
       "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED",
       "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED",
@@ -69,7 +69,7 @@
       "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH",
       "R-NEWNAS-APPLICATION-PAYLOAD"
     ],
-    "note": "Version 1 is used for the compact example-local registry so the example is accepted by the current nas-codec contract. The source CA-wide registry is version 6 and is not bundled."
+    "note": "The example-local registry declares version 5, the only registry generation this engine build supports. The eight rule payloads were extracted from the source NewNAS registry snapshot whose registry generation is version 6; they use the same closed rule vocabulary and were validated by Load and the NewNAS example tests. They are not part of the CA-wide v5 registry, and the CA-wide registry is not bundled."
   },
   "vector": {
     "file": "testdata/real-vectors.json",

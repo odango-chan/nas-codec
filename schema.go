@@ -13,9 +13,10 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-// ContractRulesRegistryVersion is the first rule-registry version implemented by
-// this engine build. It is the registry generation of the synthetic v1 fixture
-// and remains part of the public API.
+// ContractRulesRegistryVersion is the rule-registry version implemented by this
+// engine build. It is part of the public API and is distinct from the
+// nascodec.v1 Protobuf option namespace: the namespace version names the
+// contract package, while this value names the rule-registry generation.
 //
 // A registry version identifies the rule vocabulary generation: it changes when
 // rules are added, removed, renamed or re-kinded. It is not a declaration that
@@ -23,15 +24,14 @@ import (
 // execution capability is a separate axis and unsupported rule kinds,
 // unsupported condition operands and INCOMPLETE rules still fail closed when an
 // operation needs them.
-const ContractRulesRegistryVersion uint32 = 1
+const ContractRulesRegistryVersion uint32 = 5
 
 // supportedRulesRegistryVersions is the closed set of rule-registry
-// generations whose rule structure this engine build can decode. Version 1 is
-// the original vocabulary; version 5 is the generation used by the current CA
-// full 5GMM/5GSM DescriptorSet. The two generations use the same contract rule
-// kinds and payload shapes; version 5 only adds/re-kinds registry entries. An
-// unlisted version is rejected instead of being interpreted or bypassed.
-var supportedRulesRegistryVersions = [...]uint32{1, 5}
+// generations whose rule structure this engine build can decode. This engine
+// supports registry v5 only. Registry v1 is not accepted through a compatibility
+// path; an unlisted version is rejected instead of being interpreted or
+// bypassed. A registry version is not the nascodec.v1 contract namespace.
+var supportedRulesRegistryVersions = [...]uint32{5}
 
 // LoadOptions controls descriptor loading and schema identity verification.
 //
@@ -53,7 +53,7 @@ type LoadOptions struct {
 	SupportedSchemaVersions []string
 	// SupportedRegistryVersions restricts the accepted embedded rule registry
 	// versions. When empty it selects the engine's closed set of implemented
-	// registry generations ({1, 5}). A non-empty value may only narrow that set:
+	// registry generations ({5}). A non-empty value may only narrow that set:
 	// it can never make an unimplemented version acceptable. A requested version
 	// outside the engine's implemented set is rejected, and the embedded
 	// registry version must appear in both the engine's set and the caller's
@@ -111,8 +111,16 @@ type MessageType struct {
 	// message: every mandatory non-IEI field after the message-type selector,
 	// whether its format is V, LV or LV-E. They are encoded after the fixed
 	// header and before the optional IEI-bearing part.
-	Mandatory   []*Field
-	Optional    []*Field
+	Mandatory []*Field
+	// Optional contains the IEI-bearing fields whose declared presence is
+	// OPTIONAL. Presence, not the mere presence of an IEI, decides this
+	// classification.
+	Optional []*Field
+	// Conditional contains the IEI-bearing fields whose declared presence is
+	// CONDITIONAL. Their inclusion is governed by the structured condition
+	// rule; they are still located by their IEI on receive, exactly like an
+	// optional occurrence.
+	Conditional []*Field
 	FieldByName map[protoreflect.Name]*Field
 	Selector    *Field
 	// SelectorOffset is the octet offset of the message-type selector inside
@@ -132,6 +140,11 @@ type MessageType struct {
 	// follow that fixed V block.
 	mandatoryLayout       []headerFieldLayout
 	fixedMandatoryVOctets int
+
+	// ieFields is the IEI-bearing part in canonical encoding order: Optional
+	// and Conditional merged by encoding_order. It is derived at Load time and
+	// is the only list the Decode/Encode IE interpreters iterate.
+	ieFields []*Field
 }
 
 type headerFieldLayout struct {
