@@ -1,4 +1,4 @@
-﻿// nas-codec custom options: the public 5GS NAS wire-metadata contract.
+// nas-codec custom options: the public 5GS NAS wire-metadata contract.
 //
 // These options attach NAS wire-format metadata to ProtoBuf declarations in any
 // schema package that imports this file. The ProtoBuf schema stays the single
@@ -66,6 +66,29 @@ enum NasIePresence {
   NAS_IE_PRESENCE_MANDATORY = 1;
   NAS_IE_PRESENCE_OPTIONAL = 2;
   NAS_IE_PRESENCE_CONDITIONAL = 3;
+}
+
+// Wire role of one top-level field of a NAS message. A role is declared only
+// on a field of a message that carries (nascodec.v1.nas_message); it is never
+// declared on a field of an information-element value structure. The role is
+// an independent, explicit classification fact and must agree with the field's
+// presence, IEI, format and ordering metadata. It is not optional and it has no
+// heuristic fallback: a top-level wire field that neither declares a role nor
+// is decoder_only makes the descriptor invalid at Load.
+//
+// SPARE_HALF_OCTET is a wire field in its own right. It is distinct from
+// HEADER even when a spare half-octet shares an octet with a header field.
+// MANDATORY_IE is a mandatory occurrence without an IEI (V, LV or LV-E). An
+// IEI-bearing occurrence with OPTIONAL or CONDITIONAL presence is OPTIONAL_IE;
+// CONDITIONAL_IE is deliberately not a separate role. decoder_only is an
+// independent flag on NasFieldMetadata, not a wire role, and a decoder-only
+// field must not declare a wire role.
+enum NasWireRole {
+  NAS_WIRE_ROLE_UNSPECIFIED = 0;
+  NAS_WIRE_ROLE_HEADER = 1;
+  NAS_WIRE_ROLE_SPARE_HALF_OCTET = 2;
+  NAS_WIRE_ROLE_MANDATORY_IE = 3;
+  NAS_WIRE_ROLE_OPTIONAL_IE = 4;
 }
 
 // Repetition rule for an information element or for an element of a list.
@@ -194,6 +217,26 @@ enum NasRuleReadiness {
   // Not executable: the descriptor set records an explicit gap. A strict
   // engine must fail closed for the affected message/field.
   NAS_RULE_READINESS_INCOMPLETE = 4;
+}
+
+// Dispatch role of a top-level NAS message that is an envelope rather than a
+// message-type-dispatched plain NAS message. The role is explicit metadata; a
+// consumer must never infer an envelope from a message name, a zero
+// message_type_code, a field name, a default value or free-form notes.
+enum NasEnvelopeRole {
+  NAS_ENVELOPE_ROLE_UNSPECIFIED = 0;
+  // A security-protected 5GS NAS envelope. Its outer fields and inner
+  // passthrough payload are described structurally; no key, MAC, SQN, ciphering
+  // or security-state semantics are implied by this role.
+  NAS_ENVELOPE_ROLE_SECURITY_PROTECTED = 1;
+}
+
+// How the boundary of an envelope's opaque payload is fixed.
+enum NasEnvelopePayloadBoundary {
+  NAS_ENVELOPE_PAYLOAD_BOUNDARY_UNSPECIFIED = 0;
+  // The payload occupies the remaining octets of the envelope, starting at its
+  // declared field. No field may follow it on the wire.
+  NAS_ENVELOPE_PAYLOAD_BOUNDARY_TO_ENVELOPE_END = 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -353,6 +396,39 @@ message NasConditionBinding {
   NasConditionScope scope = 3;
   // Documentation only; never parsed.
   optional string note = 4;
+}
+
+// One term of a composite envelope selector. Every term of the selector must
+// match. A term is a reference to a real field of the envelope message plus the
+// closed set of values that field may carry. Integer values and enum value
+// names are both explicit; an enum term may use either or both, and the
+// descriptor is invalid if a name is not declared by the field's enum.
+//
+// The selector never defaults from message_type_code or from a field's zero
+// value. A field may appear in at most one term, every term must constrain at
+// least one value, and all terms must resolve to fields of the envelope message.
+message NasEnvelopeSelectorTerm {
+  NasFieldReference field = 1;
+  repeated int64 integer_values = 2;
+  repeated string enum_values = 3;
+}
+
+// Structural metadata for an envelope message. The envelope role, the selector
+// terms and the opaque payload boundary are explicit and jointly checked by the
+// Loader. A role without a selector, an empty selector, an ambiguous selector,
+// an unresolved field or a payload that is not a variable-length mandatory byte
+// field are all invalid; a Loader never substitutes a message-type selector.
+message NasEnvelopeMetadata {
+  NasEnvelopeRole role = 1;
+  repeated NasEnvelopeSelectorTerm selector = 2;
+  // The one boundary field that carries the opaque inner payload. The field
+  // must be a mandatory, non-IEI, variable-length bytes field of the envelope
+  // message and must be the last wire field.
+  NasFieldReference opaque_payload = 3;
+  NasEnvelopePayloadBoundary opaque_payload_boundary = 4;
+  optional uint32 opaque_payload_min_octets = 5;
+  optional uint32 opaque_payload_max_octets = 6;
+  optional string notes = 7;
 }
 
 message NasConditionRule {
@@ -887,6 +963,14 @@ message NasFieldMetadata {
   // NAS wire (for example the forward-compatibility collection of unknown
   // information elements). A codec consumer must not emit it.
   optional bool decoder_only = 39;
+
+  // Explicit wire role of a top-level field of a message that carries
+  // (nascodec.v1.nas_message). Required for every such field except
+  // decoder_only fields, which must leave it UNSPECIFIED. It must agree with
+  // the field's presence, IEI, format and order metadata; it is not a hint and
+  // there is no heuristic fallback. A message may not have a non-decoder
+  // top-level field with an unspecified role.
+  NasWireRole wire_role = 40;
 }
 
 // A bit region of a message value part that is not represented by a modelled
@@ -1028,6 +1112,7 @@ extend google.protobuf.MessageOptions {
   NasIeMetadata nas_ie = 52211;
   NasMessageMetadata nas_message = 52212;
   NasMessageWireMetadata nas_wire = 52214;
+  NasEnvelopeMetadata nas_envelope = 52215;
 }
 
 extend google.protobuf.FieldOptions {
