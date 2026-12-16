@@ -7,6 +7,13 @@ basis, and what was deliberately **not** migrated.
 
 It is an engineering provenance record. It is not legal advice.
 
+Phase 2-B (`feat/phase2b-loader-registry-20261216`) adds original Loader work
+over the migrated engine: native registry v5 only, explicit `NasWireRole`
+loading, dual-origin coordinate validation, explicit generic security-envelope
+metadata, rule-reference validation and the corresponding tests. It adds no
+3GPP specification text, no full schema, no captured traffic and no security
+implementation. The `nascodec.v1` package and registry v5 remain unchanged.
+
 ## Summary
 
 | Material | Source | Rights basis | Migrated |

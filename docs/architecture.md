@@ -5,7 +5,8 @@
 | Component | Files | Responsibility |
 |---|---|---|
 | Descriptor loader | `schema.go`, `metadata.go` | Parse the `FileDescriptorSet`, optionally verify a digest, resolve the option extension descriptors from the set itself, decode typed options dynamically (no generated Go types), build the rule registry and message index. |
-| Message registry | `message.go` | Index NAS messages by EPD + message type, derive the message-type selector field and the field plan, resolve and kind-check rule references. |
+| Message registry | `message.go` | Index NAS messages by EPD + message type, derive the message-type selector field and the field plan, resolve and kind-check rule references. Explicit envelopes are indexed separately from message-type dispatch. |
+| Loader validation | `layout_validation.go`, `references.go` | Validate explicit wire roles, dual-origin coordinates, selector alignment, security-envelope structure, field references and rule payload/kind consistency. |
 | Wire primitives | `wire.go` | Bounded octet reader/writer, TS 24.007 bit coordinates, length indicators, IEI framing. |
 | IE interpreter | `decode.go`, `encode.go` | V/TV/TLV/TLV-E framing, value structures, duplicate/unknown IEI handling, trailing-octet detection. |
 | Rule interpreter | `decode.go`, `encode.go`, `condition.go` | Conditional, element-layout, count, length-derivation and delegated-with-known-boundary execution; explicit fail-closed for everything else. |
@@ -23,19 +24,26 @@ descriptor bytes
   -> optional SHA-256 check (only when LoadOptions.ExpectedSHA256 is set)
   -> proto.Unmarshal into descriptorpb.FileDescriptorSet
   -> protodesc.NewFiles: descriptor graph in a protoregistry.Files
-  -> resolve the five nascodec.v1 extension descriptors from that graph
+  -> resolve the six nascodec.v1 extension descriptors from that graph
   -> per-file (nas_file) metadata: schema version, registry version, identity
   -> decode the embedded rule registry into typed Rule values
-  -> scan every message/field: (nas_ie), (nas_wire), (nas), kind-check rules
-  -> index NAS messages by (EPD, message type)
+  -> scan every message/field: (nas_ie), (nas_wire), (nas_envelope), (nas),
+     kind-check rules and validate wire_role only on nas_message fields
+  -> validate dual-origin coordinates, selector alignment and header layout
+  -> decode the generic security-envelope role/selector/opaque-payload structure
+  -> index NAS messages by (EPD, message type); index envelopes separately
+  -> resolve every NasFieldReference and nested layout rule; reject cycles
   -> prewarm derived rule caches
 ```
 
 Any structural inconsistency (missing contract, missing option, unknown rule id,
-kind mismatch, duplicate message/IEI, inconsistent versions) is
+kind mismatch, duplicate message/IEI, inconsistent versions, missing wire role,
+role/metadata contradiction, coordinate overlap/overflow, unaligned selector,
+invalid envelope selector/payload) is
 `INVALID_DESCRIPTOR`. Optional caller gates are
 `DESCRIPTOR_DIGEST_MISMATCH`, `UNSUPPORTED_SCHEMA_VERSION` and
-`UNSUPPORTED_REGISTRY_VERSION`.
+`UNSUPPORTED_REGISTRY_VERSION`. The engine implements only registry v5;
+`LoadOptions.SupportedRegistryVersions` can only narrow that native set.
 
 ## Decode
 

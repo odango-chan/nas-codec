@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -15,10 +16,10 @@ import (
 
 // ContractRulesRegistryVersion is the version of the rule vocabulary declared by
 // the public contract in contracts/nascodec/v1/nas_options.proto that this engine
-// build implements. A descriptor set that declares a different registry version
-// is rejected instead of interpreted unless the caller explicitly accepts it
-// through LoadOptions.
-const ContractRulesRegistryVersion uint32 = 1
+// build implements. This build implements only registry v5. A descriptor set
+// that declares another version is rejected; LoadOptions can only narrow the
+// accepted set, never add a version this engine does not implement.
+const ContractRulesRegistryVersion uint32 = 5
 
 // LoadOptions controls descriptor loading and schema identity verification.
 //
@@ -39,7 +40,9 @@ type LoadOptions struct {
 	// belongs to the caller's schema and not to this engine.
 	SupportedSchemaVersions []string
 	// SupportedRegistryVersions restricts the accepted embedded rule registry
-	// versions. When empty it selects {ContractRulesRegistryVersion}.
+	// versions. When empty it selects {ContractRulesRegistryVersion}. When set,
+	// it can only narrow the engine's native support set; a value the engine
+	// does not implement is never enabled by this option.
 	SupportedRegistryVersions []uint32
 }
 
@@ -61,6 +64,7 @@ type Schema struct {
 	epdGroups map[uint32]*epdGroup
 	ieMeta    map[protoreflect.FullName]*IEMeta
 	wireMeta  map[protoreflect.FullName]*WireMeta
+	envMeta   map[protoreflect.FullName]*EnvelopeMeta
 
 	ieRuleCache map[protoreflect.FullName][]*Rule
 
@@ -72,11 +76,12 @@ type Schema struct {
 }
 
 type extSet struct {
-	file    protoreflect.ExtensionDescriptor
-	message protoreflect.ExtensionDescriptor
-	ie      protoreflect.ExtensionDescriptor
-	wire    protoreflect.ExtensionDescriptor
-	field   protoreflect.ExtensionDescriptor
+	file     protoreflect.ExtensionDescriptor
+	message  protoreflect.ExtensionDescriptor
+	ie       protoreflect.ExtensionDescriptor
+	wire     protoreflect.ExtensionDescriptor
+	envelope protoreflect.ExtensionDescriptor
+	field    protoreflect.ExtensionDescriptor
 }
 
 // MessageType is one NAS message descriptor with its decoded metadata.
@@ -84,8 +89,11 @@ type MessageType struct {
 	Desc        protoreflect.MessageDescriptor
 	Meta        MessageMeta
 	Wire        *WireMeta
+	Envelope    *EnvelopeMeta
 	Fields      []*Field
 	Header      []*Field
+	Spare       []*Field
+	Mandatory   []*Field
 	Optional    []*Field
 	FieldByName map[protoreflect.Name]*Field
 	Selector    *Field
@@ -133,6 +141,7 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 		epdGroups:       map[uint32]*epdGroup{},
 		ieMeta:          map[protoreflect.FullName]*IEMeta{},
 		wireMeta:        map[protoreflect.FullName]*WireMeta{},
+		envMeta:         map[protoreflect.FullName]*EnvelopeMeta{},
 		ieRuleCache:     map[protoreflect.FullName][]*Rule{},
 		fieldsByMessage: map[protoreflect.FullName][]*Field{},
 		fieldByName:     map[protoreflect.FullName]map[protoreflect.Name]*Field{},
@@ -153,6 +162,9 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 	if err := s.buildMessages(); err != nil {
 		return nil, err
 	}
+	if err := s.validateRuleReferences(); err != nil {
+		return nil, err
+	}
 	if err := s.prewarmRuleCaches(); err != nil {
 		return nil, err
 	}
@@ -171,8 +183,7 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 func (s *Schema) prewarmRuleCaches() error {
 	var walk func(messages protoreflect.MessageDescriptors) error
 	walk = func(messages protoreflect.MessageDescriptors) error {
-		for i := 0; i < messages.Len(); i++ {
-			message := messages.Get(i)
+		for _, message := range sortedMessages(messages) {
 			if _, err := s.ieRules(message); err != nil {
 				return err
 			}
@@ -229,6 +240,7 @@ func (s *Schema) allFiles() []protoreflect.FileDescriptor {
 		files = append(files, fd)
 		return true
 	})
+	sort.Slice(files, func(i, j int) bool { return files[i].Path() < files[j].Path() })
 	return files
 }
 
@@ -255,6 +267,9 @@ func (s *Schema) resolveExtensions() error {
 		return err
 	}
 	if s.exts.wire, err = find("nascodec.v1.nas_wire"); err != nil {
+		return err
+	}
+	if s.exts.envelope, err = find("nascodec.v1.nas_envelope"); err != nil {
 		return err
 	}
 	if s.exts.field, err = find("nascodec.v1.nas"); err != nil {
@@ -322,13 +337,21 @@ func (s *Schema) loadFileMetadata(opts LoadOptions) error {
 		return &Error{Code: ErrUnsupportedSchemaVersion, Offset: -1,
 			Message: fmt.Sprintf("schema version %q is not accepted by the caller (accepted %v)", s.schemaVersion, acceptedSchemas)}
 	}
-	acceptedRegistry := opts.SupportedRegistryVersions
-	if len(acceptedRegistry) == 0 {
-		acceptedRegistry = []uint32{ContractRulesRegistryVersion}
+	// The engine has exactly one native registry version. LoadOptions may only
+	// narrow the accepted set; it can never enable a version this build does
+	// not implement.
+	native := []uint32{ContractRulesRegistryVersion}
+	if len(opts.SupportedRegistryVersions) != 0 {
+		native = native[:0]
+		for _, v := range opts.SupportedRegistryVersions {
+			if v == ContractRulesRegistryVersion && !containsUint32(native, v) {
+				native = append(native, v)
+			}
+		}
 	}
-	if !containsUint32(acceptedRegistry, s.registryVersion) {
+	if !containsUint32(native, s.registryVersion) {
 		return &Error{Code: ErrUnsupportedRegistryVersion, Offset: -1,
-			Message: fmt.Sprintf("rule registry version %d is not supported by this engine build (supported %v)", s.registryVersion, acceptedRegistry)}
+			Message: fmt.Sprintf("rule registry version %d is not supported by this engine build (native supported %v)", s.registryVersion, native)}
 	}
 	return nil
 }
@@ -355,7 +378,12 @@ func (s *Schema) loadRuleRegistry() error {
 	// The registry travels in the file option of the schema files; locate the
 	// file(s) that carry rules rather than relying on a hard-coded path.
 	decoded := 0
+	paths := make([]string, 0, len(s.filesMeta))
 	for path := range s.filesMeta {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
 		fd, err := s.files.FindFileByPath(path)
 		if err != nil {
 			return newError(ErrInvalidDescriptor, "cannot resolve file %q: %v", path, err)
@@ -390,7 +418,13 @@ func (s *Schema) loadRuleRegistry() error {
 	if decoded == 0 {
 		return newError(ErrInvalidDescriptor, "embedded rule registry is empty")
 	}
-	for _, fm := range s.filesMeta {
+	paths = paths[:0]
+	for path := range s.filesMeta {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
+		fm := s.filesMeta[path]
 		if fm.RuleCount != 0 && fm.RuleCount != decoded {
 			return newError(ErrInvalidDescriptor, "declared rule count %d differs from decoded registry %d", fm.RuleCount, decoded)
 		}
@@ -401,8 +435,37 @@ func (s *Schema) loadRuleRegistry() error {
 func (s *Schema) scanDescriptors() error {
 	var walk func(msgs protoreflect.MessageDescriptors) error
 	walk = func(msgs protoreflect.MessageDescriptors) error {
-		for i := 0; i < msgs.Len(); i++ {
-			md := msgs.Get(i)
+		for _, md := range sortedMessages(msgs) {
+			msgsWithMessageOption, hasMessageOption, err := decodeOption(md.Options(), s.exts.message)
+			if err != nil {
+				return err
+			}
+			_ = msgsWithMessageOption
+			if !hasMessageOption {
+				fields := md.Fields()
+				for fi := 0; fi < fields.Len(); fi++ {
+					fd := fields.Get(fi)
+					meta, ok, err := decodeOption(fd.Options(), s.exts.field)
+					if err != nil {
+						return err
+					}
+					if !ok {
+						continue
+					}
+					fm, err := convertFieldMeta(meta)
+					if err != nil {
+						return err
+					}
+					if fm.WireRole != wireRoleUnspecified {
+						return newError(ErrInvalidDescriptor, "wire_role is only allowed on top-level fields of a nas_message: %s", fd.FullName())
+					}
+				}
+				if _, hasEnvelope, err := decodeOption(md.Options(), s.exts.envelope); err != nil {
+					return err
+				} else if hasEnvelope {
+					return newError(ErrInvalidDescriptor, "nas_envelope is only allowed on a nas_message: %s", md.FullName())
+				}
+			}
 			if md.Options() != nil {
 				if meta, ok, err := decodeOption(md.Options(), s.exts.ie); err != nil {
 					return err
@@ -424,8 +487,21 @@ func (s *Schema) scanDescriptors() error {
 					copied := wm
 					s.wireMeta[md.FullName()] = &copied
 				}
+				if meta, ok, err := decodeOption(md.Options(), s.exts.envelope); err != nil {
+					return err
+				} else if ok {
+					em, err := convertEnvelopeMeta(meta)
+					if err != nil {
+						return err
+					}
+					copied := em
+					s.envMeta[md.FullName()] = &copied
+				}
 			}
 			if err := s.buildFieldPlan(md); err != nil {
+				return err
+			}
+			if err := s.validateValueCoordinates(md); err != nil {
 				return err
 			}
 			if md.Messages().Len() > 0 {
@@ -447,8 +523,7 @@ func (s *Schema) scanDescriptors() error {
 func (s *Schema) buildMessages() error {
 	var walk func(msgs protoreflect.MessageDescriptors) error
 	walk = func(msgs protoreflect.MessageDescriptors) error {
-		for i := 0; i < msgs.Len(); i++ {
-			md := msgs.Get(i)
+		for _, md := range sortedMessages(msgs) {
 			meta, ok, err := decodeOption(md.Options(), s.exts.message)
 			if err != nil {
 				return err
@@ -484,4 +559,13 @@ func (s *Schema) buildMessages() error {
 		}
 	}
 	return nil
+}
+
+func sortedMessages(msgs protoreflect.MessageDescriptors) []protoreflect.MessageDescriptor {
+	out := make([]protoreflect.MessageDescriptor, 0, msgs.Len())
+	for i := 0; i < msgs.Len(); i++ {
+		out = append(out, msgs.Get(i))
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].FullName() < out[j].FullName() })
+	return out
 }

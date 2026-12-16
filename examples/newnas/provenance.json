@@ -39,7 +39,7 @@
   "public_contract": {
     "repository": "odango-chan/nas-codec",
     "path": "contracts/nascodec/v1/nas_options.proto",
-    "blob_sha": "980ac6ee2d41fd0dc58e201324fed2cbfd9683b2"
+    "blob_sha": "5ca8416f496565053074b336487701817d92cb79"
   },
   "protocol_decisions": {
     "application_payload_zero_length": {
@@ -52,13 +52,18 @@
     },
     "oi_05": {
       "status": "partially-open",
-      "resolved": ["zero-length Application Payload"],
-      "remaining": ["UL fragment size threshold", "maximum fragment length"],
+      "resolved": [
+        "zero-length Application Payload"
+      ],
+      "remaining": [
+        "UL fragment size threshold",
+        "maximum fragment length"
+      ],
       "blocking": true
     }
   },
   "example_registry": {
-    "version": 1,
+    "version": 5,
     "rule_ids": [
       "R-NEWNAS-UL-CAPABILITY-IE-ALLOWED",
       "R-NEWNAS-UL-AP-CONTAINER-IE-ALLOWED",
@@ -69,7 +74,7 @@
       "R-NEWNAS-AP-CONTAINER-ENTRY-LENGTH",
       "R-NEWNAS-APPLICATION-PAYLOAD"
     ],
-    "note": "Version 1 is used for the compact example-local registry so the example is accepted by the current nas-codec contract. The source CA-wide registry is version 6 and is not bundled."
+    "note": "Version 5 is the native nas-codec registry version; the example-local registry contains eight rules and no v1 compatibility path. The source CA-wide registry is not bundled."
   },
   "vector": {
     "file": "testdata/real-vectors.json",

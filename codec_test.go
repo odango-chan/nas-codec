@@ -107,8 +107,8 @@ func TestLoadIndexesFixtureSchema(t *testing.T) {
 	if got := schema.Specification(); got == "" {
 		t.Error("schema declares no specification string")
 	}
-	if got := len(schema.Messages()); got != 2 {
-		t.Fatalf("indexed NAS messages = %d, want 2", got)
+	if got := len(schema.Messages()); got != 3 {
+		t.Fatalf("indexed NAS messages = %d, want 3", got)
 	}
 
 	alpha, ok := schema.MessageByFullName("nascodec.test.v1.AlphaMessage")

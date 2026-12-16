@@ -35,6 +35,40 @@ The library does not perform ciphering, integrity protection, or any security
 processing. Decoded NAS octets are plain, unauthenticated bytes; security is the
 caller's responsibility.
 
+## Phase 2-B Loader / Registry v5
+
+This branch implements the Phase 2-B Loader work. It is **not** a claim that the
+whole Phase 2 capability upgrade is complete.
+
+- The engine natively supports **only rule registry v5**. There is no registry
+  v1 compatibility interpreter. `LoadOptions.SupportedRegistryVersions` can only
+  narrow the native set; a caller cannot enable a version this build does not
+  implement.
+- Top-level fields of a `(nascodec.v1.nas_message)` must declare an explicit
+  `wire_role` (`HEADER`, `SPARE_HALF_OCTET`, `MANDATORY_IE`, `OPTIONAL_IE`).
+  `decoder_only` is independent metadata, not a wire role, and an IE value
+  field must not declare a role. Missing and `UNSPECIFIED` roles fail closed.
+- Header/mandatory fields use the NAS Message first-octet origin; fields inside
+  an IE value structure use the IE Value Part origin. The Loader checks range,
+  overflow, overlap and selector alignment; it does not add a `coordinate_base`.
+- Explicit generic security-envelope metadata (`(nascodec.v1.nas_envelope)`)
+  carries an envelope role, a composite selector over real fields/enums, and an
+  opaque-payload boundary. The Loader validates the structure. It does not
+  decrypt, verify a MAC, run a security state machine, or dispatch the inner
+  plain NAS message.
+- The complete generated ca-schemas 5GS NAS DescriptorSet loads with the
+  untrimmed descriptor. The 670 top-level fields classify as 196 `HEADER`, 46
+  `SPARE_HALF_OCTET`, 62 `MANDATORY_IE`, 365 `OPTIONAL_IE`, plus 1 decoder-only
+  field. The 365 optional-role fields include 362 optional and 3 conditional
+  occurrences; there is no `CONDITIONAL_IE` wire role.
+- Valid `INCOMPLETE` rules load; they still fail closed when a runtime operation
+  actually needs them. Rule payloads, field references and nested layout
+  references are resolved at Load; layout cycles are rejected.
+
+Contract, Schema and Registry are distinct versions: `nascodec.v1` and registry
+v5 are unchanged by Phase 2-B; the schema version follows the ca-schemas
+package's own rules. See [docs/phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md).
+
 The engine has no dependency on any NAS runtime, 5G core implementation, or
 vendor protocol model. Its only third-party dependency is
 `google.golang.org/protobuf`.
@@ -120,7 +154,7 @@ not a 3GPP standard and is never loaded automatically by the library.
 | `Load(descriptorSet []byte, opts LoadOptions) (*Schema, error)` | Parse and validate a `FileDescriptorSet`, derive the immutable schema. |
 | `LoadOptions.ExpectedSHA256` | Optional expected descriptor SHA-256. Empty means "do not pin"; a supplied value is verified strictly and case-insensitively. |
 | `LoadOptions.SupportedSchemaVersions` | Optional caller restriction on the `schema_version` declared by the schema files. Empty accepts the declared version. |
-| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts `ContractRulesRegistryVersion` only. |
+| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts the native v5 only; a non-empty value can only narrow that set, never expand it. |
 | `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one plain NAS message. |
 | `DecodeOptions.Context` | Caller decisions for conditional rules (`map[string]bool`). Missing keys fail closed. |
 | `Decoded.MessageType` | Resolved message descriptor metadata (EPD, message type, direction, ...). |
@@ -129,6 +163,7 @@ not a 3GPP standard and is never loaded automatically by the library.
 | `(*Schema).Encode(message proto.Message, opts EncodeOptions) ([]byte, error)` | Encode a message built from the same descriptor set. |
 | `EncodeOptions.Context` | Caller decisions for conditional rules. |
 | `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule` | Schema inspection. |
+| `WireRole`, `FieldMeta.WireRole`, `MessageType.Envelope`, `EnvelopeMeta` | Explicit D-03 role and D-07 envelope metadata loaded from the descriptor. |
 | `*Error`, `ErrorCode`, `IsCode`, `CodeOf` | Structured errors: `Code`, octet `Offset`, `RuleID`, `Field`, `ContextKey`, `MessageTy`. |
 
 Error codes are stable strings (for example `MISSING_CONTEXT`, `UNKNOWN_IEI`,
@@ -166,7 +201,7 @@ occurrences.
 is the public, neutral protocol-extension contract:
 
 - package `nascodec.v1` with the extensions `nas_file`, `nas_message`, `nas_ie`,
-  `nas_wire` and `nas`;
+  `nas_wire`, `nas_envelope` and `nas`;
 - the wire-format vocabulary: IE formats, IE categories, presence, repetition,
   length indicators, discriminators, condition trees, element layouts, counts,
   length derivations, delegated boundaries and the rule registry payloads;
@@ -184,7 +219,9 @@ is rejected explicitly.
 
 Supported:
 
-- Plain, unprotected NAS messages only.
+- Plain, unprotected NAS message Decode/Encode. The Loader additionally accepts
+  an explicitly declared security-protected envelope structure; envelope
+  Decode/Encode is outside this phase.
 - Mandatory header fields with fixed octet width (V framing).
 - IE occurrences in V, TV (8-bit IEI and 4-bit type 1 IEI), TLV and TLV-E
   framing.
@@ -205,11 +242,13 @@ Supported:
 Not supported (fails closed with an explicit error):
 
 - Ciphering, integrity protection, NAS security processing, message
-  authentication.
+  authentication, security envelope Decode/Encode, inner plain-NAS dispatch,
+  MAC/SQN handling and security state machines.
 - Message-specific or IE-specific Go parsers: none exist by design.
 - Unknown IEIs, duplicate non-repeatable IEs, spare bits with a non-declared
   value, trailing octets, out-of-range values: always errors.
-- `INCOMPLETE` rules.
+- Executing an `INCOMPLETE` rule. Such rules are structurally loaded and then
+  fail closed when a runtime operation needs them.
 - Rule kinds `ALTERNATE_IEI`, `PLACEMENT`, `LENGTH_WIDTH`, `CONSISTENCY`, and
   unknown kinds.
 - Layout steps `DISCRIMINATOR_OCTET` and `DELEGATED_PAYLOAD`; list termination

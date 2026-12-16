@@ -24,6 +24,13 @@
 // security processing: decoded bytes are plain NAS octets and carry no
 // authenticity guarantee.
 //
+// Loader/registry v5 support is native. Descriptor loading requires an explicit
+// NasWireRole on every top-level field of a NAS message (except decoder_only
+// fields), validates the two coordinate origins and selector alignment, and
+// validates explicit generic security-envelope metadata. Loading an envelope is
+// structural only: no ciphering, MAC/SQN verification, security state machine
+// or inner plain-NAS dispatch is implemented.
+//
 // The library bundles no 3GPP specification text, no restricted schema, and no
 // captured traffic. Callers provide a schema and test vectors they are entitled
 // to use.

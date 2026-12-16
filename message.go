@@ -27,6 +27,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 	if wm, ok := s.wireMeta[md.FullName()]; ok {
 		mt.Wire = wm
 	}
+	if em, ok := s.envMeta[md.FullName()]; ok {
+		mt.Envelope = em
+	}
 
 	plan, ok := s.fieldsByMessage[md.FullName()]
 	if !ok {
@@ -53,13 +56,82 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 
 	iei8 := map[uint32]bool{}
 	iei4 := map[uint32]bool{}
+	seenOrders := map[uint32]*Field{}
+	var headerRoleFields []*Field
 	for _, f := range mt.Fields {
-		switch {
-		case f.Meta.DecoderOnly:
+		if f.Meta.DecoderOnly {
 			// decoder-only evidence fields never occupy a wire position.
-		case f.Meta.IEI != nil:
+			if f.Meta.WireRole != wireRoleUnspecified {
+				return nil, newError(ErrInvalidDescriptor, "decoder-only field %s must not declare a wire_role", f.Desc.FullName())
+			}
+			continue
+		}
+		// A top-level wire field must declare an explicit role. There is no
+		// heuristic fallback based on presence, IEI, name, format or defaults.
+		if f.Meta.WireRole == wireRoleUnspecified {
+			return nil, newError(ErrInvalidDescriptor, "top-level field %s declares no wire_role", f.Desc.FullName())
+		}
+		if f.Meta.EncodingOrder == nil {
+			return nil, newError(ErrInvalidDescriptor, "field %s declares no encoding_order; wire order must be deterministic", f.Desc.FullName())
+		}
+		if previous, exists := seenOrders[*f.Meta.EncodingOrder]; exists {
+			return nil, newError(ErrInvalidDescriptor, "fields %s and %s share encoding_order %d", previous.Desc.FullName(), f.Desc.FullName(), *f.Meta.EncodingOrder)
+		}
+		seenOrders[*f.Meta.EncodingOrder] = f
+
+		switch f.Meta.WireRole {
+		case wireRoleHeader:
+			if f.Meta.IEI != nil {
+				return nil, newError(ErrInvalidDescriptor, "HEADER field %s must not declare an IEI", f.Desc.FullName())
+			}
+			if f.Meta.Presence != presenceMandatory || f.Meta.Format != ieFormatV {
+				return nil, newError(ErrInvalidDescriptor, "HEADER field %s must be mandatory V (presence %d, format %d)",
+					f.Desc.FullName(), f.Meta.Presence, f.Meta.Format)
+			}
+			headerRoleFields = append(headerRoleFields, f)
+			mt.Header = append(mt.Header, f)
+		case wireRoleSpareHalfOctet:
+			if f.Meta.IEI != nil || f.Meta.Presence != presenceMandatory || f.Meta.Format != ieFormatV {
+				return nil, newError(ErrInvalidDescriptor, "SPARE_HALF_OCTET field %s must be a mandatory V field without an IEI", f.Desc.FullName())
+			}
+			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil || *f.Meta.BitWidth != 4 ||
+				f.Meta.ValueBits == nil || *f.Meta.ValueBits != 4 {
+				return nil, newError(ErrInvalidDescriptor, "SPARE_HALF_OCTET field %s must declare a four-bit value and bit coordinates", f.Desc.FullName())
+			}
+			mt.Spare = append(mt.Spare, f)
+			mt.Header = append(mt.Header, f)
+		case wireRoleMandatoryIE:
+			if f.Meta.IEI != nil || f.Meta.Presence != presenceMandatory {
+				return nil, newError(ErrInvalidDescriptor, "MANDATORY_IE field %s must be mandatory and have no IEI", f.Desc.FullName())
+			}
+			switch f.Meta.Format {
+			case ieFormatV:
+			case ieFormatLV:
+				if f.Meta.LengthIndicator != lengthIndicatorOne {
+					return nil, newError(ErrInvalidDescriptor, "mandatory LV field %s declares length_indicator %d, want one octet", f.Desc.FullName(), f.Meta.LengthIndicator)
+				}
+			case ieFormatLVE:
+				if f.Meta.LengthIndicator != lengthIndicatorTwo {
+					return nil, newError(ErrInvalidDescriptor, "mandatory LV-E field %s declares length_indicator %d, want two octets", f.Desc.FullName(), f.Meta.LengthIndicator)
+				}
+			default:
+				return nil, newError(ErrInvalidDescriptor, "MANDATORY_IE field %s has unsupported format %d", f.Desc.FullName(), f.Meta.Format)
+			}
+			mt.Mandatory = append(mt.Mandatory, f)
+		case wireRoleOptionalIE:
 			if f.Meta.Format == ieFormatError || f.Meta.Format == ieFormatUnspecified {
-				return nil, newError(ErrInvalidDescriptor, "optional field %s declares no IE format", f.Desc.FullName())
+				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s declares no IE format", f.Desc.FullName())
+			}
+			if f.Meta.IEI == nil {
+				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s declares no IEI", f.Desc.FullName())
+			}
+			presence := f.Meta.Presence
+			if presence != presenceOptional && presence != presenceConditional {
+				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s must declare optional or conditional presence (declared %d)",
+					f.Desc.FullName(), presence)
+			}
+			if presence == presenceConditional && f.Condition == nil {
+				return nil, newError(ErrInvalidDescriptor, "conditional field %s declares no condition rule", f.Desc.FullName())
 			}
 			width := 8
 			if f.Meta.IEIWidthBits != nil {
@@ -82,68 +154,136 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			}
 			mt.Optional = append(mt.Optional, f)
 		default:
-			if f.Meta.Format != ieFormatV {
-				return nil, newError(ErrInvalidDescriptor, "field %s has no IEI but format %d", f.Desc.FullName(), f.Meta.Format)
-			}
-			if f.Meta.Presence == presenceMandatory {
-				mt.Header = append(mt.Header, f)
-			}
+			return nil, newError(ErrInvalidDescriptor, "field %s declares unknown wire_role %d", f.Desc.FullName(), f.Meta.WireRole)
 		}
 	}
 
-	// Determine the message-type selector field: a mandatory header field whose
-	// enum type enumerates the message_type_code declared by the message option.
-	// This is descriptor metadata, not a message-specific switch: a message type
-	// is located by the schema's own metadata for every NAS message.
-	for _, f := range mt.Header {
-		if f.Desc.Kind() != protoreflect.EnumKind {
-			continue
+	if mt.Envelope != nil {
+		// An envelope is not dispatched by message_type_code. The selector is
+		// the explicit composite selector in (nascodec.v1.nas_envelope).
+		if mm.MessageTypeCode != 0 {
+			return nil, newError(ErrInvalidDescriptor, "envelope message %s must not declare a message_type_code", md.FullName())
 		}
-		enum := f.Desc.Enum()
-		if enum == nil {
-			continue
+	} else {
+		// Determine the message-type selector field: an explicitly HEADER-role
+		// field whose enum type enumerates the declared message_type_code.
+		for _, f := range headerRoleFields {
+			if f.Desc.Kind() != protoreflect.EnumKind {
+				continue
+			}
+			enum := f.Desc.Enum()
+			if enum == nil || enum.Values().ByNumber(protoreflect.EnumNumber(mm.MessageTypeCode)) == nil {
+				continue
+			}
+			if mt.Selector != nil {
+				return nil, newError(ErrInvalidDescriptor, "message %s has more than one candidate message-type selector field", md.FullName())
+			}
+			mt.Selector = f
 		}
-		if enum.Values().ByNumber(protoreflect.EnumNumber(mm.MessageTypeCode)) == nil {
-			continue
+		if mt.Selector == nil {
+			return nil, newError(ErrInvalidDescriptor, "message %s is neither an explicit envelope nor has a HEADER-role message-type selector", md.FullName())
 		}
-		if mt.Selector != nil {
-			return nil, newError(ErrInvalidDescriptor, "message %s has more than one candidate message-type selector field", md.FullName())
+		if mt.Selector.Meta.EncodingOrder == nil {
+			return nil, newError(ErrInvalidDescriptor, "message-type selector %s declares no encoding_order", mt.Selector.Desc.FullName())
 		}
-		mt.Selector = f
-	}
-	if mt.Selector == nil {
-		return nil, newError(ErrInvalidDescriptor, "message %s has no message-type selector field metadata", md.FullName())
 	}
 
-	offset := 0
-	for _, f := range mt.Header {
-		width, err := headerFieldWidth(f)
-		if err != nil {
+	selectorOrder := uint32(0)
+	haveSelectorOrder := mt.Selector != nil
+	if haveSelectorOrder {
+		selectorOrder = *mt.Selector.Meta.EncodingOrder
+	}
+	maxHeaderOrder := uint32(0)
+	haveHeaderOrder := false
+	for _, f := range mt.Fields {
+		if f.Meta.DecoderOnly {
+			continue
+		}
+		order := *f.Meta.EncodingOrder
+		switch f.Meta.WireRole {
+		case wireRoleHeader:
+			if !haveHeaderOrder || order > maxHeaderOrder {
+				maxHeaderOrder = order
+				haveHeaderOrder = true
+			}
+		case wireRoleMandatoryIE:
+			if haveHeaderOrder && order <= maxHeaderOrder {
+				return nil, newError(ErrInvalidDescriptor, "MANDATORY_IE field %s does not follow the HEADER fields", f.Desc.FullName())
+			}
+		case wireRoleOptionalIE:
+			if haveSelectorOrder && order <= selectorOrder {
+				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s does not follow the message-type selector", f.Desc.FullName())
+			}
+		case wireRoleSpareHalfOctet:
+			if haveSelectorOrder && order > selectorOrder {
+				// A spare half-octet after the selector is part of the
+				// mandatory part, not the optional IE list.
+				mt.Mandatory = append(mt.Mandatory, f)
+			}
+		}
+	}
+	if haveSelectorOrder {
+		header := mt.Header[:0]
+		for _, f := range mt.Header {
+			if f.Meta.WireRole == wireRoleSpareHalfOctet && *f.Meta.EncodingOrder > selectorOrder {
+				continue
+			}
+			header = append(header, f)
+		}
+		mt.Header = header
+	}
+	// Optional/conditional IEI-bearing fields must follow all mandatory wire
+	// material. The role is explicit, so this is not inferred from presence.
+	if len(mt.Optional) > 0 {
+		minOptional := *mt.Optional[0].Meta.EncodingOrder
+		maxWire := uint32(0)
+		hasWire := false
+		for _, f := range mt.Fields {
+			if f.Meta.DecoderOnly || f.Meta.WireRole == wireRoleOptionalIE {
+				continue
+			}
+			if f.Meta.EncodingOrder != nil {
+				if !hasWire || *f.Meta.EncodingOrder > maxWire {
+					maxWire = *f.Meta.EncodingOrder
+					hasWire = true
+				}
+			}
+		}
+		for _, f := range mt.Optional {
+			if f.Meta.EncodingOrder != nil && *f.Meta.EncodingOrder < minOptional {
+				minOptional = *f.Meta.EncodingOrder
+			}
+		}
+		if hasWire && minOptional <= maxWire {
+			return nil, newError(ErrInvalidDescriptor, "message %s interleaves OPTIONAL_IE fields with mandatory wire fields", md.FullName())
+		}
+	}
+
+	if mt.Envelope != nil {
+		if err := s.validateEnvelope(mt); err != nil {
 			return nil, err
 		}
-		if f == mt.Selector {
-			if width != 1 {
-				return nil, newError(ErrInvalidDescriptor, "message-type selector %s must be one octet, declared %d", f.Desc.FullName(), width)
-			}
-			mt.SelectorOffset = offset
-		}
-		offset += width
+	}
+	if err := s.validateMessageLayout(mt); err != nil {
+		return nil, err
 	}
 
 	// Register the EPD group. Messages sharing an EPD must agree on the selector
 	// offset: the plain NAS header layout is a family-level fact.
-	epd := mm.ExtendedProtocolDiscriminator
-	group, ok := s.epdGroups[epd]
-	if !ok {
-		group = &epdGroup{epd: epd, selectorOffset: mt.SelectorOffset, selectorWidth: 1, messages: map[uint32]*MessageType{}}
-		s.epdGroups[epd] = group
-	} else if group.selectorOffset != mt.SelectorOffset {
-		return nil, newError(ErrInvalidDescriptor, "EPD 0x%02X groups messages with different message-type selector offsets", epd)
+	if mt.Selector != nil {
+		epd := mm.ExtendedProtocolDiscriminator
+		group, ok := s.epdGroups[epd]
+		if !ok {
+			group = &epdGroup{epd: epd, selectorOffset: mt.SelectorOffset, selectorWidth: 1, messages: map[uint32]*MessageType{}}
+			s.epdGroups[epd] = group
+		} else if group.selectorOffset != mt.SelectorOffset {
+			return nil, newError(ErrInvalidDescriptor, "EPD 0x%02X groups messages with different message-type selector offsets", epd)
+		}
+		if _, exists := group.messages[mm.MessageTypeCode]; exists {
+			return nil, newError(ErrInvalidDescriptor, "EPD 0x%02X message type 0x%02X is declared by more than one message", epd, mm.MessageTypeCode)
+		}
+		group.messages[mm.MessageTypeCode] = mt
 	}
-	if _, exists := group.messages[mm.MessageTypeCode]; exists {
-		return nil, newError(ErrInvalidDescriptor, "EPD 0x%02X message type 0x%02X is declared by more than one message", epd, mm.MessageTypeCode)
-	}
-	group.messages[mm.MessageTypeCode] = mt
 
 	return mt, nil
 }

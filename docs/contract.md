@@ -16,6 +16,7 @@ numbers 52210–52214 are stable:
 | `nascodec.v1.nas_ie` | `google.protobuf.MessageOptions` | `NasIeMetadata`: IE value-structure metadata. |
 | `nascodec.v1.nas_wire` | `google.protobuf.MessageOptions` | `NasMessageWireMetadata`: fixed bit regions, value width, value layout rule. |
 | `nascodec.v1.nas` | `google.protobuf.FieldOptions` | `NasFieldMetadata`: IEI/format/presence, bit coordinates, rules and references. |
+| `nascodec.v1.nas_envelope` | `google.protobuf.MessageOptions` | `NasEnvelopeMetadata`: explicit envelope role, composite selector, opaque-payload boundary. |
 
 ## What a schema must declare
 
@@ -23,16 +24,70 @@ numbers 52210–52214 are stable:
   It must set `schema_version`, `rules_registry_version` and, for every rule
   referenced by a `*_rule_id` option, a matching `NasRuleDefinition` in `rules`.
   `schema_version` is the caller's own schema version; the engine does not pin
-  one. `rules_registry_version` must be `1` unless a future engine build
-  explicitly accepts another version.
+  one. `rules_registry_version` must be `5` for the current Engine. The Engine
+  natively supports only v5 and does not keep a v1 compatibility interpreter.
 - One `(nascodec.v1.nas_message)` option per top-level NAS message, declaring its
   EPD and message type code. The message's mandatory header must contain an enum
   field whose enum declares that message type code; the engine derives the
-  message-type selector from that metadata.
+  message-type selector from that metadata. An explicit
+  `(nascodec.v1.nas_envelope)` message is the exception: it has no message-type
+  selector and must leave `message_type_code` at zero; its selector is the
+  explicit composite one in the envelope option.
 - `(nascodec.v1.nas_ie)` / `(nascodec.v1.nas_wire)` on information-element value
   messages and other value structures when their layout is not derived from the
   field plan.
 - `(nascodec.v1.nas)` on every header field, IE-carrying field and value field.
+- For every top-level field of a `nas_message`, an explicit `wire_role`:
+  `HEADER`, `SPARE_HALF_OCTET`, `MANDATORY_IE` or `OPTIONAL_IE`. A
+  `decoder_only` field must not declare a role. A top-level non-decoder field
+  without a role, or with `UNSPECIFIED`, is invalid. Fields of an IE value
+  structure must not declare a role.
+
+## Wire roles and coordinates
+
+`NasWireRole` is an explicit classification, not a hint:
+
+| Role | Meaning |
+|---|---|
+| `HEADER` | Mandatory V field of the NAS message header/outer header. |
+| `SPARE_HALF_OCTET` | Mandatory half-octet (four-bit) wire field. |
+| `MANDATORY_IE` | Mandatory non-IEI occurrence (V, LV or LV-E). |
+| `OPTIONAL_IE` | IEI-bearing occurrence with optional or conditional presence. |
+
+`CONDITIONAL_IE` is not a role: a conditional IEI occurrence is
+`OPTIONAL_IE` with `presence = NAS_IE_PRESENCE_CONDITIONAL`.
+`decoder_only` is an independent field flag, not part of the role enum.
+
+Coordinates have two origins and there is no `coordinate_base` field:
+
+- a top-level field of a `nas_message` is relative to the NAS Message first
+  octet;
+- a field inside an IE value structure is relative to that IE Value Part first
+  octet.
+
+The Loader checks coordinates, overflow, overlap and byte alignment. Overlaps
+between conditionally exclusive alternatives or fields with an explicit
+`variable_position` are not treated as a conflict because the Loader cannot
+evaluate those predicates or placement segments. The message-type selector must
+be one octet at a byte boundary.
+
+## Security envelope
+
+`(nascodec.v1.nas_envelope)` is generic structure metadata. It is not a security
+implementation:
+
+- `role` is explicit (currently `NAS_ENVELOPE_ROLE_SECURITY_PROTECTED`);
+- `selector` is a non-empty list of `NasEnvelopeSelectorTerm`; every term names
+  a real field and a non-empty accepted value set (integers and/or declared enum
+  names). All terms are ANDed and no term is derived from a message name or a
+  default value;
+- `opaque_payload` names one mandatory, non-IEI, non-repeated bytes field with a
+  variable octet length; the field must be the last wire field;
+- `opaque_payload_boundary = NAS_ENVELOPE_PAYLOAD_BOUNDARY_TO_ENVELOPE_END`
+  makes the boundary explicit.
+
+Loading an envelope validates this structure only. It does not decrypt, verify
+MAC/SQN, maintain security state, or interpret the inner plain NAS message.
 
 ## Compilation
 
@@ -97,8 +152,9 @@ inclusion is required is `CONDITION_VIOLATION`.
   When empty, any version declared consistently by the schema files is accepted,
   because the version belongs to the caller's schema.
 - `LoadOptions.SupportedRegistryVersions` defaults to
-  `ContractRulesRegistryVersion` (currently `1`). A different embedded registry
-  version is rejected unless the caller explicitly accepts it.
+  `ContractRulesRegistryVersion` (currently `5`). A non-empty value can only
+  narrow the native set; it cannot enable a version the engine does not
+  implement. A different embedded registry version is rejected.
 - A loaded `Schema` is immutable and safe for concurrent use. Derived caches are
   populated during `Load`.
 
@@ -114,15 +170,16 @@ inclusion is required is `CONDITION_VIOLATION`.
 | Generator | [`scripts/gen-test-fixture.sh`](../scripts/gen-test-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
 | NewNAS common enum dependency | [`examples/newnas/schema/nas_newnas_common.proto`](../examples/newnas/schema/nas_newnas_common.proto) |
-| NewNAS example rule registry | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), registry version 1 |
+| NewNAS example rule registry | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), registry version 5 |
 | NewNAS example descriptor | Generated at test time by [`scripts/gen-newnas-fixture.sh`](../scripts/gen-newnas-fixture.sh); not committed |
 
 The synthetic fixture is not a NAS schema. It invents one EPD (0x7E), two
-message types (0xE1, 0xE2) and ten information elements to exercise the engine;
-it must not be cited as evidence of 3GPP conformance.
+message types (0xE1, 0xE2), a synthetic explicit security envelope, and
+information elements to exercise the engine; it must not be cited as evidence
+of 3GPP conformance.
 
 The NewNAS example descriptor is compiled from the actual example schema files
 with the same pinned `protoc 37.0` toolchain. CI generates it before running
 the NewNAS example tests. The schema used by the test is the same schema
 published in `examples/newnas/schema`; there is no separate simplified
-test-only schema. Its eight-rule example-local registry uses contract version 1.
+test-only schema. It declares registry version 5.

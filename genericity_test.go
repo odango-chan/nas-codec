@@ -117,8 +117,8 @@ func TestDescriptorDrivenMessageAddition(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load derived descriptor set: %v", err)
 	}
-	if got := len(schema.Messages()); got != 3 {
-		t.Fatalf("indexed messages = %d, want 3", got)
+	if got := len(schema.Messages()); got != 4 {
+		t.Fatalf("indexed messages = %d, want 4", got)
 	}
 	gammaType, ok := schema.MessageByFullName("nascodec.test.v1.GammaMessage")
 	if !ok {
