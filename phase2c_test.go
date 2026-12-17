@@ -12,6 +12,8 @@ import (
 
 const wireFixtureDescriptorPath = "testdata/schema/wire.descriptor.pb"
 
+var wireNoConditionalContext = map[string]bool{"wire_conditional_type_only": false}
+
 func loadWireFixture(t *testing.T) *Schema {
 	t.Helper()
 	data, err := os.ReadFile(wireFixtureDescriptorPath)
@@ -32,7 +34,7 @@ func wireField(msg protoreflect.Message, name string) protoreflect.FieldDescript
 func TestWireFixtureTypeOnlyIE(t *testing.T) {
 	schema := loadWireFixture(t)
 	wire := mustHex(t, "7d06028171")
-	decoded, err := schema.Decode(wire, DecodeOptions{})
+	decoded, err := schema.Decode(wire, DecodeOptions{Context: wireNoConditionalContext})
 	if err != nil {
 		t.Fatalf("decode type-only IE: %v", err)
 	}
@@ -51,7 +53,7 @@ func TestWireFixtureTypeOnlyIE(t *testing.T) {
 		t.Errorf("type-only value structure has %d fields, want 0", got)
 	}
 
-	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+	encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: wireNoConditionalContext})
 	if err != nil {
 		t.Fatalf("encode type-only IE: %v", err)
 	}
@@ -91,7 +93,7 @@ func TestWireFixtureConditionalTypeOnlyIE(t *testing.T) {
 func TestWireFixtureRepeatedIE(t *testing.T) {
 	schema := loadWireFixture(t)
 	wire := mustHex(t, "7d060281720101720102730103")
-	decoded, err := schema.Decode(wire, DecodeOptions{})
+	decoded, err := schema.Decode(wire, DecodeOptions{Context: wireNoConditionalContext})
 	if err != nil {
 		t.Fatalf("decode repeated IE: %v", err)
 	}
@@ -110,7 +112,7 @@ func TestWireFixtureRepeatedIE(t *testing.T) {
 	if got := single.Get(single.Descriptor().Fields().ByName("value")).Uint(); got != 3 {
 		t.Errorf("single_ie.value = %d, want 3", got)
 	}
-	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+	encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: wireNoConditionalContext})
 	if err != nil {
 		t.Fatalf("encode repeated IE: %v", err)
 	}
@@ -131,11 +133,11 @@ func TestWireFixtureRepeatedIE(t *testing.T) {
 func TestWireFixtureOrderAndSemanticRoundTrip(t *testing.T) {
 	schema := loadWireFixture(t)
 	nonCanonical := mustHex(t, "7d06028173010371")
-	first, err := schema.Decode(nonCanonical, DecodeOptions{})
+	first, err := schema.Decode(nonCanonical, DecodeOptions{Context: wireNoConditionalContext})
 	if err != nil {
 		t.Fatalf("decode non-canonical IE order: %v", err)
 	}
-	canonical, err := schema.Encode(first.Message, EncodeOptions{})
+	canonical, err := schema.Encode(first.Message, EncodeOptions{Context: wireNoConditionalContext})
 	if err != nil {
 		t.Fatalf("encode canonical IE order: %v", err)
 	}
@@ -145,7 +147,7 @@ func TestWireFixtureOrderAndSemanticRoundTrip(t *testing.T) {
 	if bytes.Equal(canonical, nonCanonical) {
 		t.Error("reordered input unexpectedly round-tripped byte-identically")
 	}
-	second, err := schema.Decode(canonical, DecodeOptions{})
+	second, err := schema.Decode(canonical, DecodeOptions{Context: wireNoConditionalContext})
 	if err != nil {
 		t.Fatalf("decode canonical encoding: %v", err)
 	}

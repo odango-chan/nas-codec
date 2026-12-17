@@ -1,0 +1,639 @@
+// Synthetic Phase 2-D.2-A fixture for nas-codec.
+//
+// This file is ORIGINAL, synthetic test material. It is not a 3GPP schema, it
+// does not describe a real NAS message and it makes no conformance claim.
+//
+// It exercises, through Descriptor metadata only:
+//   - conditional presence for ordinary fields and repeated fields;
+//   - the four (condition, presence) combinations;
+//   - condition binding scopes and missing caller context;
+//   - conditional and unconditional REPEATED_REQUIRED regression;
+//   - the generic MUTUAL_EXCLUSION consistency validator;
+//   - the generic SEQUENCE_PAIRING consistency validator.
+
+syntax = "proto3";
+
+package nascodec.test.p2d2a.v1;
+
+import "nascodec/v1/nas_options.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "1.0.0"
+  specification: "Synthetic Phase 2-D.2-A schema for nas-codec (non-normative)"
+  schema_identity: "nascodec.test.p2d2a.v1.phase2d2a"
+  field_number_policy: "field numbers are a stable ABI namespace"
+  iei_mapping_policy: "IEIs live only in the field option (nas).iei"
+  rules_registry_version: 5
+  rules_registry_description: "Rules used by the synthetic Phase 2-D.2-A fixture."
+
+  rules {
+    id: "R-P2D2A-COND"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-A fixture, not a specification"
+    summary: "The conditional IE is present exactly when the caller flag is true."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d2a.v1.P2D2AMessage"
+          field: "cond_ie"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2a_cond"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2A-COND-LIST"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-A fixture, not a specification"
+    summary: "The conditional repeated IE is present exactly when the caller flag is true."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d2a.v1.P2D2AMessage"
+          field: "cond_repeated"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2a_cond_list"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2A-COND-REQUIRED"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-A fixture, not a specification"
+    summary: "The conditionally required repeated IE is required when the caller flag is true."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d2a.v1.P2D2AMessage"
+          field: "conditional_required_repeated"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2a_cond_required"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2A-ENCODE-ONLY"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-A fixture, not a specification"
+    summary: "The condition applies on Encode only; Decode leaves wire presence to the wire."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d2a.v1.P2D2AMessage"
+          field: "encode_only_ie"
+        }
+        scope: NAS_CONDITION_SCOPE_ENCODE
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2a_encode_only"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2A-TARGET-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-A fixture, not a specification"
+    summary: "The synthetic target value is one octet."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2a.v1.P2D2ATarget"
+      steps {
+        id: "value"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "value"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2A-PARAM-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-A fixture, not a specification"
+    summary: "A synthetic pairing element is a type octet followed by a value octet."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2a.v1.P2D2AParameter"
+      steps {
+        id: "parameter_type"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "parameter_type"
+      }
+      steps {
+        id: "value"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "value"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2A-MUTUAL"
+    kind: NAS_RULE_KIND_CONSISTENCY
+    spec_ref: "synthetic Phase 2-D.2-A fixture, not a specification"
+    summary: "At most one of the three bound fields may be present."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    consistency {
+      kind: NAS_CONSISTENCY_KIND_MUTUAL_EXCLUSION
+      fields {
+        message: "nascodec.test.p2d2a.v1.P2D2AConsistencyMessage"
+        field: "exclusive_a"
+      }
+      fields {
+        message: "nascodec.test.p2d2a.v1.P2D2AConsistencyMessage"
+        field: "exclusive_b"
+      }
+      fields {
+        message: "nascodec.test.p2d2a.v1.P2D2AConsistencyMessage"
+        field: "exclusive_c"
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2A-PAIRING"
+    kind: NAS_RULE_KIND_CONSISTENCY
+    spec_ref: "synthetic Phase 2-D.2-A fixture, not a specification"
+    summary: "First elements are paired one-to-one and adjacently with Second elements."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    consistency {
+      kind: NAS_CONSISTENCY_KIND_SEQUENCE_PAIRING
+      fields {
+        message: "nascodec.test.p2d2a.v1.P2D2APairingMessage"
+        field: "parameters"
+      }
+      sequence_pairing {
+        list_field {
+          message: "nascodec.test.p2d2a.v1.P2D2APairingMessage"
+          field: "parameters"
+        }
+        discriminator_field: "parameter_type"
+        first_values: 0x0040
+        second_values: 0x0070
+        one_to_one: true
+        adjacent: true
+      }
+    }
+  }
+};
+
+enum P2D2AEpd {
+  P2D2A_EPD_UNSPECIFIED = 0;
+  P2D2A_EPD = 0x7A;
+}
+
+enum P2D2AMessageType {
+  P2D2A_MESSAGE_TYPE_UNSPECIFIED = 0;
+  P2D2A_MESSAGE_TYPE_CONDITIONAL = 0xB1;
+  P2D2A_MESSAGE_TYPE_EXCLUSION = 0xB2;
+  P2D2A_MESSAGE_TYPE_PAIRING = 0xB3;
+  P2D2A_MESSAGE_TYPE_REQUIRED = 0xB4;
+}
+
+message P2D2AMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.2-A CONDITIONAL MESSAGE"
+    specification: "Synthetic Phase 2-D.2-A schema for nas-codec (non-normative)"
+    clause: "synthetic.p2d2a.1"
+    message_type_code: 0xB1
+    extended_protocol_discriminator: 0x7A
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 5
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  P2D2AEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D2AMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D2ATarget cond_ie = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x41
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    condition_rule_id: "R-P2D2A-COND"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  repeated P2D2ATarget cond_repeated = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    iei: 0x42
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    condition_rule_id: "R-P2D2A-COND-LIST"
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  repeated P2D2ATarget conditional_required_repeated = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    iei: 0x43
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    condition_rule_id: "R-P2D2A-COND-REQUIRED"
+    repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2ATarget encode_only_ie = 9 [(nascodec.v1.nas) = {
+    encoding_order: 9
+    iei: 0x45
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    condition_rule_id: "R-P2D2A-ENCODE-ONLY"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2ATarget plain_optional = 10 [(nascodec.v1.nas) = {
+    encoding_order: 10
+    iei: 0x46
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message P2D2ARepeatedMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.2-A REQUIRED-REPEATED MESSAGE"
+    specification: "Synthetic Phase 2-D.2-A schema for nas-codec (non-normative)"
+    clause: "synthetic.p2d2a.4"
+    message_type_code: 0xB4
+    extended_protocol_discriminator: 0x7A
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 1
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  P2D2AEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D2AMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  repeated P2D2ATarget required_repeated = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x44
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_REPEATED_REQUIRED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message P2D2AConsistencyMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.2-A MUTUAL-EXCLUSION MESSAGE"
+    specification: "Synthetic Phase 2-D.2-A schema for nas-codec (non-normative)"
+    clause: "synthetic.p2d2a.2"
+    message_type_code: 0xB2
+    extended_protocol_discriminator: 0x7A
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 3
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  P2D2AEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D2AMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D2ATarget exclusive_a = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x51
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    consistency_rule_id: "R-P2D2A-MUTUAL"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2ATarget exclusive_b = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    iei: 0x52
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    consistency_rule_id: "R-P2D2A-MUTUAL"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2ATarget exclusive_c = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    iei: 0x53
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    consistency_rule_id: "R-P2D2A-MUTUAL"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message P2D2APairingMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.2-A PAIRING MESSAGE"
+    specification: "Synthetic Phase 2-D.2-A schema for nas-codec (non-normative)"
+    clause: "synthetic.p2d2a.3"
+    message_type_code: 0xB3
+    extended_protocol_discriminator: 0x7A
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 1
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  P2D2AEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D2AMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  repeated P2D2AParameter parameters = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x54
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    consistency_rule_id: "R-P2D2A-PAIRING"
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message P2D2ATarget {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-P2D2A-TARGET-LAYOUT"
+  };
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2AParameter {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-P2D2A-PARAM-LAYOUT"
+  };
+  uint32 parameter_type = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 value = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}

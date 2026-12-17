@@ -1,6 +1,6 @@
 # Rule coverage matrix — CA full 5GS NAS schema 2.2.0, registry v5
 
-This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
+This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, and the Phase 2-D.2-A changes to conditional presence and CONSISTENCY are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
 - Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
@@ -15,13 +15,36 @@ This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5G
 - **REPEATED_REQUIRED** now means at least one element on both Decode and Encode. REPEATED_OPTIONAL still permits zero elements; a condition can gate a required list, and list order is the wire order.
 - **NEXT_MARKER** termination is executed for the single formal rule that declares it (`R-EPCO-CONTAINER-LAYOUT`), and an unframed bytes field step is supported when it is the terminal value or is delimited by the preceding LENGTH_FIELD.
 
+## Phase 2-D.2-A semantic update
+
+- **Conditional presence** now validates every field that carries a conditional
+  rule, whether the field is present or absent. Decode and Encode share one
+  validator: condition true with the field present passes, true with the field
+  absent is `MISSING_MANDATORY`, false with the field present is
+  `CONDITION_VIOLATION`, and false with the field absent passes. Binding scope
+  still decides whether the condition applies to the current operation, missing
+  caller context still fails with `MISSING_CONTEXT`, and `REPEATED_REQUIRED`
+  keeps its existing at-least-one-element semantics (conditional or not).
+- **CONSISTENCY**: the two formal rules are executed by one generic dispatcher,
+  field-reference resolver and per-kind validator. `MUTUAL_EXCLUSION` allows at
+  most one bound field; zero fields remain governed by the independent
+  conditional-presence rules. `SEQUENCE_PAIRING` enforces one-to-one adjacent
+  pairing in live list order (First followed by Second, Second without First,
+  reversed, non-adjacent and duplicate cases are rejected; unrelated
+  discriminator values are ignored). `PRESENCE_PAIRING` and any other
+  consistency kind still fail closed.
+- **Load validation** now checks consistency payload shape, field references,
+  the repeated-message list field, discriminator existence/type, First/Second
+  domain and value conflicts. Runtime-only list contents, ordering and
+  ambiguity are not rejected at Load.
+
 Rule-level status counts after this update:
 
 | Engine status | Rules | Meaning |
 |---|---:|---|
-| Supported | 382 | 380 CONDITIONAL + 2 LENGTH_WIDTH rules whose declared paths execute. |
+| Supported | 384 | 380 CONDITIONAL + 2 LENGTH_WIDTH + 2 CONSISTENCY rules whose declared paths execute. |
 | Partially supported | 428 | 204 ELEMENT_LAYOUT + 28 COUNT + 1 LENGTH_WIDTH + 82 LENGTH_DERIVATION + 113 DELEGATED_STRUCTURE. |
-| Unsupported | 20 | 10 PLACEMENT + 8 ALTERNATE_IEI + 2 CONSISTENCY. |
+| Unsupported | 18 | 10 PLACEMENT + 8 ALTERNATE_IEI. |
 | INCOMPLETE | 3 | 1 ELEMENT_LAYOUT + 2 DELEGATED_STRUCTURE; always fail closed. |
 
 ## Coverage readiness by kind
@@ -35,7 +58,7 @@ Rule-level status counts after this update:
 | ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
 | COUNT | 28 | Partial: constant and same-message ENCODED_ELEMENT_COUNT are executable; cross-message counts are not. | Round 2: cross-message counts. |
 | LENGTH_DERIVATION | 82 | Partial: default measures/cases execute; the three rules whose length fields depend on LENGTH_WIDTH now resolve that dependency. Cross-message length references remain unsupported. | Round 2: cross-message length references. |
-| CONSISTENCY | 2 | Unsupported; referenced operations fail closed. | Round 2: implement CONSISTENCY. |
+| CONSISTENCY | 2 | Supported: generic MUTUAL_EXCLUSION and SEQUENCE_PAIRING (one-to-one, adjacent) validators; PRESENCE_PAIRING and unknown kinds fail closed. | Implement PRESENCE_PAIRING if a formal rule declares it. |
 | DELEGATED_STRUCTURE | 115 | Partial: known-boundary framing is available; INCOMPLETE or unknown boundaries fail closed. | Round 2: complete delegated payload execution where needed. |
 
 Audit counts from the same metadata:
@@ -166,7 +189,7 @@ Audit counts from the same metadata:
 | `R-5GMM-PAGING-RESTRICTION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
 | `R-5GMM-PAGING-RESTRICTION-MASK-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-PAGING-RESTRICTION-MASK-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` | CONSISTENCY | EXECUTABLE | Unsupported | yes | Round 2: implement CONSISTENCY. |
+| `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` | CONSISTENCY | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-CONTENT-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-DELEGATED-CONTENT` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-ENTRY-CONTENTS` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
@@ -835,7 +858,7 @@ Audit counts from the same metadata:
 | `R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Partial: default and one/two-octet cases execute; type 1 NONE/shared discriminator fails explicitly | yes | Implement type 1 shared-discriminator value semantics. |
-| `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING` | CONSISTENCY | EXECUTABLE | Unsupported | yes | Round 2: implement CONSISTENCY. |
+| `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING` | CONSISTENCY | EXECUTABLE | Supported | yes | — |
 | `R-SERVICEACC-EAP-MESSAGE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SERVICEACC-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SERVICEACC-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-ROAMING` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |

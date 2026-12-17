@@ -1011,7 +1011,7 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			if err := s.checkRuleExecutable(rule); err != nil {
 				return err
 			}
-			ok, err := s.evaluateRuleForBlock(rule, msg, ctx)
+			ok, err := s.evaluateRuleForBlock(rule, step, msg, ctx)
 			if err != nil {
 				return err
 			}

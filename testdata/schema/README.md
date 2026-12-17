@@ -83,3 +83,15 @@ does not currently use:
 toolchain by `scripts/gen-wire-fixture.sh`. It contains only the synthetic
 schema, the public contract and `google/protobuf/descriptor.proto`. It is not
 derived from any real NAS message or 3GPP schema.
+
+## Phase 2-D.2-A conditional-presence and consistency fixture
+
+`phase2d2a.proto` is an original, synthetic, non-normative Registry-v5 fixture.
+It exercises the four-state conditional-presence matrix for ordinary and
+repeated fields, condition binding scopes, missing caller context,
+`REPEATED_REQUIRED` regression, `MUTUAL_EXCLUSION` with zero/one/two/three
+present fields and `SEQUENCE_PAIRING` with valid single/multiple pairs and the
+rejected missing, reversed, non-adjacent and duplicate shapes.
+`phase2d2a.descriptor.pb` is compiled from it by
+`scripts/gen-phase2d2a-fixture.sh` with the same pinned toolchain. It is not
+derived from any real NAS message or 3GPP schema.

@@ -27,7 +27,8 @@ func Example() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
+	context := map[string]bool{"sample_feature_requested": false, "sample_feature_forced": true}
+	decoded, err := schema.Decode(wire, nascodec.DecodeOptions{Context: context})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -40,7 +41,7 @@ func Example() {
 	fmt.Printf("message: %s\n", decoded.MessageType.Meta.Name)
 	fmt.Printf("alpha_info.payload: %d\n", info.Get(payloadField).Uint())
 
-	encoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
+	encoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{Context: context})
 	if err != nil {
 		log.Fatal(err)
 	}
