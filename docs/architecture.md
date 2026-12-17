@@ -8,7 +8,7 @@
 | Message registry | `message.go` | Validate explicit wire roles, derive the fixed header bit layout and selector, split mandatory V/LV/LV-E occurrences, classify optional/conditional IEI fields, index dispatchable messages and non-dispatchable wrappers, and resolve rule references. |
 | Loader validation | `layout_validation.go`, `references.go` | Validate explicit wire roles, dual-origin coordinates, selector alignment, security-envelope structure, field references and rule payload/kind consistency. |
 | Wire primitives | `wire.go` | Bounded octet reader/writer, TS 24.007 bit coordinates, length indicators, IEI framing. |
-| IE interpreter | `decode.go`, `encode.go` | V/TV/TLV/TLV-E framing, value structures, duplicate/unknown IEI handling, trailing-octet detection. |
+| IE interpreter | `decode.go`, `encode.go` | V/T/TV/TLV/TLV-E framing, repeated IE occurrences, value structures, duplicate/unknown IEI handling, trailing-octet detection. |
 | Rule interpreter | `decode.go`, `encode.go`, `condition.go` | Conditional, element-layout, count, length-derivation and delegated-with-known-boundary execution; explicit fail-closed for everything else. |
 | ProtoBuf message builder | `decode.go` | Populate a `dynamicpb.Message` through descriptor reflection; preserve presence, oneof selection, repeated order and enum numeric values. |
 | Validator | `decode.go`, `encode.go` | Mandatory header, value ranges, length/count consistency, fixed/spare bit regions, trailing octets, conditional presence, discriminator pairing, descriptor compatibility on encode. |
@@ -60,7 +60,8 @@ NAS octets
      derived bit layout, then LV/LV-E fields in encoding order
   -> loop over remaining octets:
        resolve IEI -> field (8-bit first, then 4-bit type 1, then alternate IEIs)
-       validate presence/condition/duplicate
+        validate condition and duplicate (non-repeatable only); repeated fields
+        append one ProtoBuf list element per occurrence
        read IEI/LI framing -> value octets
        decode the value structure:
            (nas_wire).layout_rule_id -> element layout program
@@ -81,9 +82,10 @@ It then:
 1. writes the mandatory header fields, validating EPD/message-type against the
    descriptor metadata, through the same derived bit layout used by Decode;
 2. writes the mandatory imperative part (its fixed V block, then LV/LV-E);
-3. for each present IE, evaluates its inclusion condition (missing caller
-   context is an error), encodes the value structure, then writes the IEI/LI
-   framing;
+3. for each present IE, evaluates its inclusion condition against the containing
+   message (missing caller context is an error), encodes the value structure,
+   then writes the IEI/LI framing; a repeated IE writes one framed occurrence
+   per list element in list order;
 4. returns the canonical NAS octets.
 
 `proto.Marshal` is never used as the NAS encoder.

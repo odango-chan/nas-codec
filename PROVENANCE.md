@@ -14,6 +14,14 @@ metadata, rule-reference validation and the corresponding tests. It adds no
 3GPP specification text, no full schema, no captured traffic and no security
 implementation. The `nascodec.v1` package and registry v5 remain unchanged.
 
+Phase 2-C (`feat/phase2c-generic-wire-20261217`) adds generic wire paths for
+type-only IEs and top-level repeated IE occurrences, an original synthetic
+wire fixture, and a public-source vector manifest. It does not import a NAS
+runtime, a full schema, a packet capture or a security implementation. The
+vector manifest keeps third-party raw NAS octets under their original source
+and license attribution; the repository's 0BSD license does not relicense that
+data.
+
 ## Summary
 
 | Material | Source | Rights basis | Migrated |
@@ -197,6 +205,25 @@ Why this is publishable here:
   bundled. The example descriptor is generated at test time and is not
   committed.
 
+### Phase 2-C public-source test vectors
+
+- `testdata/vectors/phase2c.json` retains raw NAS octets from two independent
+  public implementations; it does not copy implementation source.
+- `free5gc/nas`, revision `ff5ea67383b7b5841247aab712889890b4c67d55`, is
+  Apache-2.0. The entries come from named seeds under
+  `testdata/fuzz/FuzzGmmMessageDecode` and
+  `testdata/fuzz/FuzzGsmMessageDecode`. The source paths, required caller
+  context, expected message names and deliberately rejected errors are recorded
+  per entry.
+- `aligungr/UERANSIM`, revision `e22e057c6c460ccc5df0d8604b53f1e2dc0890c2`, is
+  AGPL-3.0-only. The entries are raw plain-NAS octets assembled from the public
+  expectations in `test/lib/nas/encode.cpp`, including malformed and duplicate
+  cases. No UERANSIM source file is copied.
+- The manifest records the complete ca-schemas descriptor identity it is tested
+  against. The descriptor itself is not bundled. The source projects' licenses
+  continue to apply to their test data; the repository's 0BSD license does not
+  relicense it.
+
 ## Deliberately not migrated
 
 The following materials are **not** in this repository. Their rights are
@@ -215,12 +242,12 @@ unresolved, or they are project-specific rather than part of a neutral engine.
 
 Because of these exclusions, the generic regression suite remains an
 **independent regression for the codec engine**, not a 3GPP conformance suite.
-The repository now also contains one vendor-specific NewNAS Draft example,
-one actual UERANSIM implementation-output vector, and one documented DL example
-retained as future cross-validation materials. It contains no 3GPP standard NAS
-schema, raw packet capture, subscriber data, security material or specification
-text; the NewNAS example is not protocol-conformance evidence and is rejected
-by the v5-only engine at Load.
+The repository also contains one vendor-specific NewNAS Draft example, one
+actual UERANSIM implementation-output vector, one documented DL example, and the
+Phase 2-C public-source manifest described above. It contains no 3GPP standard
+NAS schema, raw packet capture, subscriber data, security material or
+specification text; the NewNAS example is not protocol-conformance evidence and
+is rejected by the v5-only engine at Load.
 
 ## Third-party material in this repository
 
@@ -234,6 +261,10 @@ by the v5-only engine at Load.
 - `protoc` is used as a build-time tool to generate the committed synthetic
   fixture descriptor and the NewNAS example descriptor generated in CI. The
   compiler is not redistributed here.
+- `testdata/vectors/phase2c.json` contains raw NAS octets from free5gc/nas
+  (Apache-2.0) and UERANSIM (AGPL-3.0-only). Their source revisions, paths and
+  licenses are recorded in the manifest and in
+  `testdata/vectors/README.md`; the repository does not relicense this data.
 
 ## Verification performed for the migration
 
@@ -246,6 +277,9 @@ by the v5-only engine at Load.
   `google/protobuf/descriptor.proto`.
 - The NewNAS example descriptor is generated in CI from the example-local
   `.proto` files and is not committed.
+- The Phase 2-C vector test is environment-gated on the external ca-schemas
+  descriptor and reports skip when it is absent. A skipped vector run is not
+  reported as a codec pass.
 - No full 3GPP NAS message/IE schema or complete CA descriptor, 3GPP golden vector, oracle,
   evidence bundle or raw pcap is present. The only protocol-specific materials
   are the NewNAS Draft example, its example-local rule subset and the single

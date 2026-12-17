@@ -37,8 +37,9 @@ const (
 
 	envelopeBoundaryToEnd int32 = 1
 
-	repetitionNotRepeated int32 = 1
-	repetitionRepeated    int32 = 2
+	repetitionNotRepeated      int32 = 1
+	repetitionRepeated         int32 = 2
+	repetitionRepeatedRequired int32 = 3
 
 	lengthIndicatorNone  int32 = 0
 	lengthIndicatorOne   int32 = 1

@@ -1,0 +1,326 @@
+{
+  "format": "nas-codec phase2c vector manifest v1",
+  "schema": {
+    "schema_version": "2.2.0",
+    "rules_registry_version": 5,
+    "descriptor_sha256": "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6",
+    "nas_messages": 58,
+    "rules": 833
+  },
+  "sources": {
+    "free5gc-nas": {
+      "project": "free5gc/nas",
+      "repository": "https://github.com/free5gc/nas",
+      "revision": "ff5ea67383b7b5841247aab712889890b4c67d55",
+      "license": "Apache-2.0",
+      "kind": "fuzz-corpus seed maintained by the project; raw NAS octets, no implementation source copied"
+    },
+    "ueransim": {
+      "project": "aligungr/UERANSIM",
+      "repository": "https://github.com/aligungr/UERANSIM",
+      "revision": "e22e057c6c460ccc5df0d8604b53f1e2dc0890c2",
+      "license": "AGPL-3.0-only",
+      "kind": "test-vector assembled from the public NAS test expectations; raw NAS octets only, no implementation source copied"
+    }
+  },
+  "vectors": [
+    {
+      "id": "free5gc-authentication-reject",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationReject",
+      "wire_hex": "7e005878000400010203",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.AuthenticationReject",
+      "context": {"message_conveys_eap_failure": true},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-authentication-request",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationRequest",
+      "wire_hex": "7e00560002000121000102030405060708090a0b0c0d0e0f2010000102030405060708090a0b0c0d0e0f78000400010203",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.AuthenticationRequest",
+      "context": {
+        "procedure_is_5g_aka_authentication": true,
+        "procedure_is_eap_based_primary_authentication": true
+      },
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-authentication-response",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationResponse",
+      "wire_hex": "7e00572d10000102030405060708090a0b0c0d0e0f78000400010203",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.AuthenticationResponse",
+      "context": {
+        "procedure_is_5g_aka_authentication": true,
+        "eap_request_received_in_related_authentication_request": true
+      },
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-configuration-update-complete",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgConfigurationUpdateComplete",
+      "wire_hex": "7e0055",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.ConfigurationUpdateComplete",
+      "context": {},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-deregistration-accept-ue-originating",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgDeregistrationAcceptUEOriginatingDeregistration",
+      "wire_hex": "7e0046",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.DeregistrationAcceptUeOriginating",
+      "context": {},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-deregistration-accept-ue-terminated",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgDeregistrationAcceptUETerminatedDeregistration",
+      "wire_hex": "7e0048",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.DeregistrationAcceptUeTerminated",
+      "context": {},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-identity-request",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgIdentityRequest",
+      "wire_hex": "7e005b00",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.IdentityRequest",
+      "context": {},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-notification",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgNotification",
+      "wire_hex": "7e006500",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.Notification",
+      "context": {},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-notification-response",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgNotificationResponse",
+      "wire_hex": "7e006650020001",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.NotificationResponse",
+      "context": {"ue_needs_to_indicate_active_pdu_sessions_for_3gpp_access_over_non_3gpp_access": true},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-registration-reject",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgRegistrationReject",
+      "wire_hex": "7e0044005f010016010078000400010203",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.RegistrationReject",
+      "context": {
+        "general_nas_level_mm_congestion_control_active": true,
+        "message_conveys_eap_failure": true
+      },
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-security-mode-command",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgSecurityModeCommand",
+      "wire_hex": "7e005d0000020001e05700360100780004000102033802000119020001",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.SecurityModeCommand",
+      "context": {
+        "eap_success_sent_as_part_of_eap_based_primary_authentication": true,
+        "amf_supports_n26_interface": true,
+        "amf_needs_to_provide_selected_eps_nas_security_algorithms": true,
+        "network_needs_to_provide_horizontal_derivation_parameter": true,
+        "eap_message_contains_eap_success": true,
+        "ue_set_s1_mode_supported_bit_in_5gmm_capability_of_registration_request": true
+      },
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-security-mode-reject",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgSecurityModeReject",
+      "wire_hex": "7e005f00",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.SecurityModeReject",
+      "context": {},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-service-reject",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgServiceReject",
+      "wire_hex": "7e004d00500200015f010078000400010203",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.ServiceReject",
+      "context": {
+        "general_nas_level_mm_congestion_control_active": true,
+        "message_conveys_eap_failure": true,
+        "network_needs_to_indicate_active_pdu_sessions": true
+      },
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-status-5gmm",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgStatus5GMM",
+      "wire_hex": "7e006400",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.FiveGmmStatus",
+      "context": {},
+      "strict_round_trip": true
+    },
+    {
+      "id": "free5gc-status-5gsm",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGsmMessageDecode/msgStatus5GSM",
+      "wire_hex": "2e0000d600",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.FiveGsmStatus",
+      "context": {},
+      "strict_round_trip": true
+    },
+    {
+      "id": "ueransim-registration-accept",
+      "source": "ueransim",
+      "source_path": "test/lib/nas/encode.cpp:19-35",
+      "wire_hex": "7e004201015e0106",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.RegistrationAccept",
+      "context": {
+        "registration_procedure_over_3gpp_access": true,
+        "registration_type_in_request_is_periodic_registration_updating": false
+      },
+      "strict_round_trip": true,
+      "note": "Plain Registration Accept header and T3512 IE assembled by the UERANSIM test; see source_path."
+    },
+    {
+      "id": "free5gc-authentication-failure-cross-message-condition",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationFailure",
+      "wire_hex": "7e005900300e000102030405060708090a0b0c0d",
+      "expect": "reject",
+      "error": "UNSUPPORTED_RULE",
+      "context": {"procedure_is_5g_aka_authentication": true},
+      "note": "Condition operand reads another message; Phase 2-C leaves this fail-closed for Phase 2-D."
+    },
+    {
+      "id": "free5gc-registration-request-range",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgRegistrationRequest",
+      "wire_hex": "7e004100000400010203c01001002e0200012f020001520001020304050607170200014002000150020001b02b010077000b000102030405060708090a25020001180100510100700001007400007b000100905301007100010060020001",
+      "expect": "reject",
+      "error": "VALUE_RANGE",
+      "note": "The corpus seed carries a five-GS mobile identity value below the schema minimum; the engine rejects it rather than coercing it."
+    },
+    {
+      "id": "free5gc-registration-complete-incomplete",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgRegistrationComplete",
+      "wire_hex": "7e0043730011000102030405060708090a0b0c0d0e0f10",
+      "expect": "reject",
+      "error": "INCOMPLETE_RULE",
+      "expected_rule_id": "R-5GMM-SOR-GAD-SHAPE-DESCRIPTION",
+      "note": "Schema marks the SOR transparent container boundary rule INCOMPLETE."
+    },
+    {
+      "id": "free5gc-pdu-session-establishment-accept-incomplete",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGsmMessageDecode/msgPDUSessionEstablishmentAccept",
+      "wire_hex": "2e0000c2000004000102030600010203040559002905000102030456002201008075000400010203780004000102037900030001027b000100250100",
+      "expect": "reject",
+      "error": "INCOMPLETE_RULE",
+      "expected_rule_id": "R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT",
+      "note": "Schema marks the unknown packet-filter component boundary rule INCOMPLETE."
+    },
+    {
+      "id": "free5gc-pdu-session-authentication-command-length-width",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGsmMessageDecode/msgPDUSessionAuthenticationCommand",
+      "wire_hex": "2e0000c50004000102037b000100",
+      "expect": "reject",
+      "error": "UNSUPPORTED_RULE",
+      "expected_rule_id": "R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH",
+      "note": "The LENGTH_WIDTH rule kind is not implemented in Phase 2-C."
+    },
+    {
+      "id": "free5gc-pdu-session-establishment-request-range",
+      "source": "free5gc-nas",
+      "source_path": "testdata/fuzz/FuzzGsmMessageDecode/msgPDUSessionEstablishmentRequest",
+      "wire_hex": "2e0000c1000190a0280100550001b03901007b000100",
+      "expect": "reject",
+      "error": "VALUE_RANGE",
+      "note": "The corpus seed carries a maximum-packet-filter count below the schema minimum (17)."
+    },
+    {
+      "id": "ueransim-empty",
+      "source": "ueransim",
+      "source_path": "test/lib/nas/encode.cpp:123-129",
+      "wire_hex": "",
+      "expect": "reject",
+      "error": "TRUNCATED"
+    },
+    {
+      "id": "ueransim-short-header",
+      "source": "ueransim",
+      "source_path": "test/lib/nas/encode.cpp:123-129",
+      "wire_hex": "7e00",
+      "expect": "reject",
+      "error": "TRUNCATED"
+    },
+    {
+      "id": "ueransim-unknown-5gmm-type",
+      "source": "ueransim",
+      "source_path": "test/lib/nas/encode.cpp:136-149",
+      "wire_hex": "7e0040",
+      "expect": "reject",
+      "error": "UNKNOWN_MESSAGE_TYPE"
+    },
+    {
+      "id": "ueransim-unknown-5gsm-type",
+      "source": "ueransim",
+      "source_path": "test/lib/nas/encode.cpp:136-149",
+      "wire_hex": "2e0507c0",
+      "expect": "reject",
+      "error": "UNKNOWN_MESSAGE_TYPE"
+    },
+    {
+      "id": "ueransim-truncated-mandatory",
+      "source": "ueransim",
+      "source_path": "test/lib/nas/encode.cpp:151-157",
+      "wire_hex": "7e004201",
+      "expect": "reject",
+      "error": "TRUNCATED"
+    },
+    {
+      "id": "ueransim-unknown-comprehension-required",
+      "source": "ueransim",
+      "source_path": "test/lib/nas/encode.cpp:159-163",
+      "wire_hex": "7e00420101050100",
+      "expect": "reject",
+      "error": "UNKNOWN_IEI"
+    },
+    {
+      "id": "ueransim-duplicate-optional-ie",
+      "source": "ueransim",
+      "source_path": "test/lib/nas/encode.cpp:64-72",
+      "wire_hex": "7e004201015e01065e0107",
+      "expect": "reject",
+      "error": "DUPLICATE_IE"
+    }
+  ]
+}
