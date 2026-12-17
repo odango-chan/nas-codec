@@ -123,10 +123,14 @@ element value. A reference may resolve to:
 The lookup uses the explicitly declared full message name and then the declared
 field name. A field is never resolved by same-named field guessing, message-name
 similarity, or a global instance registry. A message type with more than one
-live instance is ambiguous and fails closed. A message type that is not present
-in any active scope fails with a structured `UNSUPPORTED_RULE` naming the
-referenced message; an absent optional child message makes the field predicate
-false.
+live instance is ambiguous and fails closed. Matching active scope instances and
+declared direct child message instances are collected into one candidate set and
+deduplicated by live ProtoBuf instance identity before counting; an active
+scope instance is never preferred over a distinct direct child instance, and the
+same instance reached through both paths counts once. A message type that is not
+present in any active scope fails with a structured `UNSUPPORTED_RULE` naming
+the referenced message; an absent optional child message makes the field
+predicate false.
 
 The same mechanism is used by Decode and Encode. Conditions are validated on the
 complete message tree: on Decode after the value is built, on Encode before the
@@ -234,8 +238,10 @@ external ca-schemas DescriptorSet. They are skipped without
   widths, unknown direction, missing discriminator, invalid width, missing
   discriminator field, wrong rule kind, and the explicit NONE failure;
 - cross-message value/presence conditions, absent and ambiguous instances,
-  unreachable messages, direction conditions, and a white-box ancestor/current
-  scope check;
+  unreachable messages, direction conditions, a white-box ancestor/current scope
+  check, and the unified candidate cases: unique ancestor, unique direct child,
+  two distinct children, ancestor plus direct child ambiguity, and the same
+  instance reached both through the scope chain and its parent field;
 - `REPEATED_REQUIRED`, `REPEATED_OPTIONAL`, conditional required lists,
   missing context, and a value-level required list;
 - sequence predecessor as explicit `UNSUPPORTED_RULE`;
@@ -297,14 +303,18 @@ Results:
 - `FuzzLoadDescriptor` for 5 s: **PASS**, 110,320 executions, 0 crashes, 18 new
   interesting inputs during the run.
 - Regenerating the Phase 2-D.1 descriptor with pinned `libprotoc 37.0` produces
-  SHA-256 `f8632f378706d7ef768c57ecd5b3f61a81de03d73fe055961186e2705438b058`,
-  byte-identical to the committed fixture.
+  SHA-256 `b1a89d4366cb80d5526a3bfe778f65e1902d710f97a5ccc39387b09515b8a82e`,
+  byte-identical to the committed fixture after the P2D1-F01 corrective fixture
+  additions.
 - Phase 2-D.1 synthetic tests: **PASS**.
 - Phase 2-D.1 real vectors: 4/4 expected outcomes **PASS**.
 - Phase 2-C vectors: 29/29 expected outcomes **PASS** after the two documented
   capability-transition expectations above.
 - Phase 2-B Loader / Registry v5, full-descriptor Loader and the Phase 2-C
   regression suite: **PASS**.
+- P2D1-F01 corrective verification: `go test -count=1 ./...`, `go vet ./...`
+  and `go test -count=1 -race ./...`, run with the complete external
+  DescriptorSet, and the Phase 2-D.1 focused suite: **PASS**.
 
 CI status: see the checks on the Draft PR. The ordinary CI workflow
 does not provision the external full descriptor, so its full-descriptor and

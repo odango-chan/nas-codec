@@ -238,14 +238,20 @@ func (s *Schema) evaluateOperand(op *ConditionOperand, msg protoreflect.Message,
 }
 
 // resolveMessageInstance finds the live instance of a referenced message in
-// the active scope stack. A referenced message may be the current message, an
+// the active scope stack. Every matching active scope instance and every
+// declared direct child message instance of every active scope is collected as
+// one candidate set. A referenced message may be the current message, an
 // enclosing (ancestor) message, or a direct child message of any active scope.
-// The lookup is by the explicitly declared full message name only: a message
-// name is never approximated by a field name and no global registry of
-// instances is kept. More than one present instance is ambiguous and fails
-// closed. A message type that is declared as a direct child but currently
-// absent is reported as reachable-but-absent, so a field lookup can return
-// PRESENT=false rather than guessing.
+// The same live message instance can be reachable both as an active scope and
+// as a field of its parent; candidates are deduplicated by actual ProtoBuf
+// message instance identity before they are counted. The lookup is by the
+// explicitly declared full message name only: a message name is never
+// approximated by a field name and no global registry of instances is kept.
+// More than one distinct present instance is ambiguous and fails closed; an
+// active scope instance is never preferred over a direct child instance. A
+// message type that is declared as a direct child but currently absent is
+// reported as reachable-but-absent, so a field lookup can return PRESENT=false
+// rather than guessing.
 func (s *Schema) resolveMessageInstance(name string, msg protoreflect.Message, ctx *evalContext) (protoreflect.Message, bool, bool, error) {
 	target := protoreflect.FullName(name)
 	scopes := make([]protoreflect.Message, 0, len(safeScopes(ctx))+1)
@@ -258,22 +264,30 @@ func (s *Schema) resolveMessageInstance(name string, msg protoreflect.Message, c
 		scopes = append(scopes, msg)
 	}
 
-	var ancestors []protoreflect.Message
-	for _, candidate := range scopes {
-		if candidate.Descriptor().FullName() == target {
-			ancestors = append(ancestors, candidate)
+	candidates := make([]protoreflect.Message, 0, len(scopes))
+	seen := make(map[protoreflect.ProtoMessage]struct{}, len(scopes))
+	addCandidate := func(candidate protoreflect.Message) {
+		if candidate == nil {
+			return
 		}
-	}
-	if len(ancestors) > 1 {
-		return nil, false, true, &Error{Code: ErrUnsupportedRule, MessageTy: name, Offset: -1,
-			Message: fmt.Sprintf("condition reference to message %s is ambiguous: %d active instances", name, len(ancestors))}
-	}
-	if len(ancestors) == 1 {
-		return ancestors[0], true, true, nil
+		key := candidate.Interface()
+		if _, ok := seen[key]; ok {
+			return
+		}
+		seen[key] = struct{}{}
+		candidates = append(candidates, candidate)
 	}
 
+	// Active scope instances: the current or an enclosing message instance.
+	for _, candidate := range scopes {
+		if candidate.Descriptor().FullName() == target {
+			addCandidate(candidate)
+		}
+	}
+
+	// Direct child message instances declared by every active scope. An absent
+	// optional child makes the type reachable but contributes no candidate.
 	declared := false
-	var instances []protoreflect.Message
 	for _, candidate := range scopes {
 		md := candidate.Descriptor()
 		for i := 0; i < md.Fields().Len(); i++ {
@@ -288,21 +302,21 @@ func (s *Schema) resolveMessageInstance(name string, msg protoreflect.Message, c
 			if fd.IsList() {
 				list := candidate.Get(fd).List()
 				for j := 0; j < list.Len(); j++ {
-					instances = append(instances, list.Get(j).Message())
+					addCandidate(list.Get(j).Message())
 				}
 				continue
 			}
 			if fieldIsPresent(candidate, fd) {
-				instances = append(instances, candidate.Get(fd).Message())
+				addCandidate(candidate.Get(fd).Message())
 			}
 		}
 	}
-	if len(instances) > 1 {
+	if len(candidates) > 1 {
 		return nil, false, true, &Error{Code: ErrUnsupportedRule, MessageTy: name, Offset: -1,
-			Message: fmt.Sprintf("condition reference to message %s is ambiguous: %d active instances", name, len(instances))}
+			Message: fmt.Sprintf("condition reference to message %s is ambiguous: %d distinct active instances", name, len(candidates))}
 	}
-	if len(instances) == 1 {
-		return instances[0], true, true, nil
+	if len(candidates) == 1 {
+		return candidates[0], true, true, nil
 	}
 	return nil, false, declared, nil
 }

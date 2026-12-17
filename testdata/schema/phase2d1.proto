@@ -318,6 +318,84 @@ option (nascodec.v1.nas_file) = {
       }
     }
   }
+
+  rules {
+    id: "R-P2D1-SCOPE-PROBE-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.1 fixture, not a specification"
+    summary: "A ScopeProbe element carries its value and marker octets."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d1.v1.ScopeProbe"
+      steps {
+        id: "value"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "value"
+      }
+      steps {
+        id: "marker"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "marker"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D1-SCOPE-TARGET"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.1 fixture, not a specification"
+    summary: "A ScopeProbe value is valid only when the uniquely resolved ScopeTarget carries value 1."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d1.v1.ScopeProbe"
+          field: "value"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_EQUALS
+            field {
+              message: "nascodec.test.p2d1.v1.ScopeTarget"
+              field: "value"
+            }
+            integer_values: 1
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D1-SCOPE-ROOT-REF"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.1 fixture, not a specification"
+    summary: "A ScopeProbe marker is valid only when the enclosing NAS message is the uniquely resolved ancestor."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d1.v1.ScopeProbe"
+          field: "marker"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_EQUALS
+            field {
+              message: "nascodec.test.p2d1.v1.Phase2D1Message"
+              field: "extended_protocol_discriminator"
+            }
+            integer_values: 123
+          }
+        }
+      }
+    }
+  }
 };
 
 enum Phase2D1Epd {
@@ -344,7 +422,7 @@ message Phase2D1Message {
     direction: "UE to network"
     significance: "dual"
     mandatory_ie_count: 4
-    optional_ie_count: 11
+    optional_ie_count: 14
     schema_version: "1.0.0"
     field_number_policy: "field numbers are a stable ABI namespace"
     mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
@@ -522,6 +600,42 @@ message Phase2D1Message {
   RequiredListValue required_list_ie = 16 [(nascodec.v1.nas) = {
     encoding_order: 16
     iei: 0x4C
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  ScopeTarget scope_target = 17 [(nascodec.v1.nas) = {
+    encoding_order: 17
+    iei: 0x51
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  ScopeTarget scope_target_sibling = 18 [(nascodec.v1.nas) = {
+    encoding_order: 18
+    iei: 0x52
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  ScopeProbe scope_probe = 19 [(nascodec.v1.nas) = {
+    encoding_order: 19
+    iei: 0x53
     iei_width_bits: 8
     format: NAS_IE_FORMAT_TLV
     category: NAS_IE_CATEGORY_TYPE_4
@@ -872,6 +986,51 @@ message SourceIE {
     value_min: 0
     value_max: 255
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message ScopeTarget {
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+
+  repeated ScopeProbe probes = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    element_layout_rule_id: "R-P2D1-SCOPE-PROBE-LAYOUT"
+  }];
+}
+
+message ScopeProbe {
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    condition_rule_id: "R-P2D1-SCOPE-TARGET"
+  }];
+
+  uint32 marker = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    condition_rule_id: "R-P2D1-SCOPE-ROOT-REF"
   }];
 }
 
