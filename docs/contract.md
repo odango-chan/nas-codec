@@ -123,21 +123,24 @@ declaration outside this set fails closed when an operation needs it, with
 | IE framing | V (fixed header or mandatory V block), T (type-only optional/conditional occurrence with no value part), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. Every repeatable optional/conditional occurrence is reinterpreted per list element, preserving list order. |
 | Value layout | Field plan by `bit_octet`/`bit_msb`/`bit_width`, multi-octet bit fields, fixed bit regions, value ranges, optional byte fields with a known delegation boundary. |
 | Repeated lists in a value part | Element layout rule plus optional `count_source_field` / `ENCODED_ELEMENT_COUNT` count rule. |
-| Element layout steps | `FIELD`, `LENGTH_FIELD` (followed by `ONE_OF_VARIANT`), `ONE_OF_VARIANT` (sibling-field discriminator), `REPEATED_ELEMENT` (`ELEMENT_COUNT` or `CONTAINER_END`), `CONDITIONAL_BLOCK` (decode), `FIXED_OCTETS`, `END`. |
-| Rule kinds | `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`, `DELEGATED_STRUCTURE` with a known boundary. |
-| Condition operands | `CONTEXT_FLAG`, `FIELD_VALUE`, `FIELD_PRESENCE`, `MESSAGE_DIRECTION`; `all_of`, `any_of`, `not`. |
+| Element layout steps | `FIELD`, `LENGTH_FIELD` (followed by `ONE_OF_VARIANT`), `ONE_OF_VARIANT` (sibling-field discriminator), `REPEATED_ELEMENT` (`ELEMENT_COUNT`, `CONTAINER_END` or `NEXT_MARKER`), `CONDITIONAL_BLOCK` (decode), `FIXED_OCTETS`, `END`. |
+| Rule kinds | `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`, `LENGTH_WIDTH` (default width, discriminator/direction cases, one/two-octet widths), `CONSISTENCY` (`MUTUAL_EXCLUSION`, `SEQUENCE_PAIRING` with one-to-one adjacent pairing), `DELEGATED_STRUCTURE` with a known boundary. |
+| Condition operands | `CONTEXT_FLAG`, `FIELD_VALUE`, `FIELD_PRESENCE`, `MESSAGE_DIRECTION`; `all_of`, `any_of`, `not`. Field references resolve the current message, an enclosing message or an explicitly named direct-child message instance; multiple live instances are ambiguous and fail closed. |
 | Delegated boundaries | `LENGTH_DELIMITED`, `ENCLOSING_REMAINING`, `FIXED_OCTETS`, `VARIANT_OCTETS` (payload carried as `bytes`). |
 
 Declared but **not** executable in this engine build (fail closed):
 
 - `NAS_RULE_KIND_ALTERNATE_IEI`: alternate codepoints are recognized only to
   reject them explicitly; primary codepoints work normally.
-- `NAS_RULE_KIND_PLACEMENT`, `NAS_RULE_KIND_LENGTH_WIDTH`,
-  `NAS_RULE_KIND_CONSISTENCY`.
+- `NAS_RULE_KIND_PLACEMENT`; `CONSISTENCY` kinds other than `MUTUAL_EXCLUSION`
+  and `SEQUENCE_PAIRING` (including `PRESENCE_PAIRING`), and a
+  `SEQUENCE_PAIRING` whose declared `one_to_one` or `adjacent` flag is false.
+- The type 1 `LENGTH_WIDTH` `NONE` case (the value shares the discriminator
+  octet): the case is recognized but fails with `UNSUPPORTED_RULE` instead of
+  guessing the shared-octet value.
 - `NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET`,
-  `NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD`, termination `NEXT_MARKER`.
-- Condition operands `SEQUENCE_PREDECESSOR`, `SEQUENCE_SUCCESSOR`, and field
-  references into another message.
+  `NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD`.
+- Condition operands `SEQUENCE_PREDECESSOR` and `SEQUENCE_SUCCESSOR`.
 - Cross-message `COUNT` and `LENGTH_DERIVATION` field references (the runtime
   returns `UNSUPPORTED_RULE`; resolution is not guessed from a message full
   name).
@@ -151,6 +154,66 @@ Declared but **not** executable in this engine build (fail closed):
 caller supplies the declared `context_key` in `DecodeOptions.Context` /
 `EncodeOptions.Context`. A missing key is `MISSING_CONTEXT`; a false value where
 inclusion is required is `CONDITION_VIOLATION`.
+
+## Conditional presence
+
+A field that carries a conditional rule is validated on both Decode and Encode,
+whether the field is present or absent. The condition and the live field state
+must agree:
+
+| Condition | Field | Result |
+|---|---|---|
+| true | present | pass |
+| true | absent | `MISSING_MANDATORY` |
+| false | present | `CONDITION_VIOLATION` |
+| false | absent | pass |
+
+- The binding for the current message and field is selected by the binding's
+  `message` and `field` references; several bindings of one rule can target
+  different messages or fields. A binding whose scope does not cover the
+  current operation does not apply.
+- A condition that needs a caller context key and does not receive it fails
+  with `MISSING_CONTEXT` even when the field is absent; the engine never
+  defaults the decision.
+- Ordinary fields and repeated fields follow the same table. Presence of a
+  repeated field means at least one list element. `REPEATED_REQUIRED` keeps its
+  existing semantics: an unconditional required list needs at least one
+  element, and a conditionally gated required list is required only when its
+  applicable condition is true.
+- Fields without a conditional rule are not evaluated by this check, so
+  unconditional field behavior is unchanged.
+- A conditional block in an element layout uses the same message+field binding
+  selection; a block of a multi-binding rule is gated by the bindings whose
+  target fields occur in that block.
+
+## Consistency rules
+
+Consistency rules are validated on the live message instance by one generic
+dispatcher and field-reference resolver; Decode and Encode call the same
+validator.
+
+- `MUTUAL_EXCLUSION` rejects a message in which two or more bound fields are
+  present. Zero or one present field is allowed by this rule; whether zero is
+  legal is decided independently by conditional presence. The error carries the
+  rule id and the present field names.
+- `SEQUENCE_PAIRING` resolves the bound repeated list and its element
+  discriminator and validates the live list in instance order. Each First value
+  must be immediately followed by a Second value, each Second must have an
+  immediately preceding First, and each value belongs to exactly one pair.
+  Duplicate or missing partners, reversed order and non-adjacent pairs fail
+  with `CONDITION_VIOLATION`; a discriminator value matching neither First nor
+  Second is an unrelated element and is ignored unless it breaks a pair's
+  adjacency. Multiple valid pairs in one list are supported.
+- Load validates the rule payload independently of any instance: consistency
+  kind and payload shape must agree, field references must resolve, the
+  sequence-pairing list field must be a repeated message field, the
+  discriminator must exist and be a comparable scalar, First/Second values must
+  be non-empty, distinct within each set, non-overlapping and inside the
+  discriminator's domain, and bound fields must not conflict with the sequence
+  list field. Empty lists, actual ordering/pairing and multiple live instances
+  remain runtime facts and are not Load errors.
+- Unimplemented consistency kinds fail closed with `UNSUPPORTED_RULE` when a
+  message instance triggers them.
 
 ## Descriptor and schema identity
 
@@ -203,6 +266,9 @@ The exact coverage of the full 833-rule v5 registry is recorded in
 | Container fixture source | [`testdata/schema/container.proto`](../testdata/schema/container.proto) (original, synthetic, non-normative; registry v5) |
 | Container fixture descriptor | [`testdata/schema/container.descriptor.pb`](../testdata/schema/container.descriptor.pb) |
 | Container fixture generator | [`scripts/gen-container-fixture.sh`](../scripts/gen-container-fixture.sh) |
+| Phase 2-D.2-A synthetic fixture source | [`testdata/schema/phase2d2a.proto`](../testdata/schema/phase2d2a.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-A synthetic fixture descriptor | [`testdata/schema/phase2d2a.descriptor.pb`](../testdata/schema/phase2d2a.descriptor.pb) |
+| Phase 2-D.2-A fixture generator | [`scripts/gen-phase2d2a-fixture.sh`](../scripts/gen-phase2d2a-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
 | NewNAS common enum dependency | [`examples/newnas/schema/nas_newnas_common.proto`](../examples/newnas/schema/nas_newnas_common.proto) |
 | NewNAS source-fixture rule subset | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), source registry generation 6 (8 of 496 rules; unsupported by the engine) |

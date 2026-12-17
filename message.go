@@ -17,6 +17,7 @@ var supportedRuleKinds = map[int32]bool{
 	ruleKindLengthDerivation:   true,
 	ruleKindLengthWidth:        true,
 	ruleKindDelegatedStructure: true,
+	ruleKindConsistency:        true,
 }
 
 func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageMeta) (*MessageType, error) {
@@ -692,6 +693,16 @@ func (s *Schema) checkRuleExecutable(r *Rule) error {
 	if r.Kind == ruleKindLengthWidth {
 		if err := s.checkLengthWidthRule(r); err != nil {
 			return err
+		}
+	}
+	if r.Kind == ruleKindConsistency {
+		if r.Consistency == nil {
+			return &Error{Code: ErrInvalidDescriptor, RuleID: r.ID, Offset: -1,
+				Message: "consistency rule has no payload"}
+		}
+		if !implementedConsistencyKind(r.Consistency.Kind) {
+			return &Error{Code: ErrUnsupportedRule, RuleID: r.ID, RuleKind: describeRuleKind(r.Kind), Offset: -1,
+				Message: "consistency rule kind is not implemented by this engine build"}
 		}
 	}
 	return nil

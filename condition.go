@@ -107,18 +107,77 @@ func (s *Schema) evaluateConditionForOperation(f *Field, msg protoreflect.Messag
 }
 
 // evaluateRuleForBlock evaluates a conditional rule that gates a layout block.
-// The binding's own field reference identifies the target; a rule with several
-// bindings must not be used as an unconditional block gate.
-func (s *Schema) evaluateRuleForBlock(rule *Rule, msg protoreflect.Message, ctx *evalContext) (bool, error) {
+// A single-binding rule is evaluated through its only binding. When a rule has
+// several bindings, the block's own field steps identify the applicable
+// bindings by the same message+field rule as a field condition; the block is
+// gated when at least one applicable binding is true. A block that cannot be
+// mapped to any binding fails closed instead of using a binding for an
+// unrelated field.
+func (s *Schema) evaluateRuleForBlock(rule *Rule, step LayoutStep, msg protoreflect.Message, ctx *evalContext) (bool, error) {
 	if rule == nil || rule.Condition == nil {
 		return true, nil
 	}
-	if len(rule.Condition.Bindings) != 1 {
-		return false, &Error{Code: ErrUnsupportedRule, RuleID: rule.ID, Offset: -1,
-			Message: "conditional block rule with several bindings is not supported"}
+	if len(rule.Condition.Bindings) == 1 {
+		return s.evaluateExpression(rule.Condition.Bindings[0].Expr, msg, ctx)
 	}
-	binding := rule.Condition.Bindings[0]
-	return s.evaluateExpression(binding.Expr, msg, ctx)
+	targets := layoutBlockTargetFields(step, msg.Descriptor())
+	if len(targets) == 0 {
+		return false, &Error{Code: ErrUnsupportedRule, RuleID: rule.ID, Offset: -1,
+			Message: "conditional block rule with several bindings has no target field in the block"}
+	}
+	matched := false
+	for _, binding := range rule.Condition.Bindings {
+		if binding.Field.Message != "" && binding.Field.Message != string(msg.Descriptor().FullName()) {
+			continue
+		}
+		if binding.Field.Field == "" || !targets[binding.Field.Field] {
+			continue
+		}
+		matched = true
+		ok, err := s.evaluateExpression(binding.Expr, msg, ctx)
+		if err != nil {
+			return false, err
+		}
+		if ok {
+			return true, nil
+		}
+	}
+	if !matched {
+		return false, &Error{Code: ErrUnsupportedRule, RuleID: rule.ID, Offset: -1,
+			Message: "conditional block rule has no binding for the fields inside the block"}
+	}
+	return false, nil
+}
+
+// layoutBlockTargetFields collects the field names governed by one conditional
+// block: direct field steps, repeated-element fields and the members of a
+// one-of-variant step. Nested blocks contribute their own target fields.
+func layoutBlockTargetFields(step LayoutStep, md protoreflect.MessageDescriptor) map[string]bool {
+	targets := map[string]bool{}
+	var walk func(steps []LayoutStep)
+	walk = func(steps []LayoutStep) {
+		for _, child := range steps {
+			switch child.Kind {
+			case layoutStepField, layoutStepLengthField, layoutStepRepeatedElement:
+				if child.Field != "" {
+					targets[child.Field] = true
+				}
+			case layoutStepOneofVariant:
+				if child.Field != "" {
+					if oneof := md.Oneofs().ByName(protoreflect.Name(child.Field)); oneof != nil {
+						for i := 0; i < oneof.Fields().Len(); i++ {
+							targets[string(oneof.Fields().Get(i).Name())] = true
+						}
+					}
+				}
+			}
+			if len(child.Steps) > 0 {
+				walk(child.Steps)
+			}
+		}
+	}
+	walk(step.Steps)
+	return targets
 }
 
 func (s *Schema) evaluateExpression(expr *ConditionExpr, msg protoreflect.Message, ctx *evalContext) (bool, error) {
@@ -476,10 +535,24 @@ func fieldNumeric(msg protoreflect.Message, fd protoreflect.FieldDescriptor) int
 // validateMessageConditions walks the complete decoded or to-be-encoded
 // message tree and validates every field condition with the true active scope
 // chain. Decode and Encode use the same walk, so the same condition rule has
-// the same semantics in both directions. A condition is evaluated only for a
-// present field, or for a REPEATED_REQUIRED field that must be checked for
-// presence even when the list is empty; an absent optional field does not
-// force evaluation of unrelated caller context.
+// the same semantics in both directions.
+//
+// A conditional field is always checked, whether it is present or absent: an
+// absent field cannot skip the condition that controls its presence. The
+// condition outcome and the field state must agree:
+//
+//	condition true  + field present -> pass
+//	condition true  + field absent  -> MISSING_MANDATORY
+//	condition false + field present -> CONDITION_VIOLATION
+//	condition false + field absent  -> pass
+//
+// A binding whose scope does not cover the current operation does not apply;
+// the field keeps its unconditional presence semantics (in particular
+// REPEATED_REQUIRED still requires at least one element). A missing binding or
+// a missing caller-supplied context key fails closed; neither is defaulted.
+//
+// Fields without a condition are not evaluated here, so unconditional field
+// behavior is unchanged.
 func (s *Schema) validateMessageConditions(mt *MessageType, msg protoreflect.Message, ctx *evalContext, decode bool) error {
 	// The caller has already placed msg on the scope stack. The walker pushes
 	// only child message instances, so each live instance appears exactly once.
@@ -528,7 +601,9 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 				})
 			}
 		}
-		if f.Condition != nil && (present || requiredRepeated) {
+		if f.Condition != nil {
+			// The condition is executable even when the field is absent: its
+			// truth value is what decides whether absence is legal.
 			if err := s.checkRuleExecutable(f.Condition); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
@@ -542,21 +617,23 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 					e.Field = string(fd.Name())
 				})
 			}
-			if applies && present && !satisfied {
-				return &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, MessageTy: string(md.FullName()),
-					Field: string(fd.Name()), Offset: -1,
-					Message: "field contradicts its conditional-presence rule"}
-			}
-			if requiredRepeated {
-				required := true
-				if applies {
-					required = satisfied
-				}
-				if required && !present {
+			if applies {
+				switch {
+				case satisfied && !present:
 					return &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, MessageTy: string(md.FullName()),
 						Field: string(fd.Name()), Offset: -1,
-						Message: "REPEATED_REQUIRED field has no element and its condition requires presence"}
+						Message: "conditional field is absent while its condition requires presence"}
+				case !satisfied && present:
+					return &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, MessageTy: string(md.FullName()),
+						Field: string(fd.Name()), Offset: -1,
+						Message: "field contradicts its conditional-presence rule"}
 				}
+			} else if requiredRepeated && !present {
+				// The binding scope does not cover this operation, so the
+				// condition cannot relax REPEATED_REQUIRED.
+				return &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, MessageTy: string(md.FullName()),
+					Field: string(fd.Name()), Offset: -1,
+					Message: "REPEATED_REQUIRED field has no element and its condition does not apply to this operation"}
 			}
 		} else if requiredRepeated && !present {
 			return &Error{Code: ErrMissingMandatory, MessageTy: string(md.FullName()), Field: string(fd.Name()), Offset: -1,
@@ -587,7 +664,11 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 			}
 		}
 	}
-	return nil
+	// Consistency rules constrain the live message instance as a whole. They
+	// are checked once per instance after the field conditions, by the generic
+	// dispatcher; unsupported consistency kinds fail closed when they are
+	// actually triggered.
+	return s.validateMessageConsistency(msg, ctx)
 }
 
 // checkFieldRulesExecutable checks every rule a present field references. The

@@ -20,6 +20,7 @@ to the contract does not require message-specific Go code.
 - Phase 2-B Loader report: [phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md)
 - Phase 2-C generic wire report: [phase2c-generic-wire.md](docs/phase2c-generic-wire.md)
 - Phase 2-D.1 LENGTH_WIDTH / cross-message report: [phase2d1-length-width-crossref.md](docs/phase2d1-length-width-crossref.md)
+- Phase 2-D.2-A conditional presence / consistency report: [phase2d2a-conditional-presence-consistency.md](docs/phase2d2a-conditional-presence-consistency.md)
 - Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
 - Round 1 report: [full-schema-round1-report.md](docs/full-schema-round1-report.md)
 - Round 1.1 report: [full-schema-round1-1-report.md](docs/full-schema-round1-1-report.md)
@@ -149,7 +150,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
+	// The synthetic schema has context-gated fields. The caller declares the
+	// external preconditions explicitly; a missing key is never defaulted.
+	context := map[string]bool{
+		"sample_feature_requested": false,
+		"sample_feature_forced":    true,
+	}
+	decoded, err := schema.Decode(wire, nascodec.DecodeOptions{Context: context})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -161,7 +168,7 @@ func main() {
 	encoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{
 		// Context carries the caller decisions required by
 		// EXECUTABLE_WITH_CONTEXT rules. Missing keys are an error.
-		Context: map[string]bool{},
+		Context: context,
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -190,7 +197,7 @@ is `NOT_RUN`.
 | `LoadOptions.SupportedSchemaVersions` | Optional caller restriction on the `schema_version` declared by the schema files. Empty accepts the declared version. |
 | `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts the engine's closed set `{5}`. A caller list can only narrow that set; it cannot enable an unimplemented version. |
 | `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one plain NAS message. |
-| `DecodeOptions.Context` | Caller decisions for conditional rules (`map[string]bool`). Missing keys fail closed. |
+| `DecodeOptions.Context` | Caller decisions for conditional rules (`map[string]bool`). A conditional field is evaluated even when absent; missing keys fail closed. |
 | `Decoded.MessageType` | Resolved message descriptor metadata (EPD, message type, direction, ...). |
 | `Decoded.Message` | `proto.Message` (dynamic message) described by the supplied descriptor set. |
 | `Decoded.DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion` | Provenance of the loaded schema. |
@@ -274,16 +281,27 @@ Supported:
   `CONTAINER_END` / `NEXT_MARKER` termination), fixed octets, conditional blocks
   on decode, and an explicit end step.
 - Rule kinds: `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`,
-  `LENGTH_WIDTH` (default width, discriminator cases and direction cases) and
-  `DELEGATED_STRUCTURE` whose boundary is known (length-delimited,
+  `LENGTH_WIDTH` (default width, discriminator cases and direction cases),
+  `CONSISTENCY` (`MUTUAL_EXCLUSION` and one-to-one adjacent `SEQUENCE_PAIRING`)
+  and `DELEGATED_STRUCTURE` whose boundary is known (length-delimited,
   enclosing-remaining, fixed octets, variant octets).
 - Condition operands: caller context flag, field value, field presence, message
   direction; boolean `all_of` / `any_of` / `not` composition. Field-value and
   field-presence operands can reference the current message, an enclosing
   message, or an explicitly named direct-child message; multiple live instances
   are ambiguous and fail closed.
+- Conditional presence uses the same four-state validation on Decode and
+  Encode: condition true with the field present passes, true with the field
+  absent is `MISSING_MANDATORY`, false with the field present is
+  `CONDITION_VIOLATION`, and false with the field absent passes. This covers
+  ordinary and repeated fields; an inapplicable binding scope is skipped.
 - `REPEATED_REQUIRED` means at least one element on both Decode and Encode;
-  `REPEATED_OPTIONAL` permits zero elements and list order is wire order.
+  `REPEATED_OPTIONAL` permits zero elements and list order is wire order. A
+  conditionally gated required list is required only when its applicable
+  condition is true.
+- `MUTUAL_EXCLUSION` rejects two or more present bound fields (zero remains
+  governed by conditional presence). `SEQUENCE_PAIRING` validates one-to-one
+  adjacent First/Second pairing in live list order.
 - Opaque delegated payloads framed by a known boundary, carried as `bytes`.
 
 Not supported (fails closed with an explicit error):
@@ -294,7 +312,10 @@ Not supported (fails closed with an explicit error):
 - Unknown IEIs, duplicate non-repeatable IEs, spare bits with a non-declared
   value, trailing octets, out-of-range values: always errors.
 - `INCOMPLETE` rules.
-- Rule kinds `ALTERNATE_IEI`, `PLACEMENT`, `CONSISTENCY`, and unknown kinds.
+- Rule kinds `ALTERNATE_IEI`, `PLACEMENT`, consistency kinds other than
+  `MUTUAL_EXCLUSION` and `SEQUENCE_PAIRING` (including `PRESENCE_PAIRING`),
+  `SEQUENCE_PAIRING` with a false `one_to_one`/`adjacent` flag, and unknown
+  kinds.
 - Layout steps `DISCRIMINATOR_OCTET` and `DELEGATED_PAYLOAD`; conditional-block
   encoding when the block is included.
 - The type 1 `NONE` length-width case whose value shares the discriminator octet
@@ -343,7 +364,7 @@ environment-gated and can be run against the external descriptor:
 
 ```sh
 NAS_CODEC_FULL_DESCRIPTOR=/path/to/nas_schema.descriptor.pb \
-  go test -count=1 -run '^TestFullDescriptor|^TestPhase2B|^TestPhase2CRealVectors|^TestPhase2D1' -v .
+  go test -count=1 -run '^TestFullDescriptor|^TestPhase2B|^TestPhase2CRealVectors|^TestPhase2D1|^TestPhase2D2A' -v .
 ```
 
 Phase 2-C adds a fourth **original synthetic** fixture,
@@ -361,6 +382,16 @@ bytes value, NEXT_MARKER termination, cross-message conditions, sequence
 operands, REPEATED_REQUIRED and conditional required lists. Its committed
 descriptor is generated by
 [`scripts/gen-phase2d1-fixture.sh`](scripts/gen-phase2d1-fixture.sh).
+
+Phase 2-D.2-A adds a sixth original synthetic fixture,
+[`testdata/schema/phase2d2a.proto`](testdata/schema/phase2d2a.proto), for the
+four-state conditional-presence matrix, condition binding scopes, missing
+context, `REPEATED_REQUIRED` regression, `MUTUAL_EXCLUSION` (zero, single,
+double and triple fields) and `SEQUENCE_PAIRING` (single/multiple pairs,
+missing/reversed/non-adjacent/duplicate partners and unknown discriminators).
+Its committed descriptor is generated by
+[`scripts/gen-phase2d2a-fixture.sh`](scripts/gen-phase2d2a-fixture.sh). The same
+rules are also tested against the real ca-schemas DescriptorSet.
 
 The public-source vector manifest is
 [`testdata/vectors/phase2c.json`](testdata/vectors/phase2c.json). It records the
@@ -398,7 +429,9 @@ fixture is generated by
 container fixture is generated by
 [`scripts/gen-container-fixture.sh`](scripts/gen-container-fixture.sh); the
 Phase 2-C wire fixture is generated by
-[`scripts/gen-wire-fixture.sh`](scripts/gen-wire-fixture.sh). The NewNAS
+[`scripts/gen-wire-fixture.sh`](scripts/gen-wire-fixture.sh). The Phase 2-D.2-A
+fixture is generated by
+[`scripts/gen-phase2d2a-fixture.sh`](scripts/gen-phase2d2a-fixture.sh). The NewNAS
 example descriptor is generated at test time by
 [`scripts/gen-newnas-fixture.sh`](scripts/gen-newnas-fixture.sh) with pinned
 `protoc 37.0`; it is ignored by Git. CI installs the pinned compiler and

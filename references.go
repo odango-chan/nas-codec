@@ -20,6 +20,34 @@ type referencedField struct {
 // runtime evaluator (which returns UNSUPPORTED_RULE when it actually needs
 // them).
 func (s *Schema) validateRuleReferences() error {
+	contexts := s.ruleOwnerContexts()
+
+	ids := make([]string, 0, len(s.rules))
+	for id := range s.rules {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		rule := s.rules[id]
+		ctxList := make([]protoreflect.FullName, 0, len(contexts[id]))
+		for ctx := range contexts[id] {
+			ctxList = append(ctxList, ctx)
+		}
+		sort.Slice(ctxList, func(i, j int) bool { return ctxList[i] < ctxList[j] })
+		for _, ref := range ruleFieldRefs(rule) {
+			if err := s.validateFieldRef(id, ref, ctxList); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// ruleOwnerContexts returns the message types that can apply each rule. A
+// field rule is owned by the message declaring the field; a layout rule is
+// owned by its element message; nested rule ids inherit the containing rule's
+// owner contexts.
+func (s *Schema) ruleOwnerContexts() map[string]map[protoreflect.FullName]bool {
 	contexts := map[string]map[protoreflect.FullName]bool{}
 	add := func(ruleID string, message protoreflect.FullName) {
 		if ruleID == "" || message == "" {
@@ -83,26 +111,7 @@ func (s *Schema) validateRuleReferences() error {
 			}
 		}
 	}
-
-	ids := make([]string, 0, len(s.rules))
-	for id := range s.rules {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		rule := s.rules[id]
-		ctxList := make([]protoreflect.FullName, 0, len(contexts[id]))
-		for ctx := range contexts[id] {
-			ctxList = append(ctxList, ctx)
-		}
-		sort.Slice(ctxList, func(i, j int) bool { return ctxList[i] < ctxList[j] })
-		for _, ref := range ruleFieldRefs(rule) {
-			if err := s.validateFieldRef(id, ref, ctxList); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return contexts
 }
 
 // nestedRuleIDs returns rule ids referenced by a rule payload. It is used only

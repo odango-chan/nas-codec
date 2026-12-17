@@ -184,6 +184,9 @@ func (s *Schema) validateRulePayloadReferences(rule *Rule) error {
 		if rule.Consistency == nil {
 			return newError(ErrInvalidDescriptor, "consistency rule %s has no payload", rule.ID)
 		}
+		if err := s.validateConsistencyPayloadStructure(rule); err != nil {
+			return err
+		}
 		for _, ref := range rule.Consistency.Fields {
 			if err := s.validateRuleFieldRef(rule.ID, "consistency field", ref); err != nil {
 				return err

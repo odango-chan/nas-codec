@@ -73,7 +73,7 @@ func cloneEmpty(m proto.Message) proto.Message {
 	return m.ProtoReflect().New().Interface()
 }
 
-// alphaFullWire is the canonical encoding of the Alpha message with eight
+// alphaFullWire is the canonical encoding of the Alpha message with nine
 // information elements present. Every octet was assembled by hand from the
 // synthetic layout declared in testdata/schema/example.proto; it is not produced
 // by the engine.
@@ -85,11 +85,17 @@ const alphaFullWire = "7e0601e1" +
 	"24050211232456" + // alpha_items: count 2, (1,0x123), (2,0x456)
 	"25031001ab" + // alpha_variant: kind 1, length 1, number payload 0xAB
 	"260105" + // alpha_alt: code 5
-	"2a0101" // alpha_feature: enabled 1
+	"2a0101" + // alpha_feature: enabled 1
+	"2b0105" // alpha_compound: code 5 (its condition is true whenever feature is requested)
 
 const alphaFullContextKey = "sample_feature_requested"
 
 var alphaFullContext = map[string]bool{alphaFullContextKey: true}
+
+// alphaNoFeatureContext makes both AlphaMessage context conditions false:
+// alpha_feature is not requested, and alpha_compound (requested OR NOT forced)
+// is false only when the feature is not requested and it is forced.
+var alphaNoFeatureContext = map[string]bool{alphaFullContextKey: false, "sample_feature_forced": true}
 
 // TestLoadIndexesFixtureSchema verifies descriptor loading, message indexing and
 // metadata derivation.
@@ -227,6 +233,9 @@ func TestDecodeAlphaFull(t *testing.T) {
 	if got := messageField(subMessageField(msg, "alpha_feature"), "enabled").Uint(); got != 1 {
 		t.Errorf("alpha_feature.enabled = %d, want 1", got)
 	}
+	if got := messageField(subMessageField(msg, "alpha_compound"), "code").Uint(); got != 5 {
+		t.Errorf("alpha_compound.code = %d, want 5", got)
+	}
 }
 
 // TestDecodeEncodeRoundTrip proves the NAS wire closed loop: the encoder emits
@@ -316,7 +325,7 @@ func TestDecodeBetaMessage(t *testing.T) {
 func TestDecodeVariantBlobMember(t *testing.T) {
 	schema := loadFixture(t)
 	wire := mustHex(t, "7e0601e1250420026869")
-	decoded, err := schema.Decode(wire, DecodeOptions{})
+	decoded, err := schema.Decode(wire, DecodeOptions{Context: alphaNoFeatureContext})
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -336,7 +345,7 @@ func TestDecodeVariantBlobMember(t *testing.T) {
 	if !bytes.Equal(got, []byte{0x68, 0x69}) {
 		t.Errorf("blob payload = %x, want 6869", got)
 	}
-	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+	encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: alphaNoFeatureContext})
 	if err != nil {
 		t.Fatalf("encode: %v", err)
 	}
@@ -438,14 +447,14 @@ func TestContextDecisionIsNeverDefaulted(t *testing.T) {
 func TestEncodeErrors(t *testing.T) {
 	schema := loadFixture(t)
 
-	decoded, err := schema.Decode(mustHex(t, "7e0601e12102ac2a"), DecodeOptions{})
+	decoded, err := schema.Decode(mustHex(t, "7e0601e12102ac2a"), DecodeOptions{Context: alphaNoFeatureContext})
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	message := decoded.Message.ProtoReflect()
 	messageTypeField := message.Descriptor().Fields().ByName("message_type")
 	message.Set(messageTypeField, protoreflect.ValueOfEnum(0xE2))
-	if _, err := schema.Encode(message.Interface(), EncodeOptions{}); !IsCode(err, ErrHeaderMismatch) {
+	if _, err := schema.Encode(message.Interface(), EncodeOptions{Context: alphaNoFeatureContext}); !IsCode(err, ErrHeaderMismatch) {
 		t.Fatalf("encode with header mismatch = %v, want ErrHeaderMismatch", err)
 	}
 
@@ -453,7 +462,7 @@ func TestEncodeErrors(t *testing.T) {
 		t.Fatalf("encode of an IE value = %v, want ErrNotNASMessage", err)
 	}
 
-	variantDecoded, err := schema.Decode(mustHex(t, "7e0601e125031001ab"), DecodeOptions{})
+	variantDecoded, err := schema.Decode(mustHex(t, "7e0601e125031001ab"), DecodeOptions{Context: alphaNoFeatureContext})
 	if err != nil {
 		t.Fatalf("decode variant: %v", err)
 	}
@@ -462,7 +471,7 @@ func TestEncodeErrors(t *testing.T) {
 	for i := 0; i < oneof.Fields().Len(); i++ {
 		variant.Clear(oneof.Fields().Get(i))
 	}
-	if _, err := schema.Encode(variantDecoded.Message, EncodeOptions{}); !IsCode(err, ErrMissingMandatory) {
+	if _, err := schema.Encode(variantDecoded.Message, EncodeOptions{Context: alphaNoFeatureContext}); !IsCode(err, ErrMissingMandatory) {
 		t.Fatalf("encode with missing oneof member = %v, want ErrMissingMandatory", err)
 	}
 
@@ -479,20 +488,21 @@ func TestEncodeErrors(t *testing.T) {
 // context-flag operands.
 func TestCompoundCondition(t *testing.T) {
 	schema := loadFixture(t)
-	wire := mustHex(t, "7e0601e12b0105")
 	cases := []struct {
 		name    string
+		wire    string
 		context map[string]bool
 		wantErr ErrorCode
 	}{
-		{"requested", map[string]bool{"sample_feature_requested": true, "sample_feature_forced": false}, ""},
-		{"not forced", map[string]bool{"sample_feature_requested": false, "sample_feature_forced": false}, ""},
-		{"forced only", map[string]bool{"sample_feature_requested": false, "sample_feature_forced": true}, ErrConditionViolation},
-		{"missing key", map[string]bool{"sample_feature_requested": false}, ErrMissingContext},
+		/* alpha_feature is included when requested, so the requested case carries both IEs. */
+		{"requested", "7e0601e12a01012b0105", map[string]bool{"sample_feature_requested": true, "sample_feature_forced": false}, ""},
+		{"not forced", "7e0601e12b0105", map[string]bool{"sample_feature_requested": false, "sample_feature_forced": false}, ""},
+		{"forced only", "7e0601e12b0105", map[string]bool{"sample_feature_requested": false, "sample_feature_forced": true}, ErrConditionViolation},
+		{"missing key", "7e0601e12b0105", map[string]bool{"sample_feature_requested": false}, ErrMissingContext},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			decoded, err := schema.Decode(wire, DecodeOptions{Context: tc.context})
+			decoded, err := schema.Decode(mustHex(t, tc.wire), DecodeOptions{Context: tc.context})
 			if tc.wantErr == "" {
 				if err != nil {
 					t.Fatalf("decode: %v", err)

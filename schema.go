@@ -227,6 +227,9 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 	if err := s.validateRuleReferences(); err != nil {
 		return nil, err
 	}
+	if err := s.validateConsistencyRules(); err != nil {
+		return nil, err
+	}
 	if err := s.prewarmRuleCaches(); err != nil {
 		return nil, err
 	}
