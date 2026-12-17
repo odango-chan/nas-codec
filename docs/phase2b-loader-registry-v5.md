@@ -1,6 +1,6 @@
 # Phase 2-B loader / registry v5 delivery note
 
-Date: 2026-12-16
+Date: 2026-12-17
 Branch: `feat/phase2b-loader-registry-20261216` (Draft PR against `main`)
 
 This note records the implementation evidence for **Phase 2-B only**. It is not
@@ -17,7 +17,7 @@ Security Runtime or Message-level IE repetition are complete.
 | Registry | v5 native only; no v1 compatibility interpreter |
 | Schema version | 2.2.0, following the ca-schemas package's validation-metadata rule; no unapproved 2.3.0 bump |
 | Descriptor | full untrimmed ca-schemas DescriptorSet, 1,241,029 bytes |
-| Descriptor SHA-256 | `33d44f99325a9074f5f2fce9d67a71175e6725bbb95361297e64d9e92a6fb6cc` |
+| Descriptor SHA-256 | `b04b04b47ac4d574c8d116785ce32520f4c3904841f53a6343b6dddb943a2007` |
 
 The contract in `ca-schemas/contracts/nascodec/v1/nas_options.proto` is a
 byte-identical copy of the contract committed in nas-codec (commit
@@ -30,9 +30,9 @@ the real schema structure, not by a name heuristic:
 
 | Role | Count |
 |---|---:|
-| `HEADER` | 196 |
+| `HEADER` | 195 |
 | `SPARE_HALF_OCTET` | 46 |
-| `MANDATORY_IE` | 62 |
+| `MANDATORY_IE` | 63 |
 | `OPTIONAL_IE` | 365 |
 | decoder-only (independent `decoder_only` flag, no role) | 1 |
 | **Total** | **670** |
@@ -50,7 +50,7 @@ The 365 `OPTIONAL_IE` fields are 362 optional and 3 conditional occurrences.
   `EXTENDED_PROTOCOL_DISCRIMINATOR_5GMM` (0x7E);
 - selector term 2: `security_header_type` in the four protected values 1..4;
 - opaque payload: `plain_5gs_nas_message`, mandatory non-IEI bytes field,
-  boundary `TO_ENVELOPE_END`, 3..65535 octets.
+  boundary `TO_ENVELOPE_END`, 2..65535 octets. The two-octet minimum preserves the TS 38.509 Test Mode Control exception.
 
 No message name, field-name convention or default `message_type_code` is used
 to find the selector or payload. Loading does not implement decryption, MAC/SQN
@@ -89,26 +89,30 @@ The existing public Decode/Encode API remains plain-message oriented. The
 Loader accepts the full 5GS DescriptorSet, but full-runtime Decode/Encode is not
 claimed by this phase.
 
-## Tests run locally
+## Validation evidence (2026-12-17)
 
-| Command | Result |
+| Check | Result |
 |---|---|
-| `go test ./...` (with `CA_NAS_DESCRIPTOR` pointing at the full ca-schemas DescriptorSet) | PASS |
-| `go test -race ./...` (with the same descriptor) | PASS |
-| `go vet ./...` | PASS |
-| `gofmt -l .` | no files |
-| `go test -run='^$' -fuzz=FuzzLoadDescriptor -fuzztime=10s` | PASS; 12,782 execs in the 10 s fuzz window, 46 interesting inputs |
+| nas-codec PR #6 workflow: build, vet, gofmt, `go test ./...`, race tests | **PASS**; run `49952631172`, head `e4060d18c2eb0e2d10463d3a13bf413302152a84` |
+| Controlled codec-probe harness `go test ./...` | **PASS**; Go 1.26.2 |
+| Full untrimmed ca-schemas DescriptorSet `Load(descriptor, LoadOptions{})` | **PASS**; 58 NAS messages, registry v5, no error offset |
+| Engine provenance | **PASS**; pinned/build/runtime commit all `e4060d18c2eb0e2d10463d3a13bf413302152a84`, clean worktree, expected module replacement |
+| Probe workflow | **PASS**; one-off validation run `49953687204`, checkout head `f9d5b432706f24acf2add0639def3c4e4de889fc` |
+| ca-schemas NAS schema validation | **PASS**; run `49952486990` |
+| Full-descriptor Decode/Encode, rule execution and security runtime | **NOT_RUN**; outside Phase 2-B |
 
-The full-descriptor test is `TestPhase2BFullDescriptorLoad`. When
-`CA_NAS_DESCRIPTOR` is absent it is reported as skipped, not PASS.
+The full-descriptor Load used descriptor SHA-256
+`b04b04b47ac4d574c8d116785ce32520f4c3904841f53a6343b6dddb943a2007`
+(1,241,029 bytes). The one-off probe workflow was removed after the result was
+captured; it is not a permanent cross-repository CI dependency. The regular
+nas-codec and ca-schemas workflows remain separate.
 
 ## Not executed
 
-- No `workflow_dispatch` engine run was needed. The `pull_request` workflow run
-  `49767296502` and the `push` workflow run `49765689414` both completed
-  SUCCESS for the implementation commit
-  `777de33fb857899ee10fb528adbe677435d64dc6`. This docs-only evidence update
-  does not change code; its own run is reported with the PR.
+- Full-descriptor Decode/Encode/Round-trip Runtime, Rule Interpreter,
+  Presence/Readiness Runtime, security runtime and inner plain-NAS dispatch.
+- OpenAMSM C-oracle comparison: no independent golden vector was provisioned.
+- Runtime execution of every rule and message-level IE repetition semantics.
 - `go test` against an unprovisioned external C/OpenAMSM oracle: NOT_RUN.
 - Security runtime, Wire Decode/Encode Runtime and Phase 2-C/D/E tests: out of
   scope, not RUN.

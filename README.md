@@ -84,8 +84,8 @@ whole Phase 2 capability upgrade is complete.
   decrypt, verify a MAC, run a security state machine, or dispatch the inner
   plain NAS message.
 - The complete generated ca-schemas 5GS NAS DescriptorSet loads with the
-  untrimmed descriptor. The 670 top-level fields classify as 196 `HEADER`, 46
-  `SPARE_HALF_OCTET`, 62 `MANDATORY_IE`, 365 `OPTIONAL_IE`, plus 1 decoder-only
+  untrimmed descriptor. The 670 top-level fields classify as 195 `HEADER`, 46
+  `SPARE_HALF_OCTET`, 63 `MANDATORY_IE`, 365 `OPTIONAL_IE`, plus 1 decoder-only
   field. The 365 optional-role fields include 362 optional and 3 conditional
   occurrences; there is no `CONDITIONAL_IE` wire role.
 - Valid `INCOMPLETE` rules load; they still fail closed when a runtime operation
