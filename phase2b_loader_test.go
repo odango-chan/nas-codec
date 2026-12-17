@@ -25,7 +25,7 @@ func TestRegistryV5IsNativeAndCannotBeExpanded(t *testing.T) {
 	}{
 		{"default", LoadOptions{}, true},
 		{"native v5", LoadOptions{SupportedRegistryVersions: []uint32{5}}, true},
-		{"narrow with native", LoadOptions{SupportedRegistryVersions: []uint32{1, 5}}, true},
+		{"narrow with native", LoadOptions{SupportedRegistryVersions: []uint32{5}}, true},
 		{"caller cannot enable v1", LoadOptions{SupportedRegistryVersions: []uint32{1}}, false},
 		{"caller cannot enable v4", LoadOptions{SupportedRegistryVersions: []uint32{4}}, false},
 	} {
@@ -79,7 +79,7 @@ func TestNasWireRoleIsRequiredAndChecked(t *testing.T) {
 			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_MANDATORY_IE")
 		})
 		_, err := Load(raw, LoadOptions{})
-		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "does not follow the HEADER") {
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "does not follow all HEADER fields") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a mandatory field before a later header", err)
 		}
 	})

@@ -79,6 +79,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 
 		switch f.Meta.WireRole {
 		case wireRoleHeader:
+			if f.Meta.IEI != nil && f.Meta.Presence == presenceMandatory {
+				return nil, newError(ErrUnsupportedFormat, "mandatory IEI field %s is not supported", f.Desc.FullName())
+			}
 			if f.Meta.IEI != nil || f.Meta.Presence != presenceMandatory || f.Meta.Format != ieFormatV {
 				return nil, newError(ErrInvalidDescriptor, "HEADER field %s must be mandatory non-IEI V", f.Desc.FullName())
 			}
@@ -93,6 +96,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			}
 			mt.Spare = append(mt.Spare, f)
 		case wireRoleMandatoryIE:
+			if f.Meta.IEI != nil && f.Meta.Presence == presenceMandatory {
+				return nil, newError(ErrUnsupportedFormat, "mandatory IEI field %s is not supported", f.Desc.FullName())
+			}
 			if f.Meta.IEI != nil || f.Meta.Presence != presenceMandatory {
 				return nil, newError(ErrInvalidDescriptor, "MANDATORY_IE field %s must be mandatory and have no IEI", f.Desc.FullName())
 			}
@@ -110,6 +116,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 				return nil, newError(ErrInvalidDescriptor, "MANDATORY_IE field %s has unsupported format %d", f.Desc.FullName(), f.Meta.Format)
 			}
 		case wireRoleOptionalIE:
+			if f.Meta.IEI != nil && f.Meta.Presence == presenceMandatory {
+				return nil, newError(ErrUnsupportedFormat, "mandatory IEI field %s is not supported", f.Desc.FullName())
+			}
 			if f.Meta.Format == ieFormatError || f.Meta.Format == ieFormatUnspecified || f.Meta.IEI == nil {
 				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s must declare an IEI and supported format", f.Desc.FullName())
 			}
@@ -235,18 +244,18 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 	if err := validatePartEncodingOrder(mt); err != nil {
 		return nil, err
 	}
+	if err := s.validateMessageLayout(mt); err != nil {
+		return nil, err
+	}
 	if err := s.buildHeaderLayout(mt); err != nil {
 		return nil, err
 	}
-	// The security envelope's opaque payload is variable-width and is not
-	// interpreted by the plain NAS V-block layout builder.
+	// Non-dispatchable wrappers may carry a variable opaque mandatory payload;
+	// their payload is not interpreted by the plain NAS V-block layout builder.
 	if mt.Dispatchable && mt.Envelope == nil {
 		if err := s.buildMandatoryLayout(mt); err != nil {
 			return nil, err
 		}
-	}
-	if err := s.validateMessageLayout(mt); err != nil {
-		return nil, err
 	}
 
 	// Register the EPD group. Messages sharing an EPD must agree on the selector
@@ -893,6 +902,10 @@ func (s *Schema) buildFieldPlan(md protoreflect.MessageDescriptor) error {
 	if _, ok := s.fieldsByMessage[md.FullName()]; ok {
 		return nil
 	}
+	_, isNASMessage, err := decodeOption(md.Options(), s.exts.message)
+	if err != nil {
+		return err
+	}
 	fields := md.Fields()
 	plan := make([]*Field, 0, fields.Len())
 	byName := map[protoreflect.Name]*Field{}
@@ -908,6 +921,9 @@ func (s *Schema) buildFieldPlan(md protoreflect.MessageDescriptor) error {
 			if err != nil {
 				return err
 			}
+		}
+		if fm.WireRole != wireRoleUnspecified && !isNASMessage {
+			return newError(ErrInvalidDescriptor, "wire_role is only valid on fields of a nas_message; found %s.%s", md.FullName(), fd.Name())
 		}
 		field := &Field{Desc: fd, Meta: fm}
 		if err := s.resolveFieldRules(field); err != nil {

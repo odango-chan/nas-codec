@@ -236,7 +236,11 @@ func (s *Schema) validateFieldRef(ruleID string, found referencedField, contexts
 		return nil
 	}
 	if len(contexts) == 0 {
-		return newError(ErrInvalidDescriptor, "rule %q %s has an unqualified field reference but no owner context", ruleID, found.label)
+		// An unqualified reference in an unreferenced rule has no owner scope
+		// to validate yet. Defer it until a message applies the rule; explicit
+		// references and references with known owner contexts are still checked
+		// eagerly at Load.
+		return nil
 	}
 	for _, ctx := range contexts {
 		md, err := s.resolveMessage(string(ctx))
