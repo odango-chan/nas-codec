@@ -119,8 +119,8 @@ declaration outside this set fails closed when an operation needs it, with
 | Message dispatch | EPD group + message-type selector derived from header metadata; selector offset derived from the bit/octet header layout; non-dispatchable messages (no message type) are indexed but excluded from the EPD dispatch groups. |
 | Mandatory header | Fields through and including the message-type selector, with positions from `bit_octet`/`bit_msb`/`bit_width` or fixed octet widths; two half-octet fields may share one octet in either declaration order; the fixed header must be contiguous and octet-aligned. |
 | Mandatory imperative part | No-IEI mandatory fields after the selector and before the optional IEI part: a leading V block (fixed-width scalar, bytes or message-typed values, including shared half octets), then LV or LV-E fields for message-typed, bytes, string and fixed-width scalar values. |
-| Presence classification | IEI-bearing fields with explicit optional or conditional presence are indexed as the IEI part; mandatory non-IEI fields are classified by the selector boundary. Mandatory IEI occurrences are rejected at Load. Every wire-positioned field needs a unique `encoding_order`. |
-| IE framing | V (fixed header or mandatory V block), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. |
+| Presence classification | IEI-bearing fields with explicit optional or conditional presence are indexed as the IEI part; mandatory non-IEI fields are classified by the selector boundary. Mandatory IEI occurrences are rejected at Load. A repeated ProtoBuf list field is indexed as a sequence of occurrences; its `repetition` metadata must agree with the list cardinality. Every wire-positioned field needs a unique `encoding_order`. |
+| IE framing | V (fixed header or mandatory V block), T (type-only optional/conditional occurrence with no value part), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. Every repeatable optional/conditional occurrence is reinterpreted per list element, preserving list order. |
 | Value layout | Field plan by `bit_octet`/`bit_msb`/`bit_width`, multi-octet bit fields, fixed bit regions, value ranges, optional byte fields with a known delegation boundary. |
 | Repeated lists in a value part | Element layout rule plus optional `count_source_field` / `ENCODED_ELEMENT_COUNT` count rule. |
 | Element layout steps | `FIELD`, `LENGTH_FIELD` (followed by `ONE_OF_VARIANT`), `ONE_OF_VARIANT` (sibling-field discriminator), `REPEATED_ELEMENT` (`ELEMENT_COUNT` or `CONTAINER_END`), `CONDITIONAL_BLOCK` (decode), `FIXED_OCTETS`, `END`. |
@@ -144,8 +144,8 @@ Declared but **not** executable in this engine build (fail closed):
 - Mandatory IEI occurrences (rejected at Load; the engine does not silently
   classify them as optional IEs).
 - Any rule with `readiness = NAS_RULE_READINESS_INCOMPLETE`.
-- IE format `T`; IEI-bearing `LV`/`LV-E` (the implemented `LV`/`LV-E` path is the
-  mandatory non-IEI imperative part); string-typed value-structure fields.
+- IEI-bearing `LV`/`LV-E` (the implemented `LV`/`LV-E` path is the mandatory
+  non-IEI imperative part); string-typed value-structure fields.
 
 `NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT` rules are executable only when the
 caller supplies the declared `context_key` in `DecodeOptions.Context` /

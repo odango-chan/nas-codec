@@ -7,14 +7,15 @@ import (
 
 // FuzzLoadDescriptor exercises the Loader with every committed synthetic
 // DescriptorSet and bounded mutations. The fixtures cover the basic example,
-// the envelope/framing wrapper and the container/rule-registry shapes. Load is
-// required to reject malformed inputs without panicking; it must never infer
-// wire roles or coordinates.
+// the envelope/framing wrapper, the container/rule-registry shapes and the
+// Phase 2-C type-only/repeated-IE shape. Load is required to reject malformed
+// inputs without panicking; it must never infer wire roles or coordinates.
 func FuzzLoadDescriptor(f *testing.F) {
 	for _, path := range []string{
 		fixtureDescriptorSetPath,
 		framingDescriptorSetPath,
 		containerFixtureDescriptorSetPath,
+		wireFixtureDescriptorPath,
 	} {
 		data, err := os.ReadFile(path)
 		if err != nil {

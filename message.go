@@ -134,6 +134,16 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			if f.Meta.Format == ieFormatError || f.Meta.Format == ieFormatUnspecified || f.Meta.IEI == nil {
 				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s must declare an IEI and supported format", f.Desc.FullName())
 			}
+			if f.Desc.Kind() != protoreflect.MessageKind {
+				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s must be message-typed", f.Desc.FullName())
+			}
+			if f.Desc.IsList() {
+				if f.Meta.Repetition != repetitionRepeated && f.Meta.Repetition != repetitionRepeatedRequired {
+					return nil, newError(ErrInvalidDescriptor, "repeated OPTIONAL_IE field %s must declare repeated repetition", f.Desc.FullName())
+				}
+			} else if f.Meta.Repetition == repetitionRepeated || f.Meta.Repetition == repetitionRepeatedRequired {
+				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s declares repeated repetition but is not a ProtoBuf repeated field", f.Desc.FullName())
+			}
 			if err := validateOptionalIEFormat(f); err != nil {
 				return nil, err
 			}
@@ -315,6 +325,27 @@ func validateOptionalIEFormat(f *Field) error {
 	}
 	if f.Meta.IEIWidthBits != nil && *f.Meta.IEIWidthBits == 4 && f.Meta.Format != ieFormatTV {
 		return newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s declares a four-bit IEI but format %d is not TV", f.Desc.FullName(), f.Meta.Format)
+	}
+	if f.Meta.Format == ieFormatT {
+		// A type-only IE carries no value part. Its value message must therefore
+		// be empty, and any declared value length bounds must describe zero
+		// octets. This rejects a schema that would silently drop modelled
+		// fields on Encode or invent them on Decode.
+		if f.Meta.IEIWidthBits != nil && *f.Meta.IEIWidthBits != 8 {
+			return newError(ErrInvalidDescriptor, "type-only IE %s must use an 8-bit IEI", f.Desc.FullName())
+		}
+		if f.Meta.LengthIndicator != lengthIndicatorNone {
+			return newError(ErrInvalidDescriptor, "type-only IE %s must declare no length indicator", f.Desc.FullName())
+		}
+		if f.Desc.Kind() != protoreflect.MessageKind || f.Desc.Message().Fields().Len() != 0 {
+			return newError(ErrInvalidDescriptor, "type-only IE %s must have an empty message value structure", f.Desc.FullName())
+		}
+		if f.Meta.ValueMinOctets != nil && *f.Meta.ValueMinOctets != 0 {
+			return newError(ErrInvalidDescriptor, "type-only IE %s declares a minimum value length", f.Desc.FullName())
+		}
+		if f.Meta.ValueMaxOctets != nil && *f.Meta.ValueMaxOctets != 0 {
+			return newError(ErrInvalidDescriptor, "type-only IE %s declares a maximum value length", f.Desc.FullName())
+		}
 	}
 	return nil
 }

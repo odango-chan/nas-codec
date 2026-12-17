@@ -52,34 +52,58 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 	out = append(out, mandatory...)
 
 	for _, f := range mt.ieFields {
+		if f.Desc.IsList() {
+			// A repeatable IE is one occurrence per list element. Every
+			// occurrence is framed by the same IEI; the list order is the wire
+			// order and is preserved by Decode and Encode.
+			list := m.Get(f.Desc).List()
+			for i := 0; i < list.Len(); i++ {
+				framed, err := s.encodeIEOccurrence(f, m, list.Get(i).Message(), ctx)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, framed...)
+			}
+			continue
+		}
 		if !fieldIsPresent(m, f.Desc) {
 			// An absent IE needs no inclusion decision and therefore no
 			// caller context.
 			continue
 		}
-		if err := s.checkEncodeCondition(f, m, ctx); err != nil {
-			return nil, err
-		}
-		if f.Desc.Kind() != protoreflect.MessageKind {
-			return nil, &Error{Code: ErrUnsupportedFormat, Field: string(f.Desc.Name()), Offset: -1,
-				Message: "a NAS information element occurrence must be a message-typed field"}
-		}
-		if err := s.checkIEExecutable(f.Desc.Message()); err != nil {
-			return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
-		}
-		value, err := s.encodeMessageValue(f.Desc.Message(), m.Get(f.Desc).Message())
-		if err != nil {
-			return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
-		}
-		if err := validateValueOctets(f, len(value)); err != nil {
-			return nil, err
-		}
-		out, err = appendIEFrame(out, f, value)
+		framed, err := s.encodeIEOccurrence(f, m, m.Get(f.Desc).Message(), ctx)
 		if err != nil {
 			return nil, err
 		}
+		out = append(out, framed...)
 	}
 	return out, nil
+}
+
+// encodeIEOccurrence performs the inclusion check and framing of one IE
+// occurrence. The inclusion condition is evaluated against the containing NAS
+// message (outer), while the value structure is the occurrence message
+// (element). A repeated IE therefore still evaluates conditions against the
+// message that declares the IE field, not against an element.
+func (s *Schema) encodeIEOccurrence(f *Field, outer, element protoreflect.Message, ctx *evalContext) ([]byte, error) {
+	if err := s.checkEncodeCondition(f, outer, ctx); err != nil {
+		return nil, err
+	}
+	if f.Desc.Kind() != protoreflect.MessageKind {
+		return nil, &Error{Code: ErrUnsupportedFormat, Field: string(f.Desc.Name()), Offset: -1,
+			Message: "a NAS information element occurrence must be a message-typed field"}
+	}
+	if err := s.checkIEExecutable(f.Desc.Message()); err != nil {
+		return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
+	}
+	value, err := s.encodeMessageValue(f.Desc.Message(), element)
+	if err != nil {
+		return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
+	}
+	if err := validateValueOctets(f, len(value)); err != nil {
+		return nil, err
+	}
+	return appendIEFrame(nil, f, value)
 }
 
 // encodeHeader writes the fixed mandatory V header through the derived bit
@@ -391,6 +415,17 @@ func appendIEFrame(out []byte, f *Field, value []byte) ([]byte, error) {
 		width = int(*f.Meta.IEIWidthBits)
 	}
 	switch f.Meta.Format {
+	case ieFormatT:
+		if width != 8 {
+			return nil, &Error{Code: ErrUnsupportedFormat, Field: string(f.Desc.Name()), Offset: -1,
+				Message: "a type-only IE requires an 8-bit IEI"}
+		}
+		if len(value) != 0 {
+			return nil, &Error{Code: ErrInvalidMessage, Field: string(f.Desc.Name()), Offset: -1,
+				Message: "a type-only IE cannot carry a value part"}
+		}
+		out = append(out, iei)
+		return out, nil
 	case ieFormatTV:
 		if width == 4 {
 			if len(value) != 1 {

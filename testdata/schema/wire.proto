@@ -1,0 +1,212 @@
+// Synthetic Phase 2-C wire fixture for nas-codec.
+//
+// This file is ORIGINAL, synthetic test material. It is not a 3GPP schema, it
+// does not describe a real NAS message and it makes no conformance claim. It
+// exists to exercise generic wire paths that the full ca-schemas descriptor
+// does not currently use:
+//
+//   - a type-only (T) optional information element that carries no value part;
+//   - a repeated TLV information element whose occurrences are ProtoBuf list
+//     elements and whose wire order is significant;
+//   - a non-repeatable TLV information element for the duplicate-IEI error;
+//   - a conditional type-only information element gated by caller context.
+//
+// The value messages are deliberately empty (for T) or contain one bit field
+// (for TLV). Nothing here is derived from a real NAS capture.
+
+syntax = "proto3";
+
+package nascodec.test.wire.v1;
+
+import "nascodec/v1/nas_options.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "1.0.0"
+  specification: "Synthetic Phase 2-C wire schema for nas-codec (non-normative)"
+  schema_identity: "nascodec.test.wire.v1.wire"
+  field_number_policy: "field numbers are a stable ABI namespace"
+  iei_mapping_policy: "IEIs live only in the field option (nas).iei"
+  rules_registry_version: 5
+  rules_registry_description: "Rules used by the synthetic Phase 2-C wire fixture."
+
+  rules {
+    id: "R-WIRE-CONDITIONAL-T"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-C wire fixture, not a specification"
+    summary: "The conditional type-only IE is present only when the caller declares it."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    readiness_note: "The key is caller-supplied; a missing key must fail closed."
+    condition {
+      context_description: "Caller decision: include the conditional type-only IE."
+      bindings {
+        field {
+          message: "nascodec.test.wire.v1.WireMessage"
+          field: "conditional_type_only"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "wire_conditional_type_only"
+          }
+        }
+      }
+    }
+  }
+};
+
+enum WireEpd {
+  WIRE_EPD_UNSPECIFIED = 0;
+  WIRE_EPD_SYNTHETIC = 0x7D;
+}
+
+enum WireMessageType {
+  WIRE_MESSAGE_TYPE_UNSPECIFIED = 0;
+  WIRE_MESSAGE_TYPE_SAMPLE = 0x81;
+}
+
+message WireMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC WIRE T AND REPEATED-IE MESSAGE"
+    specification: "Synthetic Phase 2-C wire schema for nas-codec (non-normative)"
+    clause: "synthetic.wire.1"
+    message_type_code: 0x81
+    extended_protocol_discriminator: 0x7D
+    direction: "network to UE"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 4
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  WireEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  WireMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  WireEmptyValue type_only = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x71
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_T
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_NONE
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  repeated WireValue repeated_ie = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    iei: 0x72
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  WireValue single_ie = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    iei: 0x73
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  WireEmptyValue conditional_type_only = 8 [(nascodec.v1.nas) = {
+    encoding_order: 8
+    iei: 0x74
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_T
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_NONE
+    condition_rule_id: "R-WIRE-CONDITIONAL-T"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message WireEmptyValue {
+  option (nascodec.v1.nas_ie) = {
+    name: "SYNTHETIC TYPE-ONLY IE"
+    specification: "Synthetic Phase 2-C wire schema for nas-codec (non-normative)"
+    clause: "synthetic.wire.2"
+    value_min_octets: 0
+    value_max_octets: 0
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+}
+
+message WireValue {
+  option (nascodec.v1.nas_ie) = {
+    name: "SYNTHETIC SINGLE-OCTET VALUE IE"
+    specification: "Synthetic Phase 2-C wire schema for nas-codec (non-normative)"
+    clause: "synthetic.wire.3"
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  };
+
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
