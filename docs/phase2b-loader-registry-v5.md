@@ -100,12 +100,11 @@ claimed by this phase.
 
 | Check | Result |
 |---|---|
-| nas-codec PR #6 workflow: build, vet, gofmt, `go test ./...`, race tests | **PASS**; run `49952631172`, head `e4060d18c2eb0e2d10463d3a13bf413302152a84` |
-| Controlled codec-probe harness `go test ./...` | **PASS**; Go 1.26.2 |
-| Full untrimmed ca-schemas DescriptorSet `Load(descriptor, LoadOptions{})` | **PASS**; 58 NAS messages, registry v5, no error offset |
-| Engine provenance | **PASS**; pinned/build/runtime commit all `e4060d18c2eb0e2d10463d3a13bf413302152a84`, clean worktree, expected module replacement |
-| Probe workflow | **PASS**; one-off validation run `49953687204`, checkout head `f9d5b432706f24acf2add0639def3c4e4de889fc` |
-| ca-schemas NAS schema validation | **PASS**; run `49952486990` |
+| Local `go build ./...`, `go vet ./...`, `gofmt -l .` | **PASS**; Go 1.26.6, no format output |
+| Local `go test -count=1 ./...` and `go test -count=1 -race ./...` | **PASS**; includes both full-descriptor tests when their paths are provisioned |
+| Full untrimmed ca-schemas DescriptorSet `Load(descriptor, LoadOptions{})` | **PASS locally**; descriptor SHA-256 `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`, 58 NAS messages, registry v5, no error offset |
+| Local `FuzzLoadDescriptor` run (10 s) | **PASS**; 220,414 executions, 123 baseline inputs, 0 crashes |
+| GitHub Actions for this final head | **Reported separately after the commit is pushed**; this table does not turn a local run or an old run into CI evidence |
 | Full-descriptor Decode/Encode, rule execution and security runtime | **NOT_RUN**; outside Phase 2-B |
 
 The previous full-descriptor Load recorded run `49953687204` used descriptor
