@@ -375,55 +375,6 @@ func fieldNames(fields []*Field) []string {
 	return out
 }
 
-func mutateFixtureFieldOption(t *testing.T, base *Schema, messageName, fieldName string, mutate func(meta protoreflect.Message)) []byte {
-	t.Helper()
-	set := &descriptorpb.FileDescriptorSet{}
-	if err := proto.Unmarshal(fixtureBytes(t), set); err != nil {
-		t.Fatalf("unmarshal fixture: %v", err)
-	}
-	var file *descriptorpb.FileDescriptorProto
-	for _, f := range set.File {
-		if f.GetName() == "testdata/schema/example.proto" {
-			file = f
-			break
-		}
-	}
-	if file == nil {
-		t.Fatal("fixture schema file is missing")
-	}
-	msg := findDescriptorProto(t, file.MessageType, messageName)
-	var field *descriptorpb.FieldDescriptorProto
-	for _, fd := range msg.Field {
-		if fd.GetName() == fieldName {
-			field = fd
-			break
-		}
-	}
-	if field == nil {
-		t.Fatalf("fixture field %s.%s is missing", messageName, fieldName)
-	}
-	meta, ok, err := decodeOption(field.GetOptions(), base.exts.field)
-	if err != nil || !ok {
-		t.Fatalf("decode field option: found=%v err=%v", ok, err)
-	}
-	mutate(meta)
-	payload, err := proto.Marshal(meta.Interface())
-	if err != nil {
-		t.Fatalf("marshal modified field option: %v", err)
-	}
-	unknown := field.GetOptions().ProtoReflect().GetUnknown()
-	unknown, err = replaceExtension(unknown, protowire.Number(base.exts.field.Number()), payload)
-	if err != nil {
-		t.Fatalf("replace field option: %v", err)
-	}
-	field.GetOptions().ProtoReflect().SetUnknown(unknown)
-	raw, err := proto.Marshal(set)
-	if err != nil {
-		t.Fatalf("marshal modified descriptor set: %v", err)
-	}
-	return raw
-}
-
 func mutateFixtureMessageOption(t *testing.T, base *Schema, messageName string, ext protoreflect.ExtensionDescriptor, mutate func(meta protoreflect.Message)) []byte {
 	t.Helper()
 	set := &descriptorpb.FileDescriptorSet{}
