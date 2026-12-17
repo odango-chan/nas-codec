@@ -327,7 +327,7 @@ func validatePartEncodingOrder(mt *MessageType) error {
 // a non-dispatchable message (the opaque payload of an outer wrapper). It is
 // kept in the header layout but is not part of the fixed header prefix.
 func (s *Schema) buildHeaderLayout(mt *MessageType) error {
-	layouts, octets, err := deriveFixedLayout(mt.Desc, mt.Header, 0, !mt.Dispatchable, "mandatory header")
+	layouts, octets, err := deriveFixedLayout(mt.Desc, mt.Header, 0, mt.Selector == nil, "mandatory header")
 	if err != nil {
 		return err
 	}
