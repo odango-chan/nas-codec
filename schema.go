@@ -102,8 +102,8 @@ type extSet struct {
 
 // MessageType is one NAS message descriptor with its decoded metadata.
 type MessageType struct {
-	Desc   protoreflect.MessageDescriptor
-	Meta   MessageMeta
+	Desc     protoreflect.MessageDescriptor
+	Meta     MessageMeta
 	Wire     *WireMeta
 	Envelope *EnvelopeMeta
 	Fields   []*Field

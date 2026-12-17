@@ -1,8 +1,8 @@
 package nascodec
 
 import (
-	"sort"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"sort"
 )
 
 // validateRuleRegistryReferences validates the structured references carried by

@@ -227,7 +227,7 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			}
 		}
 	}
-		if mt.Envelope != nil {
+	if mt.Envelope != nil {
 		if err := s.validateEnvelope(mt); err != nil {
 			return nil, err
 		}
