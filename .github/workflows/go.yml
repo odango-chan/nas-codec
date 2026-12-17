@@ -49,6 +49,7 @@ jobs:
         run: go vet ./...
       - name: Format check
         run: |
+          gofmt -d message.go rule_validation.go schema.go
           unformatted="$(gofmt -l .)"
           if [ -n "${unformatted}" ]; then
             echo "unformatted Go files:"
