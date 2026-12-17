@@ -521,7 +521,7 @@ message SecurityWrapperMessage {
     value_min_octets: 2
     value_max_octets: 8
     repetition: NAS_IE_REPETITION_NOT_REPEATED
-    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 }
 
