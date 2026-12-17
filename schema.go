@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -79,6 +80,7 @@ type Schema struct {
 	epdGroups map[uint32]*epdGroup
 	ieMeta    map[protoreflect.FullName]*IEMeta
 	wireMeta  map[protoreflect.FullName]*WireMeta
+	envMeta   map[protoreflect.FullName]*EnvelopeMeta
 
 	ieRuleCache map[protoreflect.FullName][]*Rule
 
@@ -90,23 +92,28 @@ type Schema struct {
 }
 
 type extSet struct {
-	file    protoreflect.ExtensionDescriptor
-	message protoreflect.ExtensionDescriptor
-	ie      protoreflect.ExtensionDescriptor
-	wire    protoreflect.ExtensionDescriptor
-	field   protoreflect.ExtensionDescriptor
+	file     protoreflect.ExtensionDescriptor
+	message  protoreflect.ExtensionDescriptor
+	ie       protoreflect.ExtensionDescriptor
+	wire     protoreflect.ExtensionDescriptor
+	envelope protoreflect.ExtensionDescriptor
+	field    protoreflect.ExtensionDescriptor
 }
 
 // MessageType is one NAS message descriptor with its decoded metadata.
 type MessageType struct {
 	Desc   protoreflect.MessageDescriptor
 	Meta   MessageMeta
-	Wire   *WireMeta
-	Fields []*Field
+	Wire     *WireMeta
+	Envelope *EnvelopeMeta
+	Fields   []*Field
 	// Header contains mandatory, non-IEI fields with format V: the fixed header
 	// whose field positions are declared by bit coordinates or fixed octet
 	// widths. The message-type selector, when present, is one of these fields.
 	Header []*Field
+	// Spare contains explicit four-bit spare fields, regardless of whether
+	// their position belongs to the fixed header or mandatory imperative part.
+	Spare []*Field
 	// Mandatory contains the mandatory imperative part of a dispatchable
 	// message: every mandatory non-IEI field after the message-type selector,
 	// whether its format is V, LV or LV-E. They are encoded after the fixed
@@ -193,6 +200,7 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 		epdGroups:       map[uint32]*epdGroup{},
 		ieMeta:          map[protoreflect.FullName]*IEMeta{},
 		wireMeta:        map[protoreflect.FullName]*WireMeta{},
+		envMeta:         map[protoreflect.FullName]*EnvelopeMeta{},
 		ieRuleCache:     map[protoreflect.FullName][]*Rule{},
 		fieldsByMessage: map[protoreflect.FullName][]*Field{},
 		fieldByName:     map[protoreflect.FullName]map[protoreflect.Name]*Field{},
@@ -216,6 +224,9 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 	if err := s.buildMessages(); err != nil {
 		return nil, err
 	}
+	if err := s.validateRuleReferences(); err != nil {
+		return nil, err
+	}
 	if err := s.prewarmRuleCaches(); err != nil {
 		return nil, err
 	}
@@ -234,8 +245,7 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 func (s *Schema) prewarmRuleCaches() error {
 	var walk func(messages protoreflect.MessageDescriptors) error
 	walk = func(messages protoreflect.MessageDescriptors) error {
-		for i := 0; i < messages.Len(); i++ {
-			message := messages.Get(i)
+		for _, message := range sortedMessages(messages) {
 			if _, err := s.ieRules(message); err != nil {
 				return err
 			}
@@ -298,6 +308,7 @@ func (s *Schema) allFiles() []protoreflect.FileDescriptor {
 		files = append(files, fd)
 		return true
 	})
+	sort.Slice(files, func(i, j int) bool { return files[i].Path() < files[j].Path() })
 	return files
 }
 
@@ -324,6 +335,9 @@ func (s *Schema) resolveExtensions() error {
 		return err
 	}
 	if s.exts.wire, err = find("nascodec.v1.nas_wire"); err != nil {
+		return err
+	}
+	if s.exts.envelope, err = find("nascodec.v1.nas_envelope"); err != nil {
 		return err
 	}
 	if s.exts.field, err = find("nascodec.v1.nas"); err != nil {
@@ -430,7 +444,12 @@ func (s *Schema) loadRuleRegistry() error {
 	// The registry travels in the file option of the schema files; locate the
 	// file(s) that carry rules rather than relying on a hard-coded path.
 	decoded := 0
+	paths := make([]string, 0, len(s.filesMeta))
 	for path := range s.filesMeta {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
 		fd, err := s.files.FindFileByPath(path)
 		if err != nil {
 			return newError(ErrInvalidDescriptor, "cannot resolve file %q: %v", path, err)
@@ -476,8 +495,7 @@ func (s *Schema) loadRuleRegistry() error {
 func (s *Schema) scanDescriptors() error {
 	var walk func(msgs protoreflect.MessageDescriptors) error
 	walk = func(msgs protoreflect.MessageDescriptors) error {
-		for i := 0; i < msgs.Len(); i++ {
-			md := msgs.Get(i)
+		for _, md := range sortedMessages(msgs) {
 			if md.Options() != nil {
 				if meta, ok, err := decodeOption(md.Options(), s.exts.ie); err != nil {
 					return err
@@ -499,8 +517,21 @@ func (s *Schema) scanDescriptors() error {
 					copied := wm
 					s.wireMeta[md.FullName()] = &copied
 				}
+				if meta, ok, err := decodeOption(md.Options(), s.exts.envelope); err != nil {
+					return err
+				} else if ok {
+					em, err := convertEnvelopeMeta(meta)
+					if err != nil {
+						return err
+					}
+					copied := em
+					s.envMeta[md.FullName()] = &copied
+				}
 			}
 			if err := s.buildFieldPlan(md); err != nil {
+				return err
+			}
+			if err := s.validateValueCoordinates(md); err != nil {
 				return err
 			}
 			if md.Messages().Len() > 0 {
@@ -522,8 +553,7 @@ func (s *Schema) scanDescriptors() error {
 func (s *Schema) buildMessages() error {
 	var walk func(msgs protoreflect.MessageDescriptors) error
 	walk = func(msgs protoreflect.MessageDescriptors) error {
-		for i := 0; i < msgs.Len(); i++ {
-			md := msgs.Get(i)
+		for _, md := range sortedMessages(msgs) {
 			meta, ok, err := decodeOption(md.Options(), s.exts.message)
 			if err != nil {
 				return err
@@ -559,4 +589,13 @@ func (s *Schema) buildMessages() error {
 		}
 	}
 	return nil
+}
+
+func sortedMessages(msgs protoreflect.MessageDescriptors) []protoreflect.MessageDescriptor {
+	out := make([]protoreflect.MessageDescriptor, 0, msgs.Len())
+	for i := 0; i < msgs.Len(); i++ {
+		out = append(out, msgs.Get(i))
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].FullName() < out[j].FullName() })
+	return out
 }

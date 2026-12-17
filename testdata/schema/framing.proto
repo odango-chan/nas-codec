@@ -122,6 +122,7 @@ message MandatoryLvMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   StructuralSecurityHeaderType security_header_type = 2 [(nascodec.v1.nas) = {
@@ -138,6 +139,7 @@ message MandatoryLvMessage {
     value_min: 0
     value_max: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   uint32 spare_half_octet = 3 [(nascodec.v1.nas) = {
@@ -154,6 +156,7 @@ message MandatoryLvMessage {
     value_min: 0
     value_max: 0
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_SPARE_HALF_OCTET
   }];
 
   StructuralMessageType message_type = 4 [(nascodec.v1.nas) = {
@@ -164,6 +167,7 @@ message MandatoryLvMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   uint32 ng_ksi = 5 [(nascodec.v1.nas) = {
@@ -180,6 +184,7 @@ message MandatoryLvMessage {
     value_min: 0
     value_max: 15
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
   }];
 
   uint32 spare_half_octet_2 = 6 [(nascodec.v1.nas) = {
@@ -196,6 +201,7 @@ message MandatoryLvMessage {
     value_min: 0
     value_max: 0
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_SPARE_HALF_OCTET
   }];
 
   LvPayload mandatory_lv = 7 [(nascodec.v1.nas) = {
@@ -207,6 +213,7 @@ message MandatoryLvMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
   }];
 
   LvePayload mandatory_lve = 8 [(nascodec.v1.nas) = {
@@ -218,6 +225,7 @@ message MandatoryLvMessage {
     value_min_octets: 2
     value_max_octets: 2
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
   }];
 
   optional OptionalValue optional_ie = 9 [(nascodec.v1.nas) = {
@@ -232,6 +240,7 @@ message MandatoryLvMessage {
     value_max_octets: 1
     condition_rule_id: "R-FRAMING-OPTIONAL-IE"
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
 }
 
@@ -259,6 +268,7 @@ message HighFirstMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   uint32 high_half = 2 [(nascodec.v1.nas) = {
@@ -275,6 +285,7 @@ message HighFirstMessage {
     value_min: 0
     value_max: 15
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   uint32 low_half = 3 [(nascodec.v1.nas) = {
@@ -291,6 +302,7 @@ message HighFirstMessage {
     value_min: 0
     value_max: 15
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   StructuralMessageType message_type = 4 [(nascodec.v1.nas) = {
@@ -301,6 +313,7 @@ message HighFirstMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 }
 
@@ -328,6 +341,7 @@ message MandatoryVMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   StructuralSecurityHeaderType security_header_type = 2 [(nascodec.v1.nas) = {
@@ -344,6 +358,7 @@ message MandatoryVMessage {
     value_min: 0
     value_max: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   uint32 spare_half_octet = 3 [(nascodec.v1.nas) = {
@@ -360,6 +375,7 @@ message MandatoryVMessage {
     value_min: 0
     value_max: 0
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_SPARE_HALF_OCTET
   }];
 
   StructuralMessageType message_type = 4 [(nascodec.v1.nas) = {
@@ -370,6 +386,7 @@ message MandatoryVMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   HalfValue high_half = 5 [(nascodec.v1.nas) = {
@@ -384,6 +401,7 @@ message MandatoryVMessage {
     bit_msb: 8
     bit_width: 4
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
   }];
 
   HalfValue low_half = 6 [(nascodec.v1.nas) = {
@@ -398,6 +416,7 @@ message MandatoryVMessage {
     bit_msb: 4
     bit_width: 4
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
   }];
 
   FullVValue full_value = 7 [(nascodec.v1.nas) = {
@@ -408,6 +427,7 @@ message MandatoryVMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
   }];
 }
 
@@ -434,6 +454,7 @@ message SecurityWrapperMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   StructuralSecurityHeaderType security_header_type = 2 [(nascodec.v1.nas) = {
@@ -450,6 +471,7 @@ message SecurityWrapperMessage {
     value_min: 0
     value_max: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   uint32 spare_half_octet = 3 [(nascodec.v1.nas) = {
@@ -466,6 +488,7 @@ message SecurityWrapperMessage {
     value_min: 0
     value_max: 0
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_SPARE_HALF_OCTET
   }];
 
   bytes message_authentication_code = 4 [(nascodec.v1.nas) = {
@@ -476,6 +499,7 @@ message SecurityWrapperMessage {
     value_min_octets: 4
     value_max_octets: 4
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   uint32 sequence_number = 5 [(nascodec.v1.nas) = {
@@ -486,6 +510,7 @@ message SecurityWrapperMessage {
     value_min_octets: 1
     value_max_octets: 1
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   bytes plain_payload = 6 [(nascodec.v1.nas) = {
@@ -496,6 +521,7 @@ message SecurityWrapperMessage {
     value_min_octets: 2
     value_max_octets: 8
     repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
   }];
 }
 

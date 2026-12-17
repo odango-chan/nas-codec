@@ -7,7 +7,7 @@ imports it describes both a protocol model (its messages and enums) and the NAS
 wire facts that Protocol Buffers itself cannot express.
 
 The contract is versioned with its package path (`nascodec.v1`). Extension
-numbers 52210–52214 are stable:
+numbers 52210–52215 are stable:
 
 | Extension | Extends | Payload |
 |---|---|---|
@@ -15,6 +15,7 @@ numbers 52210–52214 are stable:
 | `nascodec.v1.nas_message` | `google.protobuf.MessageOptions` | `NasMessageMetadata`: message name, EPD, message type, direction, IE counts. |
 | `nascodec.v1.nas_ie` | `google.protobuf.MessageOptions` | `NasIeMetadata`: IE value-structure metadata. |
 | `nascodec.v1.nas_wire` | `google.protobuf.MessageOptions` | `NasMessageWireMetadata`: fixed bit regions, value width, value layout rule. |
+| `nascodec.v1.nas_envelope` | `google.protobuf.MessageOptions` | `NasEnvelopeMetadata`: explicit envelope role, composite selector, opaque-payload boundary. |
 | `nascodec.v1.nas` | `google.protobuf.FieldOptions` | `NasFieldMetadata`: IEI/format/presence, bit coordinates, rules and references. |
 
 ## What a schema must declare
@@ -23,29 +24,70 @@ numbers 52210–52214 are stable:
   It must set `schema_version`, `rules_registry_version` and, for every rule
   referenced by a `*_rule_id` option, a matching `NasRuleDefinition` in `rules`.
   `schema_version` is the caller's own schema version; the engine does not pin
-  one. `rules_registry_version` identifies the rule-registry generation; this
-  engine build accepts **version 5 only**. It is unrelated to the `nascodec.v1`
-  contract namespace: `v1` in `nascodec.v1` names this options package, not a
-  rule-registry generation.
+  one. `rules_registry_version` must be `5` for the current Engine. The Engine
+  natively supports only v5 and does not keep a v1 compatibility interpreter.
 - One `(nascodec.v1.nas_message)` option per top-level NAS message, declaring its
   EPD and message type code. The message's mandatory header must contain an enum
   field whose enum declares that message type code; the engine derives the
-  message-type selector from that metadata. A message with no message type (a
-  wrapper or other outer message) omits `message_type_code`; it is loaded as a
-  non-dispatchable message and is not given an invented selector. Mandatory
-  non-IEI fields in and before the selector are header fields; mandatory
-  non-IEI fields after it form the mandatory imperative part.
-- Field presence must be explicit for every wire-positioned field. An
-  IEI-bearing field with `NAS_IE_PRESENCE_OPTIONAL` is an optional IE; one with
-  `NAS_IE_PRESENCE_CONDITIONAL` is a conditional IE and must declare its
-  condition rule. A mandatory IEI occurrence is a distinct wire role that this
-  engine build does not implement; Load rejects it instead of indexing it as an
-  optional IE. Every wire-positioned field must declare a unique
-  `encoding_order`.
+  message-type selector from that metadata. An explicit
+  `(nascodec.v1.nas_envelope)` message is the exception: it has no message-type
+  selector and must leave `message_type_code` at zero; its selector is the
+  explicit composite one in the envelope option.
 - `(nascodec.v1.nas_ie)` / `(nascodec.v1.nas_wire)` on information-element value
   messages and other value structures when their layout is not derived from the
   field plan.
 - `(nascodec.v1.nas)` on every header field, IE-carrying field and value field.
+- For every top-level field of a `nas_message`, an explicit `wire_role`:
+  `HEADER`, `SPARE_HALF_OCTET`, `MANDATORY_IE` or `OPTIONAL_IE`. A
+  `decoder_only` field must not declare a role. A top-level non-decoder field
+  without a role, or with `UNSPECIFIED`, is invalid. Fields of an IE value
+  structure must not declare a role.
+
+## Wire roles and coordinates
+
+`NasWireRole` is an explicit classification, not a hint:
+
+| Role | Meaning |
+|---|---|
+| `HEADER` | Mandatory V field of the NAS message header/outer header. |
+| `SPARE_HALF_OCTET` | Mandatory half-octet (four-bit) wire field. |
+| `MANDATORY_IE` | Mandatory non-IEI occurrence (V, LV or LV-E). |
+| `OPTIONAL_IE` | IEI-bearing occurrence with optional or conditional presence. |
+
+`CONDITIONAL_IE` is not a role: a conditional IEI occurrence is
+`OPTIONAL_IE` with `presence = NAS_IE_PRESENCE_CONDITIONAL`.
+`decoder_only` is an independent field flag, not part of the role enum.
+
+Coordinates have two origins and there is no `coordinate_base` field:
+
+- a top-level field of a `nas_message` is relative to the NAS Message first
+  octet;
+- a field inside an IE value structure is relative to that IE Value Part first
+  octet.
+
+The Loader checks coordinates, overflow, overlap and byte alignment. Overlaps
+between conditionally exclusive alternatives or fields with an explicit
+`variable_position` are not treated as a conflict because the Loader cannot
+evaluate those predicates or placement segments. The message-type selector must
+be one octet at a byte boundary.
+
+## Security envelope
+
+`(nascodec.v1.nas_envelope)` is generic structure metadata. It is not a security
+implementation:
+
+- `role` is explicit (currently `NAS_ENVELOPE_ROLE_SECURITY_PROTECTED`);
+- `selector` is a non-empty list of `NasEnvelopeSelectorTerm`; every term names
+  a real field and a non-empty accepted value set (integers and/or declared enum
+  names). All terms are ANDed and no term is derived from a message name or a
+  default value;
+- `opaque_payload` names one mandatory, non-IEI, non-repeated bytes field with a
+  variable octet length; the field must be the last wire field;
+- `opaque_payload_boundary = NAS_ENVELOPE_PAYLOAD_BOUNDARY_TO_ENVELOPE_END`
+  makes the boundary explicit.
+
+Loading an envelope validates this structure only. It does not decrypt, verify
+MAC/SQN, maintain security state, or interpret the inner plain NAS message.
 
 ## Compilation
 

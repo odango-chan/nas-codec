@@ -1,6 +1,7 @@
 package nascodec
 
 import (
+	"sort"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
@@ -11,8 +12,13 @@ import (
 // applied; explicit message references and element-layout step fields are
 // globally checkable and are checked here.
 func (s *Schema) validateRuleRegistryReferences() error {
-	for _, rule := range s.rules {
-		if err := s.validateRulePayloadReferences(rule); err != nil {
+	ids := make([]string, 0, len(s.rules))
+	for id := range s.rules {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		if err := s.validateRulePayloadReferences(s.rules[id]); err != nil {
 			return err
 		}
 	}

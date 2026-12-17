@@ -1,4 +1,4 @@
-﻿name: Go
+name: Go
 
 on:
   push:
@@ -27,6 +27,20 @@ jobs:
           echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
           echo "PROTOC_INCLUDE=$RUNNER_TEMP/protoc/include" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/protoc/bin/protoc" --version
+      - name: Regenerate synthetic descriptor fixtures
+        run: |
+          bash scripts/gen-test-fixture.sh
+          bash scripts/gen-framing-fixture.sh
+          bash scripts/gen-container-fixture.sh
+      - name: Upload regenerated descriptor fixtures
+        uses: actions/upload-artifact@v4
+        with:
+          name: nas-codec-descriptor-fixtures
+          retention-days: 2
+          path: |
+            testdata/schema/example.descriptor.pb
+            testdata/schema/framing.descriptor.pb
+            testdata/schema/container.descriptor.pb
       - name: Generate NewNAS example descriptor
         run: bash scripts/gen-newnas-fixture.sh
       - name: Build

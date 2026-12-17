@@ -154,6 +154,7 @@ message ContainerMessage {
     value_min_octets: 1
     value_max_octets: 1
     value_source: "wire"
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   uint32 security_header_octet = 2 [(nascodec.v1.nas) = {
@@ -166,6 +167,7 @@ message ContainerMessage {
     value_min_octets: 1
     value_max_octets: 1
     value_source: "wire"
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   ContainerMessageType message_type = 3 [(nascodec.v1.nas) = {
@@ -178,6 +180,7 @@ message ContainerMessage {
     value_min_octets: 1
     value_max_octets: 1
     value_source: "wire"
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   optional ContainerSample sample_container = 4 [(nascodec.v1.nas) = {
@@ -192,6 +195,7 @@ message ContainerMessage {
     value_min_octets: 10
     value_source: "wire"
     spec_clause: "synthetic.container.1"
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
 }
 
