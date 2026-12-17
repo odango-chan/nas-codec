@@ -22,6 +22,54 @@ func (s *Schema) validateRuleRegistryReferences() error {
 			return err
 		}
 	}
+	// Cycle validation is registry-wide rather than reachable-only: a detached
+	// element layout with a cycle is still an invalid registry and must not
+	// wait for the first message that happens to reference it.
+	visiting := map[string]bool{}
+	visited := map[string]bool{}
+	for _, id := range ids {
+		if err := s.validateLayoutRuleCycle(id, visiting, visited); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateLayoutRuleCycle walks one element-layout rule and all nested layout
+// references. A rule on the active path is a reference cycle; a completely
+// visited rule is legitimate reuse.
+func (s *Schema) validateLayoutRuleCycle(id string, visiting, visited map[string]bool) error {
+	if id == "" || visited[id] {
+		return nil
+	}
+	if visiting[id] {
+		return &Error{Code: ErrInvalidDescriptor, RuleID: id, RuleKind: describeRuleKind(ruleKindElementLayout), Offset: -1,
+			Message: "element layout rule participates in a reference cycle"}
+	}
+	rule, ok := s.rules[id]
+	if !ok || rule.ElementLayout == nil {
+		return nil
+	}
+	visiting[id] = true
+	var walk func(steps []LayoutStep) error
+	walk = func(steps []LayoutStep) error {
+		for _, step := range steps {
+			if step.ElementLayoutRuleID != "" {
+				if err := s.validateLayoutRuleCycle(step.ElementLayoutRuleID, visiting, visited); err != nil {
+					return err
+				}
+			}
+			if err := walk(step.Steps); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := walk(rule.ElementLayout.Steps); err != nil {
+		return err
+	}
+	delete(visiting, id)
+	visited[id] = true
 	return nil
 }
 

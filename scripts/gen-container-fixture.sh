@@ -7,12 +7,14 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 protoc_bin="${PROTOC:-protoc}"
+output="${1:-${root}/testdata/schema/container.descriptor.pb}"
+mkdir -p "$(dirname "${output}")"
 
 "${protoc_bin}" \
   -I "${root}/contracts" \
   -I "${root}" \
   --include_imports \
-  --descriptor_set_out="${root}/testdata/schema/container.descriptor.pb" \
+  --descriptor_set_out="${output}" \
   "${root}/testdata/schema/container.proto"
 
-echo "generated ${root}/testdata/schema/container.descriptor.pb"
+echo "generated ${output}"

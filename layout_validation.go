@@ -290,6 +290,16 @@ func (s *Schema) validateValueCoordinates(md protoreflect.MessageDescriptor) err
 			if region.BitWidth < 1 {
 				return newError(ErrInvalidDescriptor, "fixed bit region of %s declares bit_width %d", md.FullName(), region.BitWidth)
 			}
+			// A fixed bit region is declared as a single-octet run: the
+			// starting MSB is its highest bit and the run may not cross into
+			// the next octet. Multi-octet extension regions are one record per
+			// octet by contract.
+			if region.BitWidth > region.BitMSB {
+				return newError(ErrInvalidDescriptor, "fixed bit region of %s declares bit_width %d greater than bit_msb %d", md.FullName(), region.BitWidth, region.BitMSB)
+			}
+			if region.Value >= uint64(1)<<region.BitWidth {
+				return newError(ErrInvalidDescriptor, "fixed bit region of %s declares value %d outside its %d-bit width", md.FullName(), region.Value, region.BitWidth)
+			}
 			start := bitOffset(int(region.BitOctet), int(msb))
 			ranges = append(ranges, bitRange{start: start, end: start + int(region.BitWidth), label: fmt.Sprintf("%s fixed bit region", md.FullName())})
 		}

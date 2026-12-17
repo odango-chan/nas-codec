@@ -2,10 +2,12 @@ name: Go
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -27,40 +29,26 @@ jobs:
           echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
           echo "PROTOC_INCLUDE=$RUNNER_TEMP/protoc/include" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/protoc/bin/protoc" --version
-      - name: Regenerate synthetic descriptor fixtures
+      - name: Verify committed synthetic descriptor fixtures
         run: |
-          bash scripts/gen-test-fixture.sh
-          bash scripts/gen-framing-fixture.sh
-          bash scripts/gen-container-fixture.sh
-      - name: Upload regenerated descriptor fixtures
-        uses: actions/upload-artifact@v4
-        with:
-          name: nas-codec-descriptor-fixtures
-          retention-days: 2
-          path: |
-            testdata/schema/example.descriptor.pb
-            testdata/schema/framing.descriptor.pb
-            testdata/schema/container.descriptor.pb
+          set -euo pipefail
+          fixtures="$RUNNER_TEMP/fixtures"
+          mkdir -p "$fixtures"
+          bash scripts/gen-test-fixture.sh "$fixtures/example.descriptor.pb"
+          bash scripts/gen-framing-fixture.sh "$fixtures/framing.descriptor.pb"
+          bash scripts/gen-container-fixture.sh "$fixtures/container.descriptor.pb"
+          for name in example framing container; do
+            if ! cmp -s "$fixtures/$name.descriptor.pb" "testdata/schema/$name.descriptor.pb"; then
+              echo "::error::testdata/schema/$name.descriptor.pb is stale; regenerate it with the pinned protoc and commit the result"
+              exit 1
+            fi
+          done
       - name: Generate NewNAS example descriptor
         run: bash scripts/gen-newnas-fixture.sh
       - name: Build
         run: go build ./...
       - name: Vet
         run: go vet ./...
-      - name: Format Phase 2-B Loader integration
-        if: github.event_name == 'push'
-        run: gofmt -w message.go rule_validation.go schema.go
-      - name: Commit generated fixtures and formatting
-        if: github.event_name == 'push'
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add message.go schema.go rule_validation.go testdata/schema/*.descriptor.pb
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: format loader and regenerate descriptor fixtures"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
       - name: Format check
         run: |
           unformatted="$(gofmt -l .)"
@@ -69,7 +57,17 @@ jobs:
             echo "${unformatted}"
             exit 1
           fi
+      - name: Report full-descriptor scope
+        run: |
+          echo '::notice::The full ca-schemas DescriptorSet is external to this repository. TestFullDescriptorLoadFromEnvironment and TestPhase2BFullDescriptorLoad are skipped unless their descriptor paths are provisioned; this workflow does not report a full-descriptor Load as executed.'
       - name: Test
-        run: go test ./...
+        run: go test -count=1 ./...
       - name: Race test
-        run: go test -race ./...
+        run: go test -count=1 -race ./...
+      - name: Ensure tracked files were not modified
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            echo "::error::CI modified tracked files; validation workflows must be read-only"
+            exit 1
+          fi

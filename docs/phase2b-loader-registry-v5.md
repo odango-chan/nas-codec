@@ -17,7 +17,7 @@ Security Runtime or Message-level IE repetition are complete.
 | Registry | v5 native only; no v1 compatibility interpreter |
 | Schema version | 2.2.0, following the ca-schemas package's validation-metadata rule; no unapproved 2.3.0 bump |
 | Descriptor | full untrimmed ca-schemas DescriptorSet, 1,241,029 bytes |
-| Descriptor SHA-256 | `b04b04b47ac4d574c8d116785ce32520f4c3904841f53a6343b6dddb943a2007` |
+| Descriptor SHA-256 | `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6` |
 
 The contract in `ca-schemas/contracts/nascodec/v1/nas_options.proto` is a
 byte-identical copy of the contract committed in nas-codec (commit
@@ -39,6 +39,13 @@ the real schema structure, not by a name heuristic:
 
 The 365 `OPTIONAL_IE` fields are 362 optional and 3 conditional occurrences.
 `CONDITIONAL_IE` is not a role in the frozen D-03 vocabulary.
+
+The 58 messages are 57 dispatchable messages and one envelope wrapper. The
+fixed header has 233 fields (195 `HEADER` plus 38 `SPARE_HALF_OCTET`); the
+mandatory imperative part has 71 fields (63 `MANDATORY_IE` plus 8
+`SPARE_HALF_OCTET`). The 63 mandatory-role fields are 37 V, 8 LV and 18 LV-E;
+the 71-field mandatory part is 45 V and 26 LV/LV-E. The envelope's opaque
+payload is the 37th V mandatory field.
 
 ### Security envelope
 
@@ -101,11 +108,15 @@ claimed by this phase.
 | ca-schemas NAS schema validation | **PASS**; run `49952486990` |
 | Full-descriptor Decode/Encode, rule execution and security runtime | **NOT_RUN**; outside Phase 2-B |
 
-The full-descriptor Load used descriptor SHA-256
-`b04b04b47ac4d574c8d116785ce32520f4c3904841f53a6343b6dddb943a2007`
-(1,241,029 bytes). The one-off probe workflow was removed after the result was
-captured; it is not a permanent cross-repository CI dependency. The regular
-nas-codec and ca-schemas workflows remain separate.
+The previous full-descriptor Load recorded run `49953687204` used descriptor
+SHA-256 `b04b04b47ac4d574c8d116785ce32520f4c3904841f53a6343b6dddb943a2007`.
+The current descriptor changes one NAS message's `schema_version` metadata from
+stale `2.1.0` to the file-level `2.2.0`; it is therefore a different artifact,
+now pinned as `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
+The current verification is reported separately in the final closeout report;
+old run IDs are not evidence for the new bytes. The one-off probe workflow was
+removed after its result was captured; it is not a permanent cross-repository
+CI dependency. The regular nas-codec and ca-schemas workflows remain separate.
 
 ## Not executed
 

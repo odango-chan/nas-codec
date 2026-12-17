@@ -474,6 +474,9 @@ func (s *Schema) loadRuleRegistry() error {
 			if rule.ID == "" {
 				return newError(ErrInvalidDescriptor, "rule registry contains an empty rule id")
 			}
+			if !validRuleReadiness(rule.Readiness) {
+				return newError(ErrInvalidDescriptor, "rule %s declares unknown readiness %d", rule.ID, rule.Readiness)
+			}
 			if _, exists := s.rules[rule.ID]; exists {
 				return newError(ErrInvalidDescriptor, "duplicate rule id %q", rule.ID)
 			}
@@ -562,6 +565,12 @@ func (s *Schema) buildMessages() error {
 				mm, err := convertMessageMeta(meta)
 				if err != nil {
 					return err
+				}
+				if mm.SchemaVersion == "" {
+					return newError(ErrInvalidDescriptor, "NAS message %s declares no schema_version", md.FullName())
+				}
+				if mm.SchemaVersion != s.schemaVersion {
+					return newError(ErrInvalidDescriptor, "NAS message %s declares schema_version %q, but the schema set declares %q", md.FullName(), mm.SchemaVersion, s.schemaVersion)
 				}
 				mt, err := s.buildMessageType(md, mm)
 				if err != nil {

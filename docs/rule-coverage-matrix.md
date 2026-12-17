@@ -2,7 +2,7 @@
 
 This is the round-1 audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
-- Full descriptor SHA-256: `6d965cb63a6ca289595fd124e7a8e3f0dda45fc00dd3b28ff831c44e6fa836f1`.
+- Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
 - Rule payloads decoded at Load: 833. Rule ids directly referenced by field/message metadata: 819. Rules reachable after following rule-to-rule references: 833. Unreachable: 0.
 - Registry acceptance is not rule execution. A rule marked "Partial" or "Unsupported" still fails closed when an operation needs it; an INCOMPLETE rule always fails closed.

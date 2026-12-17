@@ -140,6 +140,122 @@ func TestDualCoordinateValidation(t *testing.T) {
 	})
 }
 
+// TestLoaderMetadataConsistency covers the structural metadata rules that make
+// the wire role, framing, coordinate and version declarations agree with each
+// other. Each case mutates the synthetic fixture in memory only.
+func TestLoaderMetadataConsistency(t *testing.T) {
+	base := loadFixture(t)
+	t.Run("message schema version must match the schema file", func(t *testing.T) {
+		raw := mutateFixtureMessageOption(t, base, "AlphaMessage", base.exts.message, func(meta protoreflect.Message) {
+			setDynamicString(t, meta, "schema_version", "1.0.1")
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "schema_version") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR naming schema_version", err)
+		}
+	})
+	t.Run("encoding order is one-based", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "extended_protocol_discriminator", func(meta protoreflect.Message) {
+			setDynamicUint32(t, meta, "encoding_order", 0)
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "1-based") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for encoding_order 0", err)
+		}
+	})
+	t.Run("optional IE cannot use a value-only format", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_feature", func(meta protoreflect.Message) {
+			setDynamicEnum(t, meta, "format", "NAS_IE_FORMAT_LV")
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "OPTIONAL_IE") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an IEI-bearing LV format", err)
+		}
+	})
+	t.Run("mandatory V has no length indicator", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "extended_protocol_discriminator", func(meta protoreflect.Message) {
+			setDynamicEnum(t, meta, "length_indicator", "NAS_LENGTH_INDICATOR_ONE_OCTET")
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "length_indicator") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a V header with a length indicator", err)
+		}
+	})
+	t.Run("IEI must fit its width", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_feature", func(meta protoreflect.Message) {
+			setDynamicUint32(t, meta, "iei", 0x100)
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "does not fit") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an oversized IEI", err)
+		}
+	})
+	t.Run("four-bit IEI requires TV", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_half", func(meta protoreflect.Message) {
+			setDynamicEnum(t, meta, "format", "NAS_IE_FORMAT_TLV")
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "four-bit") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a half-octet IEI on TLV", err)
+		}
+	})
+	t.Run("alternate IEI width must match the occurrence", func(t *testing.T) {
+		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_alt", func(meta protoreflect.Message) {
+			alts := meta.Mutable(dynamicField(t, meta, "alternate_iei")).List()
+			setDynamicUint32(t, alts.Get(0).Message(), "iei_width_bits", 4)
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "alternate IEI") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an alternate IEI width mismatch", err)
+		}
+	})
+	t.Run("fixed bit region stays in one octet", func(t *testing.T) {
+		raw := mutateFixtureMessageOption(t, base, "AlphaInfoValue", base.exts.wire, func(meta protoreflect.Message) {
+			regions := meta.Mutable(dynamicField(t, meta, "fixed_bit_regions")).List()
+			setDynamicUint32(t, regions.Get(0).Message(), "bit_width", 2)
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "bit_msb") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a fixed region crossing its octet", err)
+		}
+	})
+	t.Run("fixed bit region value fits its width", func(t *testing.T) {
+		raw := mutateFixtureMessageOption(t, base, "AlphaInfoValue", base.exts.wire, func(meta protoreflect.Message) {
+			regions := meta.Mutable(dynamicField(t, meta, "fixed_bit_regions")).List()
+			region := regions.Get(0).Message()
+			region.Set(dynamicField(t, region, "value"), protoreflect.ValueOfUint64(2))
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "outside its") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a fixed-region value overflow", err)
+		}
+	})
+	t.Run("rule readiness must be classified", func(t *testing.T) {
+		raw := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
+			rule := schemaRule(t, meta, "R-ALPHA-FEATURE")
+			setDynamicEnum(t, rule, "readiness", "NAS_RULE_READINESS_UNSPECIFIED")
+		})
+		_, err := Load(raw, LoadOptions{})
+		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "readiness") {
+			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an unclassified rule", err)
+		}
+	})
+}
+
+// TestDetachedLayoutCycleIsRejected verifies that cycle detection is
+// registry-wide; a cyclic layout that no message references is still invalid.
+func TestDetachedLayoutCycleIsRejected(t *testing.T) {
+	base := loadFixture(t)
+	raw := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
+		appendSchemaRule(t, meta, "R-TEST-DETACHED-A", []string{"R-TEST-DETACHED-B"})
+		appendSchemaRule(t, meta, "R-TEST-DETACHED-B", []string{"R-TEST-DETACHED-A"})
+	})
+	_, err := Load(raw, LoadOptions{})
+	if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "cycle") {
+		t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a detached layout cycle", err)
+	}
+}
+
 // TestEnvelopeStructure verifies generic envelope loading and malformed
 // envelope rejection without any message-name special case.
 func TestEnvelopeStructure(t *testing.T) {

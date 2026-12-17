@@ -72,6 +72,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 		if f.Meta.EncodingOrder == nil {
 			return nil, newError(ErrInvalidDescriptor, "field %s declares no encoding_order; wire order must be deterministic", f.Desc.FullName())
 		}
+		if *f.Meta.EncodingOrder == 0 {
+			return nil, newError(ErrInvalidDescriptor, "field %s declares encoding_order 0; the canonical order is 1-based", f.Desc.FullName())
+		}
 		if previous, exists := seenOrders[*f.Meta.EncodingOrder]; exists {
 			return nil, newError(ErrInvalidDescriptor, "fields %s and %s share encoding_order %d", previous.Desc.FullName(), f.Desc.FullName(), *f.Meta.EncodingOrder)
 		}
@@ -85,6 +88,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			if f.Meta.IEI != nil || f.Meta.Presence != presenceMandatory || f.Meta.Format != ieFormatV {
 				return nil, newError(ErrInvalidDescriptor, "HEADER field %s must be mandatory non-IEI V", f.Desc.FullName())
 			}
+			if f.Meta.LengthIndicator != lengthIndicatorNone {
+				return nil, newError(ErrInvalidDescriptor, "HEADER field %s declares length_indicator %d, want none", f.Desc.FullName(), f.Meta.LengthIndicator)
+			}
 			headerRoleFields = append(headerRoleFields, f)
 		case wireRoleSpareHalfOctet:
 			if f.Meta.IEI != nil || f.Meta.Presence != presenceMandatory || f.Meta.Format != ieFormatV {
@@ -93,6 +99,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil || *f.Meta.BitWidth != 4 ||
 				f.Meta.ValueBits == nil || *f.Meta.ValueBits != 4 {
 				return nil, newError(ErrInvalidDescriptor, "SPARE_HALF_OCTET field %s must declare a four-bit value and bit coordinates", f.Desc.FullName())
+			}
+			if f.Meta.LengthIndicator != lengthIndicatorNone {
+				return nil, newError(ErrInvalidDescriptor, "SPARE_HALF_OCTET field %s declares length_indicator %d, want none", f.Desc.FullName(), f.Meta.LengthIndicator)
 			}
 			mt.Spare = append(mt.Spare, f)
 		case wireRoleMandatoryIE:
@@ -104,6 +113,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			}
 			switch f.Meta.Format {
 			case ieFormatV:
+				if f.Meta.LengthIndicator != lengthIndicatorNone {
+					return nil, newError(ErrInvalidDescriptor, "mandatory V field %s declares length_indicator %d, want none", f.Desc.FullName(), f.Meta.LengthIndicator)
+				}
 			case ieFormatLV:
 				if f.Meta.LengthIndicator != lengthIndicatorOne {
 					return nil, newError(ErrInvalidDescriptor, "mandatory LV field %s declares length_indicator %d, want one octet", f.Desc.FullName(), f.Meta.LengthIndicator)
@@ -122,6 +134,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			if f.Meta.Format == ieFormatError || f.Meta.Format == ieFormatUnspecified || f.Meta.IEI == nil {
 				return nil, newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s must declare an IEI and supported format", f.Desc.FullName())
 			}
+			if err := validateOptionalIEFormat(f); err != nil {
+				return nil, err
+			}
 			switch f.Meta.Presence {
 			case presenceOptional:
 				mt.Optional = append(mt.Optional, f)
@@ -139,17 +154,26 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			}
 			switch width {
 			case 8:
+				if *f.Meta.IEI > 0xFF {
+					return nil, newError(ErrInvalidDescriptor, "8-bit IEI 0x%X in %s does not fit its declared width", *f.Meta.IEI, md.FullName())
+				}
 				if iei8[*f.Meta.IEI] {
 					return nil, newError(ErrInvalidDescriptor, "duplicate 8-bit IEI 0x%02X in %s", *f.Meta.IEI, md.FullName())
 				}
 				iei8[*f.Meta.IEI] = true
 			case 4:
+				if *f.Meta.IEI > 0xF {
+					return nil, newError(ErrInvalidDescriptor, "4-bit IEI 0x%X in %s does not fit its declared width", *f.Meta.IEI, md.FullName())
+				}
 				if iei4[*f.Meta.IEI] {
 					return nil, newError(ErrInvalidDescriptor, "duplicate 4-bit IEI 0x%X in %s", *f.Meta.IEI, md.FullName())
 				}
 				iei4[*f.Meta.IEI] = true
 			default:
 				return nil, &Error{Code: ErrInvalidIEIWidth, Field: string(f.Desc.Name()), Offset: -1, Message: "IEI width must be 4 or 8 bits"}
+			}
+			if err := validateAlternateIEIs(f, width); err != nil {
+				return nil, err
 			}
 			mt.ieFields = append(mt.ieFields, f)
 		default:
@@ -276,6 +300,48 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 	}
 
 	return mt, nil
+}
+
+// validateOptionalIEFormat enforces the format constraints of an IEI-bearing
+// optional occurrence. An IEI selects an occurrence of format T, TV, TLV or
+// TLV-E; V, LV and LV-E have no type octet and therefore cannot be optional IEI
+// occurrences. A four-bit type-1 IEI is only valid for TV. The format itself
+// determines the length indicator used by the framing interpreter.
+func validateOptionalIEFormat(f *Field) error {
+	switch f.Meta.Format {
+	case ieFormatT, ieFormatTV, ieFormatTLV, ieFormatTLVE:
+	default:
+		return newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s has format %d, which cannot carry an IEI", f.Desc.FullName(), f.Meta.Format)
+	}
+	if f.Meta.IEIWidthBits != nil && *f.Meta.IEIWidthBits == 4 && f.Meta.Format != ieFormatTV {
+		return newError(ErrInvalidDescriptor, "OPTIONAL_IE field %s declares a four-bit IEI but format %d is not TV", f.Desc.FullName(), f.Meta.Format)
+	}
+	return nil
+}
+
+// validateAlternateIEIs checks that an alternate codepoint can be framed by the
+// same occurrence: same IEI width, value fits, and no codepoint is repeated.
+func validateAlternateIEIs(f *Field, width int) error {
+	seen := map[uint32]bool{}
+	if f.Meta.IEI != nil {
+		seen[*f.Meta.IEI] = true
+	}
+	for _, alt := range f.Meta.AlternateIEIs {
+		if alt.IEIWidthBits != 4 && alt.IEIWidthBits != 8 {
+			return newError(ErrInvalidDescriptor, "alternate IEI %d of field %s declares width %d, want 4 or 8", alt.IEI, f.Desc.FullName(), alt.IEIWidthBits)
+		}
+		if int(alt.IEIWidthBits) != width {
+			return newError(ErrInvalidDescriptor, "alternate IEI %d of field %s declares width %d, want the occurrence width %d", alt.IEI, f.Desc.FullName(), alt.IEIWidthBits, width)
+		}
+		if (width == 4 && alt.IEI > 0xF) || (width == 8 && alt.IEI > 0xFF) {
+			return newError(ErrInvalidDescriptor, "alternate IEI 0x%X of field %s does not fit its declared width", alt.IEI, f.Desc.FullName())
+		}
+		if seen[alt.IEI] {
+			return newError(ErrInvalidDescriptor, "alternate IEI 0x%X of field %s repeats an accepted IEI", alt.IEI, f.Desc.FullName())
+		}
+		seen[alt.IEI] = true
+	}
+	return nil
 }
 
 // validatePartEncodingOrder checks the canonical three-part message shape: the

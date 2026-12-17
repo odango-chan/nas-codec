@@ -22,7 +22,7 @@ const (
 // by the round-1 acceptance run. The descriptor itself is not committed to this
 // repository; TestFullDescriptorLoadFromEnvironment runs only when a caller
 // provides its path.
-const fullDescriptorSHA256 = "6d965cb63a6ca289595fd124e7a8e3f0dda45fc00dd3b28ff831c44e6fa836f1"
+const fullDescriptorSHA256 = "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"
 
 func framingBytes(t *testing.T) []byte {
 	t.Helper()
@@ -577,11 +577,11 @@ func TestFullDescriptorLoadFromEnvironment(t *testing.T) {
 	if dispatchable != 57 || wrappers != 1 {
 		t.Errorf("dispatchable/non-dispatchable = %d/%d, want 57/1", dispatchable, wrappers)
 	}
-	if header != 234 || headerDispatchable != 228 {
-		t.Errorf("header fields = %d (%d dispatchable), want 234 (228 dispatchable)", header, headerDispatchable)
+	if header != 233 || headerDispatchable != 228 {
+		t.Errorf("header fields = %d (%d dispatchable), want 233 (228 dispatchable)", header, headerDispatchable)
 	}
-	if mandatory != 70 || mandatoryLength != 26 {
-		t.Errorf("mandatory imperative fields = %d (%d LV/LV-E), want 70 (26 LV/LV-E)", mandatory, mandatoryLength)
+	if mandatory != 71 || mandatoryLength != 26 {
+		t.Errorf("mandatory imperative fields = %d (%d LV/LV-E), want 71 (26 LV/LV-E)", mandatory, mandatoryLength)
 	}
 	if optional != 362 || conditional != 3 || decoderOnly != 1 {
 		t.Errorf("IE classification optional/conditional/decoder-only = %d/%d/%d, want 362/3/1", optional, conditional, decoderOnly)

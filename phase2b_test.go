@@ -36,9 +36,9 @@ func TestPhase2BFullDescriptorLoad(t *testing.T) {
 		t.Errorf("decoder-only without wire role = %d, want 1", got)
 	}
 	for role, want := range map[WireRole]int{
-		WireRoleHeader:         196,
+		WireRoleHeader:         195,
 		WireRoleSpareHalfOctet: 46,
-		WireRoleMandatoryIE:    62,
+		WireRoleMandatoryIE:    63,
 		WireRoleOptionalIE:     365,
 	} {
 		if got := counts[role]; got != want {

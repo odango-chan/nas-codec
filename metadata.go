@@ -1882,3 +1882,15 @@ func describeRuleKind(kind int32) string {
 	}
 	return fmt.Sprintf("unknown(%d)", kind)
 }
+
+// validRuleReadiness reports whether a rule carries one of the closed readiness
+// classifications declared by the contract. An unknown value must not be
+// treated as executable or as a silent default.
+func validRuleReadiness(readiness int32) bool {
+	switch readiness {
+	case readinessExecutable, readinessExecutableWithCtx, readinessDelegated, readinessIncomplete:
+		return true
+	default:
+		return false
+	}
+}
