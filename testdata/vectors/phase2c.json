@@ -214,9 +214,10 @@
       "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationFailure",
       "wire_hex": "7e005900300e000102030405060708090a0b0c0d",
       "expect": "reject",
-      "error": "UNSUPPORTED_RULE",
+      "error": "CONDITION_VIOLATION",
+      "expected_rule_id": "R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER",
       "context": {"procedure_is_5g_aka_authentication": true},
-      "note": "Condition operand reads another message; Phase 2-C leaves this fail-closed for Phase 2-D."
+      "note": "Phase 2-D.1 resolves the cross-message condition. The seed has 5GMM cause 0, not the required cause 21, so the message is still rejected, now by the condition rule itself."
     },
     {
       "id": "free5gc-registration-request-range",
@@ -253,9 +254,8 @@
       "source_path": "testdata/fuzz/FuzzGsmMessageDecode/msgPDUSessionAuthenticationCommand",
       "wire_hex": "2e0000c50004000102037b000100",
       "expect": "reject",
-      "error": "UNSUPPORTED_RULE",
-      "expected_rule_id": "R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH",
-      "note": "The LENGTH_WIDTH rule kind is not implemented in Phase 2-C."
+      "error": "FIXED_BITS",
+      "note": "Phase 2-D.1 executes LENGTH_WIDTH. The seed now reaches the ePCO value and is rejected because its configuration-protocol octet does not carry the required extension bit."
     },
     {
       "id": "free5gc-pdu-session-establishment-request-range",

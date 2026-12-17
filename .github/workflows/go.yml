@@ -38,7 +38,8 @@ jobs:
           bash scripts/gen-framing-fixture.sh "$fixtures/framing.descriptor.pb"
           bash scripts/gen-container-fixture.sh "$fixtures/container.descriptor.pb"
           bash scripts/gen-wire-fixture.sh "$fixtures/wire.descriptor.pb"
-          for name in example framing container wire; do
+          bash scripts/gen-phase2d1-fixture.sh "$fixtures/phase2d1.descriptor.pb"
+          for name in example framing container wire phase2d1; do
             if ! cmp -s "$fixtures/$name.descriptor.pb" "testdata/schema/$name.descriptor.pb"; then
               echo "::error::testdata/schema/$name.descriptor.pb is stale; regenerate it with the pinned protoc and commit the result"
               exit 1

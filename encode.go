@@ -38,6 +38,14 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 		direction:   messageDirection(mt.Meta.Direction),
 		context:     opts.Context,
 	}
+	ctx.pushScope(m)
+	defer ctx.popScope()
+	// Validate the complete ProtoBuf tree before writing any octet. This uses
+	// the same scope-aware condition walk as Decode and covers value structures,
+	// nested IEs and REPEATED_REQUIRED symmetrically.
+	if err := s.validateMessageConditions(mt, m, ctx, false); err != nil {
+		return nil, err
+	}
 
 	out := make([]byte, 0, 64)
 	header, err := s.encodeHeader(mt, m, ctx)
@@ -58,7 +66,7 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 			// order and is preserved by Decode and Encode.
 			list := m.Get(f.Desc).List()
 			for i := 0; i < list.Len(); i++ {
-				framed, err := s.encodeIEOccurrence(f, m, list.Get(i).Message(), ctx)
+				framed, err := s.encodeIEOccurrence(f, list.Get(i).Message(), ctx)
 				if err != nil {
 					return nil, err
 				}
@@ -71,7 +79,7 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 			// caller context.
 			continue
 		}
-		framed, err := s.encodeIEOccurrence(f, m, m.Get(f.Desc).Message(), ctx)
+		framed, err := s.encodeIEOccurrence(f, m.Get(f.Desc).Message(), ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -80,15 +88,10 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 	return out, nil
 }
 
-// encodeIEOccurrence performs the inclusion check and framing of one IE
-// occurrence. The inclusion condition is evaluated against the containing NAS
-// message (outer), while the value structure is the occurrence message
-// (element). A repeated IE therefore still evaluates conditions against the
-// message that declares the IE field, not against an element.
-func (s *Schema) encodeIEOccurrence(f *Field, outer, element protoreflect.Message, ctx *evalContext) ([]byte, error) {
-	if err := s.checkEncodeCondition(f, outer, ctx); err != nil {
-		return nil, err
-	}
+// encodeIEOccurrence frames one IE occurrence. Inclusion conditions, required
+// repetitions and cross-message condition references were already validated
+// against the complete ProtoBuf tree by Encode's scope-aware walk.
+func (s *Schema) encodeIEOccurrence(f *Field, element protoreflect.Message, ctx *evalContext) ([]byte, error) {
 	if f.Desc.Kind() != protoreflect.MessageKind {
 		return nil, &Error{Code: ErrUnsupportedFormat, Field: string(f.Desc.Name()), Offset: -1,
 			Message: "a NAS information element occurrence must be a message-typed field"}
@@ -96,7 +99,7 @@ func (s *Schema) encodeIEOccurrence(f *Field, outer, element protoreflect.Messag
 	if err := s.checkIEExecutable(f.Desc.Message()); err != nil {
 		return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
 	}
-	value, err := s.encodeMessageValue(f.Desc.Message(), element)
+	value, err := s.encodeMessageValue(f.Desc.Message(), element, ctx)
 	if err != nil {
 		return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
 	}
@@ -123,11 +126,6 @@ func (s *Schema) encodeFixedFields(mt *MessageType, layouts []headerFieldLayout,
 	for _, layout := range layouts {
 		f := layout.field
 		fd := f.Desc
-		if f.Condition != nil {
-			if err := s.checkEncodeCondition(f, m, ctx); err != nil {
-				return nil, err
-			}
-		}
 		if f.Delegation != nil {
 			if err := s.checkRuleExecutable(f.Delegation); err != nil {
 				return nil, annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
@@ -171,7 +169,7 @@ func (s *Schema) encodeFixedFields(mt *MessageType, layouts []headerFieldLayout,
 			if err := s.checkIEExecutable(fd.Message()); err != nil {
 				return nil, annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
 			}
-			encoded, err := s.encodeMessageValue(fd.Message(), m.Get(fd).Message())
+			encoded, err := s.encodeMessageValue(fd.Message(), m.Get(fd).Message(), ctx)
 			if err != nil {
 				return nil, annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
 			}
@@ -260,11 +258,6 @@ func (s *Schema) encodeMandatoryPart(mt *MessageType, m protoreflect.Message, ct
 			return nil, &Error{Code: ErrMissingMandatory, Field: string(f.Desc.Name()), Offset: -1,
 				MessageTy: string(mt.Desc.FullName()), Message: "mandatory non-IEI field is absent from the ProtoBuf message"}
 		}
-		if f.Condition != nil {
-			if err := s.checkEncodeCondition(f, m, ctx); err != nil {
-				return nil, err
-			}
-		}
 		if f.Delegation != nil {
 			if err := s.checkRuleExecutable(f.Delegation); err != nil {
 				return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
@@ -281,7 +274,7 @@ func (s *Schema) encodeMandatoryPart(mt *MessageType, m protoreflect.Message, ct
 			if err := s.checkIEExecutable(fd.Message()); err != nil {
 				return nil, annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
 			}
-			encoded, err := s.encodeMessageValue(fd.Message(), m.Get(fd).Message())
+			encoded, err := s.encodeMessageValue(fd.Message(), m.Get(fd).Message(), ctx)
 			if err != nil {
 				return nil, annotate(err, func(e *Error) {
 					e.MessageTy = string(mt.Desc.FullName())
@@ -344,25 +337,6 @@ func checkDescriptorCompatibility(want, got protoreflect.MessageDescriptor) erro
 			return &Error{Code: ErrNotNASMessage, Offset: -1, MessageTy: string(got.FullName()),
 				Message: fmt.Sprintf("field %d differs from the schema", wd.Number())}
 		}
-	}
-	return nil
-}
-
-func (s *Schema) checkEncodeCondition(f *Field, m protoreflect.Message, ctx *evalContext) error {
-	if f.Condition == nil || f.Condition.Condition == nil || len(f.Condition.Condition.Bindings) == 0 {
-		return nil
-	}
-	scope := f.Condition.Condition.Bindings[0].Scope
-	if !scopeIncludes(scope, false) {
-		return nil
-	}
-	ok, err := s.evaluateCondition(f.Condition, f.Desc.Name(), m, ctx)
-	if err != nil {
-		return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
-	}
-	if !ok {
-		return &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
-			Message: "ProtoBuf message carries an information element whose conditional rule is false"}
 	}
 	return nil
 }
@@ -460,21 +434,32 @@ func appendIEFrame(out []byte, f *Field, value []byte) ([]byte, error) {
 }
 
 // encodeMessageValue encodes one IE value part / message value part.
-func (s *Schema) encodeMessageValue(md protoreflect.MessageDescriptor, msg protoreflect.Message) ([]byte, error) {
+func (s *Schema) encodeMessageValue(md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
 	if err := s.checkIEExecutable(md); err != nil {
 		return nil, err
 	}
-	if wm, ok := s.wireMeta[md.FullName()]; ok && wm.LayoutRuleID != "" {
-		rule, ok := s.rules[wm.LayoutRuleID]
-		if !ok {
-			return nil, newError(ErrInvalidDescriptor, "layout rule %q is referenced but not registered", wm.LayoutRuleID)
-		}
-		return s.encodeLayout(rule, md, msg)
+	layoutRuleID := ""
+	if wm, ok := s.wireMeta[md.FullName()]; ok {
+		layoutRuleID = wm.LayoutRuleID
 	}
-	return s.encodeValueFields(md, msg)
+	if layoutRuleID == "" {
+		if im, ok := s.ieMeta[md.FullName()]; ok {
+			layoutRuleID = im.ValueLayoutRuleID
+		}
+	}
+	if layoutRuleID != "" {
+		rule, ok := s.rules[layoutRuleID]
+		if !ok {
+			return nil, newError(ErrInvalidDescriptor, "layout rule %q is referenced but not registered", layoutRuleID)
+		}
+		return s.encodeLayout(rule, md, msg, ctx)
+	}
+	return s.encodeValueFields(md, msg, ctx)
 }
 
-func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protoreflect.Message) ([]byte, error) {
+func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
+	ctx.pushScope(msg)
+	defer ctx.popScope()
 	plan, err := s.fieldPlan(md)
 	if err != nil {
 		return nil, err
@@ -509,7 +494,7 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			}
 			for i := 0; i < list.Len(); i++ {
 				elem := list.Get(i).Message()
-				bytes, err := s.encodeLayout(f.ElementLayout, fd.Message(), elem)
+				bytes, err := s.encodeLayout(f.ElementLayout, fd.Message(), elem, ctx)
 				if err != nil {
 					return nil, err
 				}
@@ -633,6 +618,12 @@ func scalarEncodeValue(fd protoreflect.FieldDescriptor, msg protoreflect.Message
 // width when the IE has one, otherwise the widest populated field, bounded below
 // by the declared minimum.
 func (s *Schema) deriveValueOctets(md protoreflect.MessageDescriptor, fieldOctets int) (int, error) {
+	if wm, ok := s.wireMeta[md.FullName()]; ok && wm.ValueOctets != nil && *wm.ValueOctets == 0 && fieldOctets == 0 {
+		// An explicitly empty value (for example an empty ePCO support
+		// indicator) must stay zero octets; the generic fallback below would
+		// otherwise invent one octet.
+		return 0, nil
+	}
 	if im, ok := s.ieMeta[md.FullName()]; ok {
 		if im.ValueMinOctets != nil && im.ValueMaxOctets != nil && *im.ValueMinOctets == *im.ValueMaxOctets {
 			return int(*im.ValueMinOctets), nil
@@ -729,7 +720,9 @@ func (e *layoutEncoder) finish(valueOctets int, md protoreflect.MessageDescripto
 
 // encodeLayout interprets one element layout program and returns the element
 // octets.
-func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg protoreflect.Message) ([]byte, error) {
+func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
+	ctx.pushScope(msg)
+	defer ctx.popScope()
 	if rule == nil || rule.ElementLayout == nil {
 		return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, Message: "element layout rule has no payload"}
 	}
@@ -766,6 +759,10 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 					Message: "layout field step must reference a scalar field"}
 			}
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+				if f.Desc.Kind() == protoreflect.BytesKind {
+					e.appendBytes(msg.Get(f.Desc).Bytes())
+					continue
+				}
 				return nil, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout field step without bit coordinates is not implemented"}
 			}
@@ -784,53 +781,87 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 			e.writeBits(octet, msb, int(*f.Meta.BitWidth), v)
 
 		case layoutStepLengthField:
-			// A length field is encoded together with the value unit it
-			// measures. The supported form is "length field followed by one
-			// one-of-variant"; other forms fail closed.
-			if i+1 >= len(steps) || steps[i+1].Kind != layoutStepOneofVariant {
-				return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
-					Message: "length field not followed by a one-of-variant is not implemented"}
+			f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
+			if !ok {
+				return nil, &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+					Message: "length field step references an unknown field " + step.Field}
 			}
-			memberBytes, err := s.encodeOneofVariant(steps[i+1], md, msg)
-			if err != nil {
-				return nil, err
-			}
+			var deriv *Rule
 			if step.LengthDerivationRuleID != "" {
 				r, ok := s.rules[step.LengthDerivationRuleID]
 				if !ok {
 					return nil, newError(ErrInvalidDescriptor, "length derivation rule %q is referenced but not registered", step.LengthDerivationRuleID)
 				}
+				if r.Kind != ruleKindLengthDerivation {
+					return nil, newError(ErrInvalidDescriptor, "rule %q is registered as %s but referenced as length derivation", r.ID, describeRuleKind(r.Kind))
+				}
 				if err := s.checkRuleExecutable(r); err != nil {
 					return nil, err
 				}
-				if err := s.validateDerivedLength(r, msg, len(memberBytes)); err != nil {
+				deriv = r
+			}
+			width32, _, err := s.lengthWidthForLayoutField(f, deriv, msg, ctx, step.LengthWidth)
+			if err != nil {
+				return nil, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+			}
+			if width32 == lengthIndicatorNone {
+				return nil, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+					Message: "length-width NONE (a value sharing the discriminator octet) is not implemented by this engine build"}
+			}
+			if i+1 >= len(steps) {
+				return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+					Message: "length field is not followed by a value step"}
+			}
+			var value []byte
+			switch next := steps[i+1]; next.Kind {
+			case layoutStepOneofVariant:
+				value, err = s.encodeOneofVariant(next, md, msg, ctx)
+				if err != nil {
+					return nil, err
+				}
+			case layoutStepField:
+				nextField, ok := s.fieldByNameOf(md, protoreflect.Name(next.Field))
+				if !ok {
+					return nil, &Error{Code: ErrInvalidDescriptor, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
+						Message: "length-delimited field step references an unknown field " + next.Field}
+				}
+				if nextField.Desc.Kind() != protoreflect.BytesKind || nextField.Desc.IsList() ||
+					nextField.Meta.BitOctet != nil || nextField.Meta.BitWidth != nil {
+					return nil, &Error{Code: ErrUnsupportedRule, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
+						Message: "length field followed by a field other than an unframed bytes value is not implemented"}
+				}
+				value = append([]byte(nil), msg.Get(nextField.Desc).Bytes()...)
+				if err := validateValueOctets(nextField, len(value)); err != nil {
+					return nil, err
+				}
+			default:
+				return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+					Message: "length field followed by a step that is not a one-of-variant or an unframed bytes field is not implemented"}
+			}
+			if deriv != nil {
+				if err := s.validateDerivedLength(deriv, msg, len(value)); err != nil {
 					return nil, err
 				}
 			}
-			width := int(step.LengthWidth)
-			if width == 0 {
-				if f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field)); ok && f.Meta.BitWidth != nil {
-					width = int(*f.Meta.BitWidth) / 8
-				}
-			}
+			width := int(width32)
 			if width != 1 && width != 2 {
 				return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "length field width other than one or two octets is not implemented"}
 			}
-			if len(memberBytes) > (1<<(8*width))-1 {
+			if len(value) > (1<<(8*width))-1 {
 				return nil, &Error{Code: ErrInvalidLength, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "derived length does not fit the length field width"}
 			}
-			e.writeUintCursor(uint64(len(memberBytes)), width)
-			e.appendBytes(memberBytes)
-			i++ // consumed the one-of-variant step
+			e.writeUintCursor(uint64(len(value)), width)
+			e.appendBytes(value)
+			i++ // consumed the value step
 
 		case layoutStepOneofVariant:
 			return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
 				Message: "one-of-variant without a preceding length field is not implemented"}
 
 		case layoutStepRepeatedElement:
-			if err := s.encodeRepeatedElement(step, md, msg, e); err != nil {
+			if err := s.encodeRepeatedElement(step, md, msg, e, ctx); err != nil {
 				return nil, err
 			}
 
@@ -842,7 +873,7 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 			if err := s.checkRuleExecutable(rule); err != nil {
 				return nil, err
 			}
-			ok, err := s.evaluateRuleForBlock(rule, msg, &evalContext{})
+			ok, err := s.evaluateRuleForBlock(rule, msg, ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -873,7 +904,7 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 
 // encodeOneofVariant encodes the selected member of a oneof variant step. The
 // returned bytes are the member value; the caller writes the length framing.
-func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message) ([]byte, error) {
+func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
 	oneof := md.Oneofs().ByName(protoreflect.Name(step.Field))
 	if oneof == nil {
 		return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
@@ -914,24 +945,8 @@ func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDesc
 			return nil, annotate(err, func(err *Error) { err.Field = string(selectedName) })
 		}
 	}
-	if f.Condition != nil {
-		scope := int32(conditionScopeBoth)
-		if f.Condition.Condition != nil && len(f.Condition.Condition.Bindings) > 0 {
-			scope = f.Condition.Condition.Bindings[0].Scope
-		}
-		if scopeIncludes(scope, false) {
-			ok, err := s.evaluateCondition(f.Condition, f.Desc.Name(), msg, &evalContext{})
-			if err != nil {
-				return nil, annotate(err, func(err *Error) { err.Field = string(selectedName) })
-			}
-			if !ok {
-				return nil, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Offset: -1, MessageTy: string(md.FullName()),
-					Message: "oneof member is forbidden by its conditional rule"}
-			}
-		}
-	}
 	member := msg.Get(f.Desc).Message()
-	return s.encodeMessageValue(f.Desc.Message(), member)
+	return s.encodeMessageValue(f.Desc.Message(), member, ctx)
 }
 
 func (s *Schema) checkFallbackUnambiguous(oneof protoreflect.OneofDescriptor, md protoreflect.MessageDescriptor, msg protoreflect.Message) error {
@@ -966,7 +981,7 @@ func (s *Schema) checkFallbackUnambiguous(oneof protoreflect.OneofDescriptor, md
 	return nil
 }
 
-func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder) error {
+func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext) error {
 	f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
 	if !ok || !f.Desc.IsList() {
 		return &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
@@ -1004,14 +1019,37 @@ func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 	if !ok {
 		return newError(ErrInvalidDescriptor, "element layout rule %q is referenced but not registered", step.ElementLayoutRuleID)
 	}
-	if step.Termination != layoutTerminationElementCount && step.Termination != layoutTerminationContainerEnd {
+	if step.Termination != layoutTerminationElementCount &&
+		step.Termination != layoutTerminationContainerEnd &&
+		step.Termination != layoutTerminationNextMarker {
 		return &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
 			Message: fmt.Sprintf("repeated-element termination %d is not implemented", step.Termination)}
 	}
 	for i := 0; i < list.Len(); i++ {
-		bytes, err := s.encodeLayout(layoutRule, f.Desc.Message(), list.Get(i).Message())
+		bytes, err := s.encodeLayout(layoutRule, f.Desc.Message(), list.Get(i).Message(), ctx)
 		if err != nil {
 			return err
+		}
+		if step.Termination == layoutTerminationNextMarker {
+			width := int(step.TerminatorWidthOctets)
+			if width <= 0 {
+				return &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+					Message: "next-marker termination declares no terminator width"}
+			}
+			if len(bytes) < width {
+				return &Error{Code: ErrInvalidLength, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+					Message: "encoded list element is shorter than the next-marker width"}
+			}
+			var marker uint64
+			for j := 0; j < width; j++ {
+				marker = marker<<8 | uint64(bytes[j])
+			}
+			for _, value := range step.TerminatorValues {
+				if uint64(value) == marker {
+					return &Error{Code: ErrInvalidLength, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+						Message: "encoded list element starts with a declared next-marker, which would make Decode ambiguous"}
+				}
+			}
 		}
 		e.appendBytes(bytes)
 	}

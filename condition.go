@@ -1,17 +1,55 @@
 package nascodec
 
 import (
+	"fmt"
+
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
+// messageScope is one message instance on the active decode/encode path. The
+// scope stack is the only runtime context a rule may read from the ProtoBuf
+// message graph: the current IE value, enclosing messages and their direct
+// child message instances. No field is selected by name similarity and no
+// global state is consulted.
+type messageScope struct {
+	message protoreflect.Message
+}
+
 // evalContext carries everything a rule evaluation may read. The context map is
 // caller-supplied: a rule that needs a context key the caller did not provide
-// fails with ErrMissingContext instead of defaulting.
+// fails with ErrMissingContext instead of defaulting. The scope stack is
+// maintained by the interpreter and contains only message instances that are
+// actually being decoded or encoded.
 type evalContext struct {
 	schema      *Schema
 	messageType *MessageType
 	direction   int32
 	context     map[string]bool
+	scopes      []messageScope
+}
+
+func (c *evalContext) pushScope(msg protoreflect.Message) {
+	if c == nil || msg == nil {
+		return
+	}
+	c.scopes = append(c.scopes, messageScope{message: msg})
+}
+
+func (c *evalContext) popScope() {
+	if c == nil || len(c.scopes) == 0 {
+		return
+	}
+	c.scopes = c.scopes[:len(c.scopes)-1]
+}
+
+// withMessage runs fn with msg as the innermost active message scope.
+func (c *evalContext) withMessage(msg protoreflect.Message, fn func() error) error {
+	if c == nil {
+		return fn()
+	}
+	c.pushScope(msg)
+	defer c.popScope()
+	return fn()
 }
 
 func (c *evalContext) lookupContext(key string) (bool, error) {
@@ -27,25 +65,45 @@ func (c *evalContext) lookupContext(key string) (bool, error) {
 	return v, nil
 }
 
-// evaluateCondition evaluates the binding of rule that targets fieldName inside
-// msg. A rule that has no binding for the target is a schema inconsistency and
-// fails closed.
-func (s *Schema) evaluateCondition(rule *Rule, fieldName protoreflect.Name, msg protoreflect.Message, ctx *evalContext) (bool, error) {
-	if rule == nil || rule.Condition == nil {
-		return true, nil
+// conditionBindingFor finds the binding that targets fieldName of msg. A
+// conditional rule may bind several fields; the binding must match both the
+// message and the field, never just the field name.
+func (s *Schema) conditionBindingFor(rule *Rule, fieldName protoreflect.Name, msg protoreflect.Message) (ConditionBinding, bool) {
+	if rule == nil || rule.Condition == nil || msg == nil {
+		return ConditionBinding{}, false
 	}
 	for _, binding := range rule.Condition.Bindings {
-		refMsg := binding.Field.Message
-		if refMsg != "" && refMsg != string(msg.Descriptor().FullName()) {
+		if binding.Field.Message != "" && binding.Field.Message != string(msg.Descriptor().FullName()) {
 			continue
 		}
 		if binding.Field.Field != "" && binding.Field.Field != string(fieldName) {
 			continue
 		}
-		return s.evaluateExpression(binding.Expr, msg, ctx)
+		return binding, true
 	}
-	return false, &Error{Code: ErrInvalidDescriptor, RuleID: rule.ID, Field: string(fieldName), Offset: -1,
-		Message: "conditional rule has no binding for the target field"}
+	return ConditionBinding{}, false
+}
+
+// evaluateConditionForOperation evaluates a field condition when its declared
+// scope covers decode or encode. The boolean reports whether the condition
+// applies to this operation at all.
+func (s *Schema) evaluateConditionForOperation(f *Field, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, bool, error) {
+	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
+		return false, true, nil
+	}
+	binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg)
+	if !ok {
+		return false, false, &Error{Code: ErrInvalidDescriptor, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
+			Message: "conditional rule has no binding for the target field"}
+	}
+	if !scopeIncludes(binding.Scope, decode) {
+		return false, true, nil
+	}
+	result, err := s.evaluateExpression(binding.Expr, msg, ctx)
+	if err != nil {
+		return true, false, err
+	}
+	return true, result, nil
 }
 
 // evaluateRuleForBlock evaluates a conditional rule that gates a layout block.
@@ -122,7 +180,7 @@ func (s *Schema) evaluateOperand(op *ConditionOperand, msg protoreflect.Message,
 			Message: "context-flag operand uses an unsupported operator"}
 
 	case operandKindFieldValue:
-		fd, value, present, err := s.resolveFieldValue(op.Field, msg)
+		fd, value, present, err := s.resolveFieldValue(op.Field, msg, ctx)
 		if err != nil {
 			return false, err
 		}
@@ -136,10 +194,11 @@ func (s *Schema) evaluateOperand(op *ConditionOperand, msg protoreflect.Message,
 		case conditionOpNotEquals, conditionOpNotIn:
 			return !want, nil
 		}
-		return false, &Error{Code: ErrUnsupportedRule, Offset: -1, Message: "field-value operand uses an unsupported operator"}
+		return false, &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), Offset: -1,
+			Message: "field-value operand uses an unsupported operator"}
 
 	case operandKindFieldPresence:
-		fd, _, present, err := s.resolveFieldValue(op.Field, msg)
+		fd, _, present, err := s.resolveFieldValue(op.Field, msg, ctx)
 		if err != nil {
 			return false, err
 		}
@@ -178,29 +237,132 @@ func (s *Schema) evaluateOperand(op *ConditionOperand, msg protoreflect.Message,
 	}
 }
 
-func (s *Schema) resolveFieldValue(ref FieldRef, msg protoreflect.Message) (protoreflect.FieldDescriptor, int64, bool, error) {
+// resolveMessageInstance finds the live instance of a referenced message in
+// the active scope stack. Every matching active scope instance and every
+// declared direct child message instance of every active scope is collected as
+// one candidate set. A referenced message may be the current message, an
+// enclosing (ancestor) message, or a direct child message of any active scope.
+// The same live message instance can be reachable both as an active scope and
+// as a field of its parent; candidates are deduplicated by actual ProtoBuf
+// message instance identity before they are counted. The lookup is by the
+// explicitly declared full message name only: a message name is never
+// approximated by a field name and no global registry of instances is kept.
+// More than one distinct present instance is ambiguous and fails closed; an
+// active scope instance is never preferred over a direct child instance. A
+// message type that is declared as a direct child but currently absent is
+// reported as reachable-but-absent, so a field lookup can return PRESENT=false
+// rather than guessing.
+func (s *Schema) resolveMessageInstance(name string, msg protoreflect.Message, ctx *evalContext) (protoreflect.Message, bool, bool, error) {
+	target := protoreflect.FullName(name)
+	scopes := make([]protoreflect.Message, 0, len(safeScopes(ctx))+1)
+	if ctx != nil {
+		for _, scope := range ctx.scopes {
+			scopes = append(scopes, scope.message)
+		}
+	}
+	if len(scopes) == 0 && msg != nil {
+		scopes = append(scopes, msg)
+	}
+
+	candidates := make([]protoreflect.Message, 0, len(scopes))
+	seen := make(map[protoreflect.ProtoMessage]struct{}, len(scopes))
+	addCandidate := func(candidate protoreflect.Message) {
+		if candidate == nil {
+			return
+		}
+		key := candidate.Interface()
+		if _, ok := seen[key]; ok {
+			return
+		}
+		seen[key] = struct{}{}
+		candidates = append(candidates, candidate)
+	}
+
+	// Active scope instances: the current or an enclosing message instance.
+	for _, candidate := range scopes {
+		if candidate.Descriptor().FullName() == target {
+			addCandidate(candidate)
+		}
+	}
+
+	// Direct child message instances declared by every active scope. An absent
+	// optional child makes the type reachable but contributes no candidate.
+	declared := false
+	for _, candidate := range scopes {
+		md := candidate.Descriptor()
+		for i := 0; i < md.Fields().Len(); i++ {
+			fd := md.Fields().Get(i)
+			if fd.Kind() != protoreflect.MessageKind || fd.IsMap() {
+				continue
+			}
+			if fd.Message().FullName() != target {
+				continue
+			}
+			declared = true
+			if fd.IsList() {
+				list := candidate.Get(fd).List()
+				for j := 0; j < list.Len(); j++ {
+					addCandidate(list.Get(j).Message())
+				}
+				continue
+			}
+			if fieldIsPresent(candidate, fd) {
+				addCandidate(candidate.Get(fd).Message())
+			}
+		}
+	}
+	if len(candidates) > 1 {
+		return nil, false, true, &Error{Code: ErrUnsupportedRule, MessageTy: name, Offset: -1,
+			Message: fmt.Sprintf("condition reference to message %s is ambiguous: %d distinct active instances", name, len(candidates))}
+	}
+	if len(candidates) == 1 {
+		return candidates[0], true, true, nil
+	}
+	return nil, false, declared, nil
+}
+
+func safeScopes(ctx *evalContext) []messageScope {
+	if ctx == nil {
+		return nil
+	}
+	return ctx.scopes
+}
+
+func (s *Schema) resolveFieldValue(ref FieldRef, msg protoreflect.Message, ctx *evalContext) (protoreflect.FieldDescriptor, int64, bool, error) {
 	target := msg
 	if ref.Message != "" && ref.Message != string(msg.Descriptor().FullName()) {
-		desc, err := s.resolveMessage(ref.Message)
+		md, err := s.resolveMessage(ref.Message)
 		if err != nil {
 			return nil, 0, false, err
 		}
-		// Only a direct value read of another message is supported; the
-		// engine does not traverse message paths.
-		_ = desc
-		return nil, 0, false, &Error{Code: ErrUnsupportedRule, Field: ref.Field, Offset: -1,
-			Message: "condition operand referencing another message is not implemented"}
+		instance, present, reachable, err := s.resolveMessageInstance(ref.Message, msg, ctx)
+		if err != nil {
+			return nil, 0, false, err
+		}
+		if !reachable {
+			return nil, 0, false, &Error{Code: ErrUnsupportedRule, Field: ref.Field, MessageTy: ref.Message, Offset: -1,
+				Message: fmt.Sprintf("condition operand references another message (%s) that is not present in the active decode/encode scope", ref.Message)}
+		}
+		fd := md.Fields().ByName(protoreflect.Name(ref.Field))
+		if fd == nil {
+			return nil, 0, false, &Error{Code: ErrInvalidDescriptor, Field: ref.Field, MessageTy: ref.Message, Offset: -1,
+				Message: "condition operand references an unknown field"}
+		}
+		if !present {
+			return fd, 0, false, nil
+		}
+		target = instance
 	}
 	if ref.Field == "" {
 		return nil, 0, false, &Error{Code: ErrInvalidDescriptor, Offset: -1, Message: "condition operand has no field reference"}
 	}
 	fd := target.Descriptor().Fields().ByName(protoreflect.Name(ref.Field))
 	if fd == nil {
-		return nil, 0, false, &Error{Code: ErrInvalidDescriptor, Field: ref.Field, Offset: -1,
+		return nil, 0, false, &Error{Code: ErrInvalidDescriptor, Field: ref.Field, MessageTy: string(target.Descriptor().FullName()), Offset: -1,
 			Message: "condition operand references an unknown field"}
 	}
 	if fd.IsList() || fd.IsMap() {
-		return fd, 0, target.Get(fd).List().Len() > 0, nil
+		return fd, 0, fieldIsPresent(target, fd), nil
 	}
 	present := fieldIsPresent(target, fd)
 	if !present {
@@ -210,8 +372,27 @@ func (s *Schema) resolveFieldValue(ref FieldRef, msg protoreflect.Message) (prot
 }
 
 // operandMatchesFieldValue compares the operand's integer/enum value set with the
-// field value. An absent field never matches a value predicate.
+// field value. An absent field never matches a value predicate. The referenced
+// field must be a scalar numeric/enum/bool field; a message, list, map, bytes
+// or string field is a schema error for a value predicate.
 func (s *Schema) operandMatchesFieldValue(op *ConditionOperand, fd protoreflect.FieldDescriptor, value int64, present bool) (bool, error) {
+	switch fd.Kind() {
+	case protoreflect.BoolKind, protoreflect.EnumKind,
+		protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
+		protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind,
+		protoreflect.Uint32Kind, protoreflect.Fixed32Kind, protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+	default:
+		return false, &Error{Code: ErrInvalidDescriptor, Field: string(fd.Name()), Offset: -1,
+			Message: fmt.Sprintf("field-value operand references a %s field, which is not a comparable scalar", fd.Kind())}
+	}
+	if fd.IsList() || fd.IsMap() {
+		return false, &Error{Code: ErrInvalidDescriptor, Field: string(fd.Name()), Offset: -1,
+			Message: "field-value operand references a repeated field"}
+	}
+	if len(op.EnumValues) != 0 && fd.Kind() != protoreflect.EnumKind {
+		return false, &Error{Code: ErrInvalidDescriptor, Field: string(fd.Name()), Offset: -1,
+			Message: "condition operand declares enum value names for a non-enum field"}
+	}
 	if !present {
 		return false, nil
 	}
@@ -290,4 +471,141 @@ func fieldNumeric(msg protoreflect.Message, fd protoreflect.FieldDescriptor) int
 		return int64(v.Uint())
 	}
 	return 0
+}
+
+// validateMessageConditions walks the complete decoded or to-be-encoded
+// message tree and validates every field condition with the true active scope
+// chain. Decode and Encode use the same walk, so the same condition rule has
+// the same semantics in both directions. A condition is evaluated only for a
+// present field, or for a REPEATED_REQUIRED field that must be checked for
+// presence even when the list is empty; an absent optional field does not
+// force evaluation of unrelated caller context.
+func (s *Schema) validateMessageConditions(mt *MessageType, msg protoreflect.Message, ctx *evalContext, decode bool) error {
+	// The caller has already placed msg on the scope stack. The walker pushes
+	// only child message instances, so each live instance appears exactly once.
+	return s.walkMessageConditions(msg, ctx, decode)
+}
+
+func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContext, decode bool) error {
+	md := msg.Descriptor()
+	// Message-level layout rules are active for this instance. Checking them
+	// here, on the live instance, keeps an unsupported rule in an unselected
+	// oneof branch or an absent optional field from blocking the operation.
+	if wm, ok := s.wireMeta[md.FullName()]; ok && wm.LayoutRuleID != "" {
+		rule, err := s.resolveRule(wm.LayoutRuleID, ruleKindElementLayout)
+		if err != nil {
+			return err
+		}
+		if err := s.checkRuleExecutable(rule); err != nil {
+			return annotate(err, func(e *Error) { e.MessageTy = string(md.FullName()) })
+		}
+	}
+	if im, ok := s.ieMeta[md.FullName()]; ok && im.ValueLayoutRuleID != "" {
+		rule, err := s.resolveRule(im.ValueLayoutRuleID, ruleKindElementLayout)
+		if err != nil {
+			return err
+		}
+		if err := s.checkRuleExecutable(rule); err != nil {
+			return annotate(err, func(e *Error) { e.MessageTy = string(md.FullName()) })
+		}
+	}
+	plan, err := s.fieldPlan(md)
+	if err != nil {
+		return err
+	}
+	for _, f := range plan {
+		if f.Meta.DecoderOnly {
+			continue
+		}
+		fd := f.Desc
+		present := fieldIsPresent(msg, fd)
+		requiredRepeated := fd.IsList() && f.Meta.Repetition == repetitionRepeatedRequired
+		if present || requiredRepeated {
+			if err := s.checkFieldRulesExecutable(f); err != nil {
+				return annotate(err, func(e *Error) {
+					e.MessageTy = string(md.FullName())
+					e.Field = string(fd.Name())
+				})
+			}
+		}
+		if f.Condition != nil && (present || requiredRepeated) {
+			if err := s.checkRuleExecutable(f.Condition); err != nil {
+				return annotate(err, func(e *Error) {
+					e.MessageTy = string(md.FullName())
+					e.Field = string(fd.Name())
+				})
+			}
+			applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
+			if err != nil {
+				return annotate(err, func(e *Error) {
+					e.MessageTy = string(md.FullName())
+					e.Field = string(fd.Name())
+				})
+			}
+			if applies && present && !satisfied {
+				return &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, MessageTy: string(md.FullName()),
+					Field: string(fd.Name()), Offset: -1,
+					Message: "field contradicts its conditional-presence rule"}
+			}
+			if requiredRepeated {
+				required := true
+				if applies {
+					required = satisfied
+				}
+				if required && !present {
+					return &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, MessageTy: string(md.FullName()),
+						Field: string(fd.Name()), Offset: -1,
+						Message: "REPEATED_REQUIRED field has no element and its condition requires presence"}
+				}
+			}
+		} else if requiredRepeated && !present {
+			return &Error{Code: ErrMissingMandatory, MessageTy: string(md.FullName()), Field: string(fd.Name()), Offset: -1,
+				Message: "REPEATED_REQUIRED field has no element"}
+		}
+
+		if fd.Kind() != protoreflect.MessageKind || fd.IsMap() {
+			continue
+		}
+		if fd.IsList() {
+			list := msg.Get(fd).List()
+			for i := 0; i < list.Len(); i++ {
+				child := list.Get(i).Message()
+				if err := ctx.withMessage(child, func() error {
+					return s.walkMessageConditions(child, ctx, decode)
+				}); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		if present {
+			child := msg.Get(fd).Message()
+			if err := ctx.withMessage(child, func() error {
+				return s.walkMessageConditions(child, ctx, decode)
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkFieldRulesExecutable checks every rule a present field references. The
+// rules that only constrain presence/values are checked when the field is
+// actually present; a rule on an absent optional field is not needed for the
+// operation. In particular, CONSISTENCY rules are intentionally outside the
+// type-level preflight over reachable oneof branches and are enforced here.
+func (s *Schema) checkFieldRulesExecutable(f *Field) error {
+	if f == nil {
+		return nil
+	}
+	for _, rule := range []*Rule{
+		f.Condition, f.ElementLayout, f.Count, f.LengthDeriv, f.Delegation,
+		f.Placement, f.Consistency, f.LengthWidth,
+	} {
+		if err := s.checkRuleExecutable(rule); err != nil {
+			return err
+		}
+	}
+	return nil
 }

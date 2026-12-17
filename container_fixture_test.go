@@ -166,8 +166,8 @@ func TestContainerFixtureEmptyContainerRejected(t *testing.T) {
 	}
 
 	message := newEmptyContainerMessage(t, schema)
-	if _, err := schema.Encode(message, EncodeOptions{}); !IsCode(err, ErrInvalidLength) {
-		t.Fatalf("encode empty container error = %v, want INVALID_LENGTH", err)
+	if _, err := schema.Encode(message, EncodeOptions{}); !IsCode(err, ErrMissingMandatory) {
+		t.Fatalf("encode empty container error = %v, want MISSING_MANDATORY (REPEATED_REQUIRED)", err)
 	}
 }
 

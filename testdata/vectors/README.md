@@ -42,11 +42,27 @@ duplicate non-repeatable optional IE. The schema is stricter than a permissive
 decoder for unknown and duplicate IEs; these entries document that deliberate
 fail-closed choice.
 
-The free5GC rejected entries include both inputs that the schema legitimately
+The free5GC rejected entries include inputs that the schema legitimately
 rejects (for example a five-GS mobile identity below the declared minimum) and
-inputs blocked by rule capabilities left to Phase 2-D (cross-message condition
-operands, `LENGTH_WIDTH`, and rules marked `INCOMPLETE`). They are not silently
-skipped and are not counted as codec successes.
+rules marked `INCOMPLETE`. They are not silently skipped and are not counted as
+codec successes.
+
+## Phase 2-D.1 manifest
+
+`phase2d1.json` adds the Phase 2-D.1 public-source evidence against the same
+ca-schemas DescriptorSet and the same two source revisions/licenses:
+
+| ID | Outcome | What it exercises |
+|---|---|---|
+| `free5gc-pdu-session-modification-request-epco` | accept, byte-identical | `R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH` and the MS-to-network 0023H/0024H cases of `R-EPCO-CONTAINER-LENGTH-WIDTH`. |
+| `free5gc-pdu-session-modification-reject-cross-message` | accept, byte-identical | The cross-message condition `R-PDUSESSMODREJ-BACK-OFF-TIMER-VALUE` and the ePCO LENGTH_WIDTH rule. |
+| `free5gc-authentication-failure-cross-message-condition` | reject, `CONDITION_VIOLATION` | The cross-message condition is evaluated; the sample carries 5GMM cause 0, not cause 21. |
+| `free5gc-pdu-session-authentication-command-epco-fixed-bits` | reject, `FIXED_BITS` | LENGTH_WIDTH now executes, so the invalid ePCO configuration-protocol extension bit is reached and rejected. |
+
+The two Phase 2-C entries whose expected error changed when Phase 2-D.1
+implemented the previously unsupported capability are documented in
+`phase2c.json` itself: the cross-message Authentication Failure vector and the
+ePCO LENGTH_WIDTH vector.
 
 ## Running
 
@@ -55,7 +71,7 @@ which is external to this repository:
 
 ```sh
 NAS_CODEC_FULL_DESCRIPTOR=/path/to/nas_schema.descriptor.pb \
-  go test -count=1 -run '^TestPhase2CRealVectors$' -v .
+  go test -count=1 -run '^TestPhase2CRealVectors$|^TestPhase2D1RealVectors$|^TestPhase2D1FormalDescriptorFacts$' -v .
 ```
 
 When the environment variable is absent the test skips; it never reports a pass
