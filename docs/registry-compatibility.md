@@ -97,11 +97,11 @@ NAS_CODEC_FULL_DESCRIPTOR=/path/to/nas_schema.descriptor.pb \
 ```
 
 The test asserts the descriptor digest
-`6d965cb63a6ca289595fd124e7a8e3f0dda45fc00dd3b28ff831c44e6fa836f1`,
+`0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`,
 schema `2.2.0`, registry `5`, 833 rules, 58 messages (57 dispatchable and one
-non-dispatchable wrapper), 234 fixed-header fields and 70 mandatory imperative
-fields (44 V and 26 LV/LV-E). The descriptor itself is not copied into this
-repository.
+non-dispatchable envelope wrapper), 233 fixed-header fields and 71 mandatory
+imperative fields (45 V and 26 LV/LV-E). The descriptor itself is not copied
+into this repository.
 
 ## Compatibility statement
 

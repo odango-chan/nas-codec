@@ -27,6 +27,16 @@ const (
 	presenceOptional    int32 = 2
 	presenceConditional int32 = 3
 
+	wireRoleUnspecified    int32 = 0
+	wireRoleHeader         int32 = 1
+	wireRoleSpareHalfOctet int32 = 2
+	wireRoleMandatoryIE    int32 = 3
+	wireRoleOptionalIE     int32 = 4
+
+	envelopeRoleSecurityProtected int32 = 1
+
+	envelopeBoundaryToEnd int32 = 1
+
 	repetitionNotRepeated int32 = 1
 	repetitionRepeated    int32 = 2
 
@@ -210,6 +220,51 @@ type FieldMeta struct {
 	DelegationRuleID           string
 	ConsistencyRuleID          string
 	DecoderOnly                bool
+	WireRole                   int32
+}
+
+// WireRole is the explicit wire role of a top-level NAS message field.
+type WireRole int32
+
+const (
+	WireRoleUnspecified WireRole = iota
+	WireRoleHeader
+	WireRoleSpareHalfOctet
+	WireRoleMandatoryIE
+	WireRoleOptionalIE
+)
+
+func (r WireRole) String() string {
+	switch r {
+	case WireRoleHeader:
+		return "HEADER"
+	case WireRoleSpareHalfOctet:
+		return "SPARE_HALF_OCTET"
+	case WireRoleMandatoryIE:
+		return "MANDATORY_IE"
+	case WireRoleOptionalIE:
+		return "OPTIONAL_IE"
+	default:
+		return "UNSPECIFIED"
+	}
+}
+
+// EnvelopeSelectorTerm is one term of an envelope's composite selector. All
+// terms are ANDed; a term carries the allowed integer and enum-name values.
+type EnvelopeSelectorTerm struct {
+	Field    FieldRef
+	Integers []int64
+	Enums    []string
+}
+
+// EnvelopeMeta is the structural metadata of an explicit envelope message.
+type EnvelopeMeta struct {
+	Role            int32
+	Selector        []EnvelopeSelectorTerm
+	OpaquePayload   FieldRef
+	PayloadBoundary int32
+	PayloadMin      *uint32
+	PayloadMax      *uint32
 }
 
 // AlternateIEI is one alternate codepoint for an IE occurrence.
@@ -812,6 +867,9 @@ func convertFieldMeta(m protoreflect.Message) (FieldMeta, error) {
 	if fm.DecoderOnly, err = optBool(m, "decoder_only"); err != nil {
 		return fm, err
 	}
+	if fm.WireRole, err = getEnum(m, "wire_role"); err != nil {
+		return fm, err
+	}
 	altFD, err := lookupMsgField(m, "alternate_iei")
 	if err != nil {
 		return fm, err
@@ -898,6 +956,77 @@ func convertMessageMeta(m protoreflect.Message) (MessageMeta, error) {
 		return mm, err
 	}
 	return mm, nil
+}
+
+func convertEnvelopeMeta(m protoreflect.Message) (EnvelopeMeta, error) {
+	var em EnvelopeMeta
+	var err error
+	if em.Role, err = getEnum(m, "role"); err != nil {
+		return em, err
+	}
+	selectorFD, err := lookupMsgField(m, "selector")
+	if err != nil {
+		return em, err
+	}
+	if m.Has(selectorFD) {
+		list := m.Get(selectorFD).List()
+		for i := 0; i < list.Len(); i++ {
+			termMsg := list.Get(i).Message()
+			fieldFD, err := lookupMsgField(termMsg, "field")
+			if err != nil {
+				return em, err
+			}
+			if !termMsg.Has(fieldFD) {
+				return em, newError(ErrInvalidDescriptor, "envelope selector term has no field reference")
+			}
+			ref, err := fieldRef(termMsg.Get(fieldFD).Message())
+			if err != nil {
+				return em, err
+			}
+			term := EnvelopeSelectorTerm{Field: ref}
+			integersFD, err := lookupMsgField(termMsg, "integer_values")
+			if err != nil {
+				return em, err
+			}
+			if termMsg.Has(integersFD) {
+				l := termMsg.Get(integersFD).List()
+				for j := 0; j < l.Len(); j++ {
+					term.Integers = append(term.Integers, l.Get(j).Int())
+				}
+			}
+			enumsFD, err := lookupMsgField(termMsg, "enum_values")
+			if err != nil {
+				return em, err
+			}
+			if termMsg.Has(enumsFD) {
+				l := termMsg.Get(enumsFD).List()
+				for j := 0; j < l.Len(); j++ {
+					term.Enums = append(term.Enums, l.Get(j).String())
+				}
+			}
+			em.Selector = append(em.Selector, term)
+		}
+	}
+	payloadFD, err := lookupMsgField(m, "opaque_payload")
+	if err != nil {
+		return em, err
+	}
+	if m.Has(payloadFD) {
+		em.OpaquePayload, err = fieldRef(m.Get(payloadFD).Message())
+		if err != nil {
+			return em, err
+		}
+	}
+	if em.PayloadBoundary, err = getEnum(m, "opaque_payload_boundary"); err != nil {
+		return em, err
+	}
+	if em.PayloadMin, err = optUint32(m, "opaque_payload_min_octets"); err != nil {
+		return em, err
+	}
+	if em.PayloadMax, err = optUint32(m, "opaque_payload_max_octets"); err != nil {
+		return em, err
+	}
+	return em, nil
 }
 
 func convertIEMeta(m protoreflect.Message) (IEMeta, error) {
@@ -1752,4 +1881,16 @@ func describeRuleKind(kind int32) string {
 		return "delegated-structure"
 	}
 	return fmt.Sprintf("unknown(%d)", kind)
+}
+
+// validRuleReadiness reports whether a rule carries one of the closed readiness
+// classifications declared by the contract. An unknown value must not be
+// treated as executable or as a silent default.
+func validRuleReadiness(readiness int32) bool {
+	switch readiness {
+	case readinessExecutable, readinessExecutableWithCtx, readinessDelegated, readinessIncomplete:
+		return true
+	default:
+		return false
+	}
 }

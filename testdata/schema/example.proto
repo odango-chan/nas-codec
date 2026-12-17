@@ -363,6 +363,7 @@ message AlphaMessage {
     encoding_order: 1
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
   uint32 session_identity = 2 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V
@@ -372,6 +373,7 @@ message AlphaMessage {
     value_max_octets: 1
     value_min: 0
     value_max: 255
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
   uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V
@@ -381,6 +383,7 @@ message AlphaMessage {
     value_max_octets: 1
     value_min: 0
     value_max: 255
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
   SampleMessageType message_type = 4 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V
@@ -388,6 +391,7 @@ message AlphaMessage {
     encoding_order: 4
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   AlphaInfoValue alpha_info = 5 [(nascodec.v1.nas) = {
@@ -399,6 +403,7 @@ message AlphaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 2
     value_max_octets: 2
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaTvValue alpha_tv = 6 [(nascodec.v1.nas) = {
     iei: 0x22
@@ -409,6 +414,7 @@ message AlphaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaHalfValue alpha_half = 7 [(nascodec.v1.nas) = {
     iei: 0x5
@@ -420,6 +426,7 @@ message AlphaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaBlobValue alpha_blob = 8 [(nascodec.v1.nas) = {
     iei: 0x23
@@ -430,6 +437,7 @@ message AlphaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 1
     value_max_octets: 64
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaItemsValue alpha_items = 9 [(nascodec.v1.nas) = {
     iei: 0x24
@@ -440,6 +448,7 @@ message AlphaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 1
     value_max_octets: 255
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaVariantValue alpha_variant = 10 [(nascodec.v1.nas) = {
     iei: 0x25
@@ -450,6 +459,7 @@ message AlphaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 2
     value_max_octets: 255
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaAltValue alpha_alt = 11 [(nascodec.v1.nas) = {
     iei: 0x26
@@ -466,6 +476,7 @@ message AlphaMessage {
       condition_rule_id: "R-ALPHA-ALT-CONDITION"
       spec_ref: "synthetic example, not a specification"
     }
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaFeatureValue alpha_feature = 12 [(nascodec.v1.nas) = {
     iei: 0x2A
@@ -478,6 +489,7 @@ message AlphaMessage {
     value_max_octets: 1
     condition_rule_id: "R-ALPHA-FEATURE"
     condition_spec_ref: "synthetic example, not a specification"
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaForwardValue alpha_forward = 13 [(nascodec.v1.nas) = {
     iei: 0x28
@@ -488,6 +500,7 @@ message AlphaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaUnsupportedValue alpha_unsupported = 14 [(nascodec.v1.nas) = {
     iei: 0x29
@@ -498,6 +511,7 @@ message AlphaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   AlphaTvValue alpha_compound = 15 [(nascodec.v1.nas) = {
     iei: 0x2B
@@ -510,6 +524,7 @@ message AlphaMessage {
     value_max_octets: 1
     condition_rule_id: "R-ALPHA-COMPOUND"
     condition_spec_ref: "synthetic example, not a specification"
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
 }
 
@@ -876,6 +891,7 @@ message BetaMessage {
     encoding_order: 1
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
   uint32 session_identity = 2 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V
@@ -883,6 +899,7 @@ message BetaMessage {
     encoding_order: 2
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
   uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V
@@ -890,6 +907,7 @@ message BetaMessage {
     encoding_order: 3
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
   SampleMessageType message_type = 4 [(nascodec.v1.nas) = {
     format: NAS_IE_FORMAT_V
@@ -897,6 +915,7 @@ message BetaMessage {
     encoding_order: 4
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_HEADER
   }];
 
   BetaInfoValue beta_info = 5 [(nascodec.v1.nas) = {
@@ -908,6 +927,7 @@ message BetaMessage {
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     value_min_octets: 1
     value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
   BetaInfoValue beta_mo_only = 6 [(nascodec.v1.nas) = {
     iei: 0x32
@@ -920,6 +940,7 @@ message BetaMessage {
     value_max_octets: 1
     condition_rule_id: "R-BETA-MO-ONLY"
     condition_spec_ref: "synthetic example, not a specification"
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
 }
 
@@ -940,5 +961,70 @@ message BetaInfoValue {
     bit_octet: 1
     bit_msb: 8
     bit_width: 8
+  }];
+}
+
+// Synthetic security envelope used to exercise generic envelope loading.
+enum SampleSecurityHeaderType {
+  SAMPLE_SECURITY_HEADER_TYPE_UNSPECIFIED = 0;
+  SAMPLE_SECURITY_HEADER_TYPE_PROTECTED = 1;
+  SAMPLE_SECURITY_HEADER_TYPE_PROTECTED_AND_CIPHERED = 2;
+}
+
+message SampleEnvelopeMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SAMPLE SECURITY ENVELOPE"
+    specification: "Synthetic example schema (non-normative)"
+    clause: "example envelope clause"
+    extended_protocol_discriminator: 0x7E
+    direction: "both"
+    significance: "synthetic example"
+    mandatory_ie_count: 3
+    optional_ie_count: 0
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "header fields are always present on the wire"
+  };
+  option (nascodec.v1.nas_envelope) = {
+    role: NAS_ENVELOPE_ROLE_SECURITY_PROTECTED
+    selector {
+      field { field: "extended_protocol_discriminator" }
+      enum_values: "SAMPLE_PROTOCOL_DISCRIMINATOR_SAMPLE"
+    }
+    selector {
+      field { field: "security_header_type" }
+      enum_values: "SAMPLE_SECURITY_HEADER_TYPE_PROTECTED"
+      enum_values: "SAMPLE_SECURITY_HEADER_TYPE_PROTECTED_AND_CIPHERED"
+    }
+    opaque_payload { field: "payload" }
+    opaque_payload_boundary: NAS_ENVELOPE_PAYLOAD_BOUNDARY_TO_ENVELOPE_END
+    opaque_payload_min_octets: 1
+    opaque_payload_max_octets: 8
+    notes: "Synthetic outer envelope; the payload is opaque and extends to the envelope end."
+  };
+
+  SampleProtocolDiscriminator extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 1
+    value_min_octets: 1
+    value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+  SampleSecurityHeaderType security_header_type = 2 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 2
+    value_min_octets: 1
+    value_max_octets: 1
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+  bytes payload = 3 [(nascodec.v1.nas) = {
+    format: NAS_IE_FORMAT_V
+    presence: NAS_IE_PRESENCE_MANDATORY
+    encoding_order: 3
+    value_min_octets: 1
+    value_max_octets: 8
+    wire_role: NAS_WIRE_ROLE_MANDATORY_IE
   }];
 }

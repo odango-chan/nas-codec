@@ -5,7 +5,8 @@
 | Component | Files | Responsibility |
 |---|---|---|
 | Descriptor loader | `schema.go`, `metadata.go` | Parse the `FileDescriptorSet`, optionally verify a digest, resolve the option extension descriptors from the set itself, decode typed options dynamically (no generated Go types), build the rule registry and message index. |
-| Message registry | `message.go` | Index dispatchable NAS messages by EPD + message type, derive the fixed header bit layout and message-type selector, split the mandatory imperative part after the selector into its V block and length-framed fields, classify IEI-bearing fields by presence as optional or conditional (rejecting mandatory IEI), index non-dispatchable wrappers without inventing a type, and resolve/kind-check rule references. |
+| Message registry | `message.go` | Validate explicit wire roles, derive the fixed header bit layout and selector, split mandatory V/LV/LV-E occurrences, classify optional/conditional IEI fields, index dispatchable messages and non-dispatchable wrappers, and resolve rule references. |
+| Loader validation | `layout_validation.go`, `references.go` | Validate explicit wire roles, dual-origin coordinates, selector alignment, security-envelope structure, field references and rule payload/kind consistency. |
 | Wire primitives | `wire.go` | Bounded octet reader/writer, TS 24.007 bit coordinates, length indicators, IEI framing. |
 | IE interpreter | `decode.go`, `encode.go` | V/TV/TLV/TLV-E framing, value structures, duplicate/unknown IEI handling, trailing-octet detection. |
 | Rule interpreter | `decode.go`, `encode.go`, `condition.go` | Conditional, element-layout, count, length-derivation and delegated-with-known-boundary execution; explicit fail-closed for everything else. |
@@ -23,25 +24,28 @@ descriptor bytes
   -> optional SHA-256 check (only when LoadOptions.ExpectedSHA256 is set)
   -> proto.Unmarshal into descriptorpb.FileDescriptorSet
   -> protodesc.NewFiles: descriptor graph in a protoregistry.Files
-  -> resolve the five nascodec.v1 extension descriptors from that graph
-  -> per-file (nas_file) metadata: schema version, registry version (must be 5), identity
-  -> decode the embedded rule registry into typed Rule values
-  -> scan every message/field: (nas_ie), (nas_wire), (nas), kind-check rules
-  -> locate the message-type selector and partition top-level mandatory fields
-     into the fixed header (through the selector) and the mandatory imperative
-     part (V block, then LV/LV-E)
-  -> derive header and mandatory V bit layouts, shared-octet positions and
-     selector offset
-  -> index dispatchable NAS messages by (EPD, message type); keep message with
-     no message type as non-dispatchable
+  -> resolve the six nascodec.v1 extension descriptors from that graph
+  -> per-file (nas_file) metadata: schema version, registry version (native v5 only), identity
+  -> decode the embedded rule registry into typed Rule values and validate rule-kind references
+  -> scan every message/field: (nas_ie), (nas_wire), (nas_envelope), (nas)
+  -> build field plans; validate explicit wire_role, decoder_only exclusion and unique encoding_order
+  -> validate dual-origin coordinates, bit ranges, overlaps, capacities and selector alignment
+  -> validate explicit envelope role, composite selector fields/values and opaque-payload boundary
+  -> resolve NasFieldReference values and nested rule references; reject missing/wrong-kind references and layout cycles
+  -> locate message-type selectors and partition fields into HEADER, mandatory imperative and optional/conditional IE parts
+  -> derive fixed header and mandatory V layouts, shared-octet positions and selector offsets
+  -> index dispatchable NAS messages by (EPD, message type); index non-dispatchable envelopes separately
   -> prewarm derived rule caches
 ```
 
 Any structural inconsistency (missing contract, missing option, unknown rule id,
-kind mismatch, duplicate message/IEI, inconsistent versions) is
+kind mismatch, duplicate message/IEI, inconsistent versions, missing or
+contradictory wire role, invalid coordinate range/overlap, unaligned selector,
+malformed envelope, unresolved field reference or layout cycle) is
 `INVALID_DESCRIPTOR`. Optional caller gates are
 `DESCRIPTOR_DIGEST_MISMATCH`, `UNSUPPORTED_SCHEMA_VERSION` and
-`UNSUPPORTED_REGISTRY_VERSION`.
+`UNSUPPORTED_REGISTRY_VERSION`. The engine implements only registry v5;
+`LoadOptions.SupportedRegistryVersions` can only narrow that native set.
 
 ## Decode
 
