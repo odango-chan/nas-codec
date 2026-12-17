@@ -15,6 +15,7 @@ var supportedRuleKinds = map[int32]bool{
 	ruleKindElementLayout:      true,
 	ruleKindCount:              true,
 	ruleKindLengthDerivation:   true,
+	ruleKindLengthWidth:        true,
 	ruleKindDelegatedStructure: true,
 }
 
@@ -634,7 +635,7 @@ func (s *Schema) resolveFieldRules(f *Field) error {
 			return err
 		}
 	}
-	return nil
+	return s.validateLengthWidthFieldUsage(f)
 }
 
 func (s *Schema) resolveRule(id string, wantKind int32) (*Rule, error) {
@@ -688,6 +689,11 @@ func (s *Schema) checkRuleExecutable(r *Rule) error {
 			}
 		}
 	}
+	if r.Kind == ruleKindLengthWidth {
+		if err := s.checkLengthWidthRule(r); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -737,6 +743,15 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 			return
 		}
 		seenRule[r.ID] = true
+		if r.Kind == ruleKindConsistency {
+			// A CONSISTENCY rule constrains the values/presence of a bound
+			// field. It is checked on the live instance when that field is
+			// present (see validateMessageConditions), not as a type-level
+			// preflight over every reachable oneof branch. This keeps an
+			// unsupported consistency rule on an unselected branch from
+			// blocking a message that does not carry it.
+			return
+		}
 		out = append(out, r)
 	}
 	var walkLayout func(rule *Rule) error

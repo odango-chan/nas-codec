@@ -1,30 +1,47 @@
 # Rule coverage matrix — CA full 5GS NAS schema 2.2.0, registry v5
 
-This is the round-1 audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. It is generated from the schema metadata and the engine implementation status, not from a subset.
+This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
 - Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
 - Rule payloads decoded at Load: 833. Rule ids directly referenced by field/message metadata: 819. Rules reachable after following rule-to-rule references: 833. Unreachable: 0.
 - Registry acceptance is not rule execution. A rule marked "Partial" or "Unsupported" still fails closed when an operation needs it; an INCOMPLETE rule always fails closed.
 
+## Phase 2-D.1 semantic update
+
+- **LENGTH_WIDTH** rules are executed on both Decode and Encode through one shared resolver: the declared default width, discriminator-selected cases, direction-selected cases, one- and two-octet widths, and structural validation of the rule. A type 1 `NONE` width (value sharing the discriminator octet) is recognized and currently fails with an explicit `UNSUPPORTED_RULE` instead of being guessed.
+- **Cross-message condition references** are resolved by the explicitly declared message full name plus field name from the active decode/encode scope stack: the current IE value, enclosing/ancestor messages, or a direct child message instance of an active scope. Multiple live instances are ambiguous and fail closed; a referenced message that is not in the active scope fails with a structured error. No field-name similarity and no global instance registry is used.
+- **Sequence operands** remain explicitly unsupported. The formal DescriptorSet contains zero sequence-predecessor/successor operands.
+- **REPEATED_REQUIRED** now means at least one element on both Decode and Encode. REPEATED_OPTIONAL still permits zero elements; a condition can gate a required list, and list order is the wire order.
+- **NEXT_MARKER** termination is executed for the single formal rule that declares it (`R-EPCO-CONTAINER-LAYOUT`), and an unframed bytes field step is supported when it is the terminal value or is delimited by the preceding LENGTH_FIELD.
+
+Rule-level status counts after this update:
+
+| Engine status | Rules | Meaning |
+|---|---:|---|
+| Supported | 382 | 380 CONDITIONAL + 2 LENGTH_WIDTH rules whose declared paths execute. |
+| Partially supported | 428 | 204 ELEMENT_LAYOUT + 28 COUNT + 1 LENGTH_WIDTH + 82 LENGTH_DERIVATION + 113 DELEGATED_STRUCTURE. |
+| Unsupported | 20 | 10 PLACEMENT + 8 ALTERNATE_IEI + 2 CONSISTENCY. |
+| INCOMPLETE | 3 | 1 ELEMENT_LAYOUT + 2 DELEGATED_STRUCTURE; always fail closed. |
+
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
 |---|---:|---|---|
-| CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; context keys remain caller-supplied. | None in round 1. |
-| ELEMENT_LAYOUT | 205 | Partial: FIELD, LENGTH_FIELD, ONE_OF_VARIANT, REPEATED_ELEMENT, CONDITIONAL_BLOCK (decode), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, NEXT_MARKER, conditional-block encode. | Round 2: complete the layout interpreter. |
+| CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; field references resolve in the current, ancestor and direct-child message scopes; context keys remain caller-supplied; sequence operands remain explicitly unsupported. | Add sequence operands only with an explicit sequence context API. |
+| ELEMENT_LAYOUT | 205 | Partial: FIELD, LENGTH_FIELD (including rule-derived width and oneof/bytes value steps), ONE_OF_VARIANT, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (decode), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, conditional-block encode. | Round 2: complete the layout interpreter. |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
-| LENGTH_WIDTH | 3 | Unsupported; referenced operations fail closed. | Round 2: implement LENGTH_WIDTH. |
+| LENGTH_WIDTH | 3 | Partial: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` (shared discriminator octet) case fails explicitly with `UNSUPPORTED_RULE`. | Implement the type 1 shared-discriminator value semantics. |
 | ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
 | COUNT | 28 | Partial: constant and same-message ENCODED_ELEMENT_COUNT are executable; cross-message counts are not. | Round 2: cross-message counts. |
-| LENGTH_DERIVATION | 82 | Partial: default measures/cases are executable; three rules depend on LENGTH_WIDTH. | Round 2: execute the LENGTH_WIDTH dependency. |
+| LENGTH_DERIVATION | 82 | Partial: default measures/cases execute; the three rules whose length fields depend on LENGTH_WIDTH now resolve that dependency. Cross-message length references remain unsupported. | Round 2: cross-message length references. |
 | CONSISTENCY | 2 | Unsupported; referenced operations fail closed. | Round 2: implement CONSISTENCY. |
 | DELEGATED_STRUCTURE | 115 | Partial: known-boundary framing is available; INCOMPLETE or unknown boundaries fail closed. | Round 2: complete delegated payload execution where needed. |
 
 Audit counts from the same metadata:
 
 - Layout rules containing a CONDITIONAL_BLOCK step: 35. A conditional block is decoded but not encoded by this round's interpreter.
-- Layout rules containing a DISCRIMINATOR_OCTET step: 1; containing NEXT_MARKER termination: 1; containing DELEGATED_PAYLOAD: 0.
+- Layout rules containing a DISCRIMINATOR_OCTET step: 1; containing NEXT_MARKER termination: 1 (now executed); containing DELEGATED_PAYLOAD: 0.
 - Length-derivation rules with a LENGTH_WIDTH dependency: 3.
 - Fields declaring length_width_rule_id: 3.
 - Count rules with a cross-message list field: 1.
@@ -476,10 +493,10 @@ Audit counts from the same metadata:
 | `R-ECS-TRACKING-AREA-VALIDITY-CONTENTS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-EMBEDDED-SNSSAI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-EPCO-ADDITIONAL-PARAMETER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-EPCO-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: layout step/termination fails closed | yes | Round 2: implement NEXT_MARKER. |
-| `R-EPCO-CONTAINER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Unsupported | yes | Round 2: implement LENGTH_WIDTH. |
+| `R-EPCO-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps including NEXT_MARKER | yes | — |
+| `R-EPCO-CONTAINER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Supported: default and one/two-octet discriminator/direction cases | yes | — |
 | `R-EPCO-PROTOCOL-OPTION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Unsupported | yes | Round 2: implement LENGTH_WIDTH. |
+| `R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Supported: default one-octet width | yes | — |
 | `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
 | `R-FEATURE-AUTHORIZATION-INDICATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-IPHC-ADDITIONAL-PARAMETERS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -496,7 +513,7 @@ Audit counts from the same metadata:
 | `R-LENGTH-ECS-SUPPORTED-PLMNS-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ECS-TRACKING-AREA-VALIDITY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-EMBEDDED-SNSSAI` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-EPCO-ADDITIONAL-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: depends on LENGTH_WIDTH | yes | Round 2: execute the LENGTH_WIDTH dependency. |
+| `R-LENGTH-EPCO-ADDITIONAL-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures; LENGTH_WIDTH dependency executes | yes | — |
 | `R-LENGTH-EPS-PARAMETER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-MAPPED-EPS-CONTEXT` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-MBS-TAI-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -507,7 +524,7 @@ Audit counts from the same metadata:
 | `R-LENGTH-ON-DEMAND-NSSAI-INFORMATION` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-PACKET-FILTER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-PARTIAL-NSSAI-TAI-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-PCO-OPTION-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: depends on LENGTH_WIDTH | yes | Round 2: execute the LENGTH_WIDTH dependency. |
+| `R-LENGTH-PCO-OPTION-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures; LENGTH_WIDTH dependency executes | yes | — |
 | `R-LENGTH-PROTOCOL-DESCRIPTION` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-QOS-FLOW-PARAMETER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-QOSRULE` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -516,7 +533,7 @@ Audit counts from the same metadata:
 | `R-LENGTH-RTP-MMII-ENTRY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-RTP-MMII-MID-TAG` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-SERVICE-LEVEL-AA-PARAMETER` | LENGTH_DERIVATION | EXECUTABLE | Partial: depends on LENGTH_WIDTH | yes | Round 2: execute the LENGTH_WIDTH dependency. |
+| `R-LENGTH-SERVICE-LEVEL-AA-PARAMETER` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures; LENGTH_WIDTH dependency executes (NONE case remains unsupported) | yes | — |
 | `R-LENGTH-SNSSAI-LOCATION-VALIDITY-ENTRY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-SNSSAI-TIME-VALIDITY-BLOCK` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-SNSSAI-TIME-VALIDITY-ENTRY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -817,7 +834,7 @@ Audit counts from the same metadata:
 | `R-SERVICE-LEVEL-AA-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Unsupported | yes | Round 2: implement LENGTH_WIDTH. |
+| `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Partial: default and one/two-octet cases execute; type 1 NONE/shared discriminator fails explicitly | yes | Implement type 1 shared-discriminator value semantics. |
 | `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING` | CONSISTENCY | EXECUTABLE | Unsupported | yes | Round 2: implement CONSISTENCY. |
 | `R-SERVICEACC-EAP-MESSAGE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SERVICEACC-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
