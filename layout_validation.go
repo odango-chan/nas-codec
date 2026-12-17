@@ -52,8 +52,12 @@ func (s *Schema) validateMessageLayout(mt *MessageType) error {
 
 	ranges := make([]bitRange, 0, len(header))
 	nextBit := 0
-	for _, f := range header {
-		r, err := s.fieldBitRange(f, nextBit, true)
+	for i, f := range header {
+		// A non-dispatchable legacy wrapper may end its header with one
+		// variable opaque bytes field. Its minimum width is sufficient for
+		// coordinate overlap checks; the runtime preserves the full payload.
+		requireFixed := !(mt.Selector == nil && i == len(header)-1 && f.Desc.Kind() == protoreflect.BytesKind)
+		r, err := s.fieldBitRange(f, nextBit, requireFixed)
 		if err != nil {
 			return err
 		}
