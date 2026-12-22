@@ -165,6 +165,68 @@ func (s *Schema) evaluateRuleForBlock(rule *Rule, step LayoutStep, msg protorefl
 	return false, nil
 }
 
+// conditionRuleReferencesBlockTargets reports whether, for the current
+// operation, a conditional-block rule has a binding on a field inside the block
+// whose expression itself reads a field inside that same block. Such a rule
+// cannot be decided before the block body has been decoded: the fields it reads
+// are exactly the fields the block would produce.
+func conditionRuleReferencesBlockTargets(rule *Rule, step LayoutStep, md protoreflect.MessageDescriptor, decode bool) bool {
+	if rule == nil || rule.Condition == nil {
+		return false
+	}
+	targets := layoutBlockTargetFields(step, md)
+	if len(targets) == 0 {
+		return false
+	}
+	for _, binding := range rule.Condition.Bindings {
+		if binding.Field.Message != "" && binding.Field.Message != string(md.FullName()) {
+			continue
+		}
+		if binding.Field.Field == "" || !targets[binding.Field.Field] {
+			continue
+		}
+		if !scopeIncludes(binding.Scope, decode) {
+			continue
+		}
+		if conditionExprReadsTarget(binding.Expr, targets, md) {
+			return true
+		}
+	}
+	return false
+}
+
+func conditionExprReadsTarget(expr *ConditionExpr, targets map[string]bool, md protoreflect.MessageDescriptor) bool {
+	if expr == nil {
+		return false
+	}
+	switch {
+	case expr.Operand != nil:
+		op := expr.Operand
+		if op.Kind != operandKindFieldValue && op.Kind != operandKindFieldPresence {
+			return false
+		}
+		if op.Field.Field == "" || !targets[op.Field.Field] {
+			return false
+		}
+		return op.Field.Message == "" || op.Field.Message == string(md.FullName())
+	case len(expr.AllOf) > 0:
+		for _, child := range expr.AllOf {
+			if conditionExprReadsTarget(child, targets, md) {
+				return true
+			}
+		}
+	case len(expr.AnyOf) > 0:
+		for _, child := range expr.AnyOf {
+			if conditionExprReadsTarget(child, targets, md) {
+				return true
+			}
+		}
+	case expr.Not != nil:
+		return conditionExprReadsTarget(expr.Not, targets, md)
+	}
+	return false
+}
+
 // layoutBlockTargetFields collects the field names governed by one conditional
 // block: direct field steps, repeated-element fields and the members of a
 // one-of-variant step. Nested blocks contribute their own target fields.

@@ -159,6 +159,7 @@ func TestPhase2D2BFormalConditionalBlockWire(t *testing.T) {
 				}
 			})
 		}
+
 	})
 
 	t.Run("IP header compression configuration layout", func(t *testing.T) {
@@ -193,22 +194,20 @@ func TestPhase2D2BFormalConditionalBlockWire(t *testing.T) {
 					t.Fatalf("Encode wire = %x, want %x", wire, want)
 				}
 				decoded, err := schema.Decode(wire, DecodeOptions{Context: ctx})
-				if tc.withParams {
-					// The formal presence-pairing condition is evaluated before
-					// the block body, so the decoder cannot yet decide whether
-					// the self-referential block is present. Encode is verified
-					// above; the Decode blocker is recorded in the report.
-					if !IsCode(err, ErrTrailingOctets) {
-						t.Fatalf("Decode with self-referential block = %v, want TRAILING_OCTETS", err)
-					}
-					return
-				}
 				if err != nil {
 					t.Fatalf("Decode: %v", err)
 				}
 				gotIE := p2d2bFormalChild(t, decoded.Message.ProtoReflect(), "ip_header_compression_configuration")
 				if got := p2d2bHas(t, gotIE, "additional_context_parameters_type"); got != tc.withParams {
 					t.Errorf("decoded additional parameters presence = %v, want %v", got, tc.withParams)
+				}
+				if tc.withParams {
+					if got := gotIE.Get(gotIE.Descriptor().Fields().ByName("additional_context_parameters_type")).Enum(); got != 1 {
+						t.Errorf("decoded additional_context_parameters_type = %d, want 1", got)
+					}
+					if got := gotIE.Get(gotIE.Descriptor().Fields().ByName("additional_context_parameters_container")).Bytes(); !bytes.Equal(got, []byte{0xA1, 0xB2}) {
+						t.Errorf("decoded additional_context_parameters_container = %x, want a1b2", got)
+					}
 				}
 				again, err := schema.Encode(decoded.Message, EncodeOptions{Context: ctx})
 				if err != nil {

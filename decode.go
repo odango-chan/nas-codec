@@ -1118,9 +1118,26 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			if err != nil {
 				return err
 			}
+			terminalBlock := tail && layoutSequenceEndsAtStep(steps, i)
 			if ok {
-				if err := s.decodeLayoutSteps(step.Steps, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+				if err := s.decodeLayoutSteps(step.Steps, md, msg, d, ctx, terminalBlock); err != nil {
 					return err
+				}
+			} else if terminalBlock && d.cursor < d.limit && conditionRuleReferencesBlockTargets(rule, step, md, true) {
+				// The block's presence condition reads fields that only the
+				// block body produces. For a terminal block, any remaining
+				// octets belong to that body: decode it, then require the
+				// condition to hold with the decoded fields in place.
+				if err := s.decodeLayoutSteps(step.Steps, md, msg, d, ctx, true); err != nil {
+					return err
+				}
+				ok, err = s.evaluateRuleForBlock(rule, step, msg, ctx, true)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					return &Error{Code: ErrConditionViolation, RuleID: rule.ID, Offset: d.cursor, MessageTy: string(md.FullName()),
+						Message: "self-referential conditional block was decoded but its condition is false"}
 				}
 			}
 
