@@ -22,10 +22,11 @@ to the contract does not require message-specific Go code.
 - Phase 2-D.1 LENGTH_WIDTH / cross-message report: [phase2d1-length-width-crossref.md](docs/phase2d1-length-width-crossref.md)
 - Phase 2-D.2-A conditional presence / consistency report: [phase2d2a-conditional-presence-consistency.md](docs/phase2d2a-conditional-presence-consistency.md)
 - Phase 2-D.2-B conditional-block encode report: [phase2d2b-conditional-block-encode.md](docs/phase2d2b-conditional-block-encode.md)
-- Phase 2-D.3 cumulative report: [phase2d3-overnight-report.md](docs/phase2d3-overnight-report.md) (includes Round 2, Round 3, Round 4 and Round 5)
+- Phase 2-D.3 cumulative report: [phase2d3-overnight-report.md](docs/phase2d3-overnight-report.md) (includes Round 2, Round 3, Round 4, Round 5 and Round 6)
 - Round 3 fixed value-plan report: [phase2d3-round3-fixed-value-plan.md](docs/phase2d3-round3-fixed-value-plan.md)
 - Round 4 value-structure report: [phase2d3-round4-value-structure.md](docs/phase2d3-round4-value-structure.md)
 - Round 5 alternate-IEI report: [phase2d3-round5-alternate-iei.md](docs/phase2d3-round5-alternate-iei.md)
+- Round 6 shared-discriminator-octet report: [phase2d3-round6-shared-discriminator-octet.md](docs/phase2d3-round6-shared-discriminator-octet.md)
 - Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
 - Round 1 report: [full-schema-round1-report.md](docs/full-schema-round1-report.md)
 - Round 1.1 report: [full-schema-round1-1-report.md](docs/full-schema-round1-1-report.md)
@@ -294,7 +295,10 @@ Supported:
   step. A conditional block that is false emits no bytes; a present field that
   the skipped block would have encoded fails closed instead of being dropped.
   Conditional one-of member FIELD steps and named-length-bounded nested message
-  layouts execute.
+  layouts execute. Type 1 `LENGTH_WIDTH NONE` values share the discriminator
+  octet when the following oneof declares `shares_discriminator_octet`; the IEI
+  occupies the high bits, the member's `value_bits` value the low bits, and
+  Encode/Decode preserve the canonical octet.
 - Rule kinds: `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`,
   `LENGTH_WIDTH` (default width, discriminator cases and direction cases),
   `CONSISTENCY` (`MUTUAL_EXCLUSION` and one-to-one adjacent `SEQUENCE_PAIRING`)
@@ -338,8 +342,9 @@ Not supported (fails closed with an explicit error):
   kinds.
 - Layout step `DELEGATED_PAYLOAD`. Octet-aligned layout `bytes` fields with bit
   coordinates execute; non-octet-aligned forms fail explicitly.
-- The type 1 `NONE` length-width case whose value shares the discriminator octet
-  is recognized but fails explicitly with `UNSUPPORTED_RULE`.
+- Other `shares_discriminator_octet` shapes without a preceding
+  `LENGTH_WIDTH NONE` rule (for example the CIoT small data container) remain
+  outside this mechanism.
 - Condition operands `SEQUENCE_PREDECESSOR` / `SEQUENCE_SUCCESSOR`.
 - Mandatory IEI occurrences (rejected at Load) and optional/conditional
   non-IEI occurrences. Cross-message COUNT and LENGTH_DERIVATION references

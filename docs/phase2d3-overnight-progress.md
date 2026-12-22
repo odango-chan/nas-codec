@@ -20,9 +20,9 @@
 
 ## Current checkpoint
 
-- Latest scope: **Round 5 — legacy alternate IEI acceptance**. Implementation
-  HEAD `90fcce9`; CI run `51165947617` succeeded.
-- Rule totals: `SUPPORTED 432 / PARTIAL 388 / UNSUPPORTED 10 /
+- Latest scope: **Round 6 — type 1 shared discriminator octet**. Implementation
+  HEAD `9f60494`; CI run `51172842500` succeeded.
+- Rule totals: `SUPPORTED 434 / PARTIAL 386 / UNSUPPORTED 10 /
   SCHEMA_INCOMPLETE 3`.
 - Capability model: **25/35** complete conditional-block layouts, **53/64**
   block child sequences, **16/64** formal public-wire-tested conditional blocks
@@ -30,7 +30,7 @@
   plus 3 formal-only).
 - The cumulative Draft PR #12 is up to date; it remains Draft and has not been
   merged, tagged or published.
-- Next work is listed in the Round 5 section below and in section 8 of
+- Next work is listed in the Round 6 section below and in section 8 of
   `docs/phase2d3-overnight-report.md`.
 
 ### Completed
@@ -371,9 +371,54 @@ returned GO on `3b5a54d` with no HIGH/MEDIUM code findings; its LOW findings
 about nested-field alternate metadata and the decoder-only test are addressed by
 follow-up commit `90fcce9`.
 
+## Round 6 — type 1 shared discriminator octet
+
+- Feature commit
+  `1848ab698527744b325454bf9948f3be35d69144`; review-fix and implementation
+  HEAD `9f604946c83102f618268ff773fe9159e635552a`; CI run `51172842500`
+  succeeded.
+- A layout length field whose LENGTH_WIDTH rule selects `NONE` can hand the
+  discriminator octet to an immediately following oneof step declaring
+  `shares_discriminator_octet`. The length field is skipped; the discriminator
+  octet carries the type 1 IEI in its high bits and the selected member's
+  declared `value_bits` value in its low bits. Decode normalizes the type field
+  for the length-width rule and oneof selection; Encode merges the selected
+  member value into the discriminator octet. No separate value bytes are
+  emitted.
+- Supported shapes require a sibling discriminator in the current message, a
+  message-typed type 1 member declaring `value_bits`, and an immediately
+  following sharing oneof. Unsupported shapes fail closed, including a
+  length-width rule that may select NONE when the sharing metadata is unusable.
+- Tests cover `ServiceLevelAuthenticationCommand` type 0x0A true/false pending
+  indications, multiple type 1 parameters mixed with type 0x10, malformed bare
+  0x0A rejection, length-field presence rejection, and a cleared `value_bits`
+  unsupported shape. Promoted rules:
+  `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` and
+  `R-LENGTH-SERVICE-LEVEL-AA-PARAMETER`. The ServiceLevel-AA parameter/container
+  layouts remain Partial because the unknown fallback member is still
+  unselectable.
+- Rule totals: `SUPPORTED 434 / PARTIAL 386 / UNSUPPORTED 10 /
+  SCHEMA_INCOMPLETE 3`. Static/public counts unchanged: 25/35, 53/64, 16/64,
+  22/58. Corpus unchanged: 48/304/56/0; unique 22/230/47/0.
+- Round-6 report: `docs/phase2d3-round6-shared-discriminator-octet.md`.
+
+### Round 6 review
+
+`reviewer-round6` returned **GO** on `1848ab6` and `9f60494`, with no HIGH or
+MEDIUM code findings after the fix, and confirmed both rule promotions and the
+434/386/10/3 totals. Its initial MEDIUM (an unsupported sharing shape could
+fall through to raw length-width resolution and be read as an unknown parameter
+type) was closed by `9f60494`; the reviewer re-ran a wire-type-source probe and
+confirmed all affected wires now return `UNSUPPORTED_RULE`. The official
+`value_bits`-cleared and length-presence tests pass. Non-blocking LOW
+observations: the guard is conservative and only recognizes the adjacent
+sharing oneof shape; non-zero spare low-nibble bits are normalized on re-encode
+(0xA2 to 0xA0); and bare 0x0A rejection uses `UNSUPPORTED_RULE` for a malformed
+wire. CI for `9f60494` is run `51172842500`.
+
 ### Tests executed
 
-Latest full run (including Round 5), `GOWORK=off`:
+Latest full run (including Round 6), `GOWORK=off`:
 
 - `go build ./...` - PASS
 - `go vet ./...` - PASS
@@ -385,13 +430,14 @@ Latest full run (including Round 5), `GOWORK=off`:
 ### Unresolved / next
 
 1. Continue with the next high-yield formal feature; the Draft PR #12 body is
-   up to date with the Round 5 results and report links.
+   up to date with the Round 6 results and report links.
 2. The remaining high-impact formal gaps are contract/schema-gated: the
    unknown/untyped one-of fallback (ServiceLevel-AA/QoS/N3QAI), the TAI-list
    `number_of_elements` relation and CAG trailing-octet tolerance have no
    machine-readable metadata. Engine-only work left includes `PLACEMENT`
-   (10 rules, no complete layout yet), type 1 `LENGTH_WIDTH NONE` (1 rule) and
-   the 65,536-element cap, non-terminal unframed bytes and cross-message count
+   (10 rules, no complete layout yet), other `shares_discriminator_octet`
+   shapes (for example the CIoT small data container), and the
+   65,536-element cap, non-terminal unframed bytes and cross-message count
    ordering residuals. Broadening real public vectors for ServiceLevel-AA,
    Remote UE variants and other messages also remains.
 

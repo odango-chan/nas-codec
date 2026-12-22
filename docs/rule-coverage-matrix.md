@@ -1,6 +1,6 @@
 # Rule coverage matrix — CA full 5GS NAS schema 2.2.0, registry v5
 
-This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, the Phase 2-D.3-A/B/C message/repeated, bytes and length/count work, the Phase 2-D.4 self-referential decode work, the Phase 2-D.5 one-of/discriminator work, the Round 2 sequential count work, the Round 3 fixed value-plan boundaries, the Round 4 value-structure and derived-length work and the Round 5 alternate-IEI acceptance are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
+This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, the Phase 2-D.3-A/B/C message/repeated, bytes and length/count work, the Phase 2-D.4 self-referential decode work, the Phase 2-D.5 one-of/discriminator work, the Round 2 sequential count work, the Round 3 fixed value-plan boundaries, the Round 4 value-structure and derived-length work, the Round 5 alternate-IEI acceptance and the Round 6 type 1 shared-discriminator-octet work are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
 - Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
@@ -479,17 +479,58 @@ Rule-level status counts after this update:
   `3b5a54d` with no HIGH or MEDIUM code findings; its LOW nested-metadata and
   decoder-only test findings are addressed by `90fcce9`.
 
+## Round 6 — type 1 shared discriminator octet
+
+- The engine now executes the `LENGTH_WIDTH NONE` case on a layout length field
+  when the immediately following oneof step declares
+  `shares_discriminator_octet`. The length field is skipped, the discriminator
+  field carries the embedded type 1 IEI in its high bits and the selected
+  member's declared `value_bits` value in its low bits, and the member value is
+  not emitted as separate bytes. On Decode the type field is normalized so the
+  length-width rule selects NONE and the oneof selection and condition walk see
+  the embedded IEI; on Encode the selected member value is merged into the
+  discriminator octet. The resolver supports candidate overrides during Decode.
+- The supported shape is a sibling discriminator field in the current message,
+  a type 1 member whose child message declares `value_bits`, and a length-width
+  rule with a NONE case. Unsupported sharing shapes fail closed; a preceding
+  length width rule that may select NONE with an unusable sharing shape is
+  rejected before raw length-width resolution.
+- Tests cover `ServiceLevelAuthenticationCommand` with a type 0x0A pending
+  indication (true, false and multiple type 1 parameters mixed with a normal
+  type 0x10 length-prefixed parameter), malformed bare 0x0A rejection, a
+  type 1 parameter carrying a length field, and a cleared `value_bits` shape that
+  must fail closed. Expected wires: true `2e0000d80006a11003414243`, false
+  `2e0000d80006a01003414243`, multiple
+  `2e0000d80007a1a11003414243`.
+- Promoted rules (2): `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` and
+  `R-LENGTH-SERVICE-LEVEL-AA-PARAMETER`. `R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT`
+  and `R-SERVICE-LEVEL-AA-CONTAINER-LAYOUT` remain Partial because the unknown
+  oneof fallback member is still unselectable. Other
+  `shares_discriminator_octet` shapes without a preceding LENGTH_WIDTH NONE
+  step (for example the CIoT small data container) remain outside this
+  mechanism and keep their prior Partial status.
+- Rule totals: `SUPPORTED 434 / PARTIAL 386 / UNSUPPORTED 10 /
+  SCHEMA_INCOMPLETE 3`. The static model and public counts are unchanged:
+  **25/35** complete layouts, **53/64** child sequences, **16/64**
+  public-wire-tested blocks and **22/58** messages. Corpus remains
+  48 MATCH / 304 DECODE / 56 ENCODE / 0 DIFF (unique 22/230/47/0).
+- Independent review: `reviewer-round6` returned GO on `1848ab6`, confirmed both
+  promotions and the 434/386/10/3 totals, and raised a MEDIUM fail-closed gap
+  for an unsupported sharing shape. Follow-up commit `9f60494` closes that gap
+  and adds the guard tests; `reviewer-round6` verified `9f60494` with GO and no
+  new HIGH or MEDIUM findings.
+
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
 |---|---:|---|---|
 | CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; field references resolve in the current, ancestor and direct-child message scopes; context keys remain caller-supplied; sequence operands remain explicitly unsupported. | Add sequence operands only with an explicit sequence context API. |
-| ELEMENT_LAYOUT | 205 | 19 Supported (the prior TNAN/IPHC/PayloadContainer/event-indicator set, `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`, the Round 3 `R-IPV6-CONNECTION-INFORMATION-LAYOUT`, `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT`, `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-LAYOUT` and `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT`, and the Round 4 `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`, `R-REMOTE-UE-CONTEXT-LAYOUT`, `R-REMOTE-UE-ID-LAYOUT` and `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT`) + 185 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, sequential count-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT (message/bytes/scalar members selected by discriminator, condition or delegated fallback; fixed value-plan members are bounded and terminal members may use the element value limit), DISCRIMINATOR_OCTET, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive, including terminal self-referential Decode ordering), FIXED_OCTETS, END. Not executed: DELEGATED_PAYLOAD, one-of variants sharing the discriminator octet (type 1 ServiceLevelAA), unknown/untyped one-of fallback members such as the ServiceLevelAA `unknown` member, truly open-ended non-terminal members without a named length, placement-positioned fields, and named-field/dynamic-width/non-octet length measures inside value-plan messages. | Complete TAI-list containers, the residual unknown one-of fallback, named-field value-plan lengths and placement. |
+| ELEMENT_LAYOUT | 205 | 19 Supported (the prior TNAN/IPHC/PayloadContainer/event-indicator set, `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`, the Round 3 `R-IPV6-CONNECTION-INFORMATION-LAYOUT`, `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT`, `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-LAYOUT` and `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT`, and the Round 4 `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`, `R-REMOTE-UE-CONTEXT-LAYOUT`, `R-REMOTE-UE-ID-LAYOUT` and `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT`) + 185 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, sequential count-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT (message/bytes/scalar members selected by discriminator, condition or delegated fallback; fixed value-plan members are bounded and terminal members may use the element value limit; type 1 shared-discriminator values after a LENGTH_WIDTH NONE step), DISCRIMINATOR_OCTET, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive, including terminal self-referential Decode ordering), FIXED_OCTETS, END. Not executed: DELEGATED_PAYLOAD, unknown/untyped one-of fallback members such as the ServiceLevelAA `unknown` member, other `shares_discriminator_octet` shapes without a preceding LENGTH_WIDTH NONE step (for example the CIoT small data container), truly open-ended non-terminal members without a named length, placement-positioned fields, and named-field/dynamic-width/non-octet length measures inside value-plan messages. | Complete TAI-list containers, the residual unknown one-of fallback, other shared-octet shapes, named-field value-plan lengths and placement. |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
-| LENGTH_WIDTH | 3 | 2 Supported (the EPCO protocol-option and container width rules) + 1 Partial (Service-level-AA parameter width: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` shared-discriminator case fails explicitly with `UNSUPPORTED_RULE`). | Implement the type 1 shared-discriminator value semantics. |
+| LENGTH_WIDTH | 3 | 3 Supported (the EPCO protocol-option and container width rules and `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH`, including its type 1 `NONE`/shared-discriminator case) + 0 Partial. | — |
 | ALTERNATE_IEI | 8 | 8 Supported (all eight declared legacy alternate codepoints are accepted on Decode only in their declared messages and canonicalized to the primary codepoint on Encode; unknown or out-of-message codepoints remain `UNKNOWN_IEI`). | — |
 | COUNT | 28 | 8 Supported (the PayloadContainer event, entry and optional-IE counts, `R-COUNT-NON-3GPP-IPV4-PORT-RANGES`, the Round 3 `R-COUNT-NON-3GPP-IPV6-PORT-RANGES`, `R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES` and `R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES`, and the Round 4 `R-COUNT-REMOTE-UE-CONTEXTS`, all wire-verified) + 20 Partial. Constant, same-message and live-scope cross-message list-field ENCODED_ELEMENT_COUNT execute; count fields are validated after the element is decoded so a count may precede its list. | Implement other count sources only when a formal rule requires them. |
-| LENGTH_DERIVATION | 82 | 13 Supported (TNAN ID lengths, event-indicator length and PayloadContainer entry/optional-IE lengths, `R-LENGTH-NON-3GPP-DEVICE` and `R-LENGTH-NON-3GPP-DEVICE-ID`, and the Round 4 `R-LENGTH-REMOTE-UE-CONTEXT`, `R-LENGTH-REMOTE-UE-ID`, `R-LENGTH-MBS-TAI-LIST`, `R-LENGTH-NR-CGI-LIST-CONTENTS`, `R-LENGTH-ECS-FQDN` and `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION`, all wire-verified) + 69 Partial. Following-octets, named-field and discriminator-selected constant measures execute; named measurement covers bytes, message, repeated-list and scalar octet spans; length nesting, dynamic LENGTH_WIDTH and includes-length-field-itself are handled. Value-plan following/constant lengths on explicit octet-aligned bit coordinates execute; value-plan named/width/non-octet measures fail closed. Cross-message length references remain unsupported. | Implement cross-message length references and value-plan named/dynamic measures. |
+| LENGTH_DERIVATION | 82 | 14 Supported (TNAN ID lengths, event-indicator length and PayloadContainer entry/optional-IE lengths, `R-LENGTH-NON-3GPP-DEVICE` and `R-LENGTH-NON-3GPP-DEVICE-ID`, the Round 4 `R-LENGTH-REMOTE-UE-CONTEXT`, `R-LENGTH-REMOTE-UE-ID`, `R-LENGTH-MBS-TAI-LIST`, `R-LENGTH-NR-CGI-LIST-CONTENTS`, `R-LENGTH-ECS-FQDN` and `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION`, and the Round 6 `R-LENGTH-SERVICE-LEVEL-AA-PARAMETER`, all wire-verified) + 68 Partial. Following-octets, named-field and discriminator-selected constant measures execute; named measurement covers bytes, message, repeated-list and scalar octet spans; length nesting, dynamic LENGTH_WIDTH and includes-length-field-itself are handled. Value-plan following/constant lengths on explicit octet-aligned bit coordinates execute; value-plan named/width/non-octet measures fail closed. Cross-message length references remain unsupported. | Implement cross-message length references and value-plan named/dynamic measures. |
 | CONSISTENCY | 2 | Supported: generic MUTUAL_EXCLUSION and SEQUENCE_PAIRING (one-to-one, adjacent) validators; PRESENCE_PAIRING and unknown kinds fail closed. | Implement PRESENCE_PAIRING if a formal rule declares it. |
 | DELEGATED_STRUCTURE | 115 | 113 Partial (known-boundary framing is available; unknown boundaries fail closed) + 2 INCOMPLETE (`R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`, `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`). | Resolve the two declared schema gaps externally; keep INCOMPLETE rules fail-closed. |
 
@@ -502,6 +543,7 @@ Audit counts from the same metadata:
 - Count rules with a cross-message list field: 1; its list-field resolution now executes through the live scope stack, while the containing QosRule layout remains blocked by other layout capabilities.
 - Delegated rules with boundary_known=false: 2; INCOMPLETE delegated/element-layout rules: 3.
 - Alternate-IEI rules: 8 executable; five messages declare legacy alternate codepoints (0x3B, 0x3C and 0x7F); no primary/alternate or alternate/alternate IEI collision exists in the formal schema.
+- Type 1 shared discriminator octets: 1 `LENGTH_WIDTH` NONE case and 1 layout oneof step governed by the preceding length-width rule; the pending-indication child declares `value_bits` 4. The second formal `shares_discriminator_octet` step (CIoT small data container) has no preceding LENGTH_WIDTH NONE case and remains outside this mechanism.
 - Condition operand occurrences in the full registry: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG ×258, NAS_CONDITION_OPERAND_KIND_FIELD_VALUE ×242, NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE ×27, NAS_CONDITION_OPERAND_KIND_MESSAGE_DIRECTION ×2.
 - Number of layout rules containing each step kind: NAS_LAYOUT_STEP_KIND_FIELD ×162, NAS_LAYOUT_STEP_KIND_LENGTH_FIELD ×71, NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET ×1, NAS_LAYOUT_STEP_KIND_ONE_OF_VARIANT ×25, NAS_LAYOUT_STEP_KIND_REPEATED_ELEMENT ×76, NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK ×35, NAS_LAYOUT_STEP_KIND_END ×205.
 - Number of layout rules containing each termination kind: NAS_LAYOUT_TERMINATION_CONTAINER_END ×52, NAS_LAYOUT_TERMINATION_ELEMENT_COUNT ×24, NAS_LAYOUT_TERMINATION_NEXT_MARKER ×1.
@@ -989,7 +1031,7 @@ Audit counts from the same metadata:
 | `R-LENGTH-RTP-MMII-ENTRY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-RTP-MMII-MID-TAG` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-SERVICE-LEVEL-AA-PARAMETER` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures; LENGTH_WIDTH dependency executes (NONE case remains unsupported) | yes | — |
+| `R-LENGTH-SERVICE-LEVEL-AA-PARAMETER` | LENGTH_DERIVATION | EXECUTABLE | Supported: following-octets length and its LENGTH_WIDTH dependency execute, including the type 1 NONE shared-octet path; type 0x10 and type 0x0A wires round-trip. | yes | — |
 | `R-LENGTH-SNSSAI-LOCATION-VALIDITY-ENTRY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-SNSSAI-TIME-VALIDITY-BLOCK` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-SNSSAI-TIME-VALIDITY-ENTRY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -1287,10 +1329,10 @@ Audit counts from the same metadata:
 | `R-SECMODECOMP-IMEISV` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SECMODECOMP-NAS-MESSAGE-CONTAINER` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SECMODECOMP-NON-IMEISV-PEI` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
-| `R-SERVICE-LEVEL-AA-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-SERVICE-LEVEL-AA-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: container repetition executes for known parameters including type 1; the embedded parameter layout retains the unknown one-of fallback blocker. | yes | Resolve the unknown/untyped one-of fallback contract. |
+| `R-SERVICE-LEVEL-AA-PARAMETER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: known parameter types including type 1 NONE shared octet execute; the unknown one-of member remains unselectable. | yes | Resolve the unknown/untyped one-of fallback contract. |
 | `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Partial: default and one/two-octet cases execute; type 1 NONE/shared discriminator fails explicitly | yes | Implement type 1 shared-discriminator value semantics. |
+| `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Supported: default, one/two-octet and type 1 NONE/shared-discriminator cases execute; type 1 normalizes the parameter type and shares the value in the discriminator octet. | yes | — |
 | `R-SERVICE-LEVEL-AA-PAYLOAD-PAIRING` | CONSISTENCY | EXECUTABLE | Supported | yes | — |
 | `R-SERVICEACC-EAP-MESSAGE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SERVICEACC-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |

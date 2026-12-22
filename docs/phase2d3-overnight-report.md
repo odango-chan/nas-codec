@@ -8,8 +8,8 @@
 - Branch: `feat/phase2d3-generic-codec-overnight-20261222`
 - Cumulative Draft PR: <https://github.com/odango-chan/nas-codec/pull/12>,
   based on `feat/phase2d2b-conditional-block-encode-20261222`
-- Implementation HEAD (code and CI): `90fcce9cbeb6ca6f22d3d379d27ae2ef8a86cbf7`
-- CI for that HEAD: [run 51165947617](https://github.com/odango-chan/nas-codec/actions/runs/51165947617)
+- Implementation HEAD (code and CI): `9f604946c83102f618268ff773fe9159e635552a`
+- CI for that HEAD: [run 51172842500](https://github.com/odango-chan/nas-codec/actions/runs/51172842500)
   — success (Go test job).
 - Formal schema: `odango-chan/ca-schemas` commit
   `707d8132b5e28478589402410ceaae26f230e263`, schema `2.2.0`, registry v5
@@ -47,12 +47,14 @@ that was included in the passing CI run.
 | `1b6ab28` | Round 5: generic legacy alternate-IEI acceptance, canonical Encode and load-time rule/collision checks |
 | `3b5a54d` | Round 5 review fixes: non-optional alternate metadata rejection and additional alternate-IEI negative tests |
 | `90fcce9` | Round 5 follow-up fix: reject alternate_iei on nested non-NAS fields and add the decoder-only case |
+| `1848ab6` | Round 6: generic type 1 shared discriminator octet support |
+| `9f60494` | Round 6 review fix: fail closed for unsupported shared-octet shapes |
 
 Documentation commits after the implementation HEAD record this report and the
 updated capability counts.
 
-Diff against the PR #11 head at the implementation HEAD: 54 files changed,
-15,544 insertions, 647 deletions (production code, tests, synthetic fixtures and
+Diff against the PR #11 head at the implementation HEAD: 58 files changed,
+16,594 insertions, 668 deletions (production code, tests, synthetic fixtures and
 the pre-report documentation).
 
 ## 3. Implementation summary
@@ -265,6 +267,38 @@ the pre-report documentation).
   rules. The capability inventory, public message count and corpus result are
   unchanged (25/35, 53/64, 16/64, 22/58; 48/304/56/0 and 22/230/47/0).
 
+### 3.10 Round 6 — type 1 shared discriminator octet
+
+- A layout length field whose LENGTH_WIDTH rule selects `NONE` can now hand
+  the discriminator octet to the immediately following oneof step when the
+  layout declares `shares_discriminator_octet`. The length field is skipped;
+  the discriminator field carries the type 1 IEI in its high bits and the
+  selected member's declared `value_bits` value in its low bits.
+- On Decode the raw discriminator octet is normalized to the IEI so the
+  length-width rule selects `NONE` and oneof selection and condition evaluation
+  see the embedded type. The low value bits decode the selected message member;
+  no separate value bytes or cursor advance are used. On Encode the selected
+  member value is encoded and merged into the discriminator octet, preserving
+  canonical wire bytes.
+- The supported shape is a sibling discriminator field in the current message,
+  a message-typed type 1 member whose child declares `value_bits`, and an
+  immediately following sharing oneof. Other sharing shapes (ancestor/embedded/
+  wire sources, non-message members, missing `value_bits`) fail closed,
+  including the case where a preceding length width rule may select `NONE` but
+  the sharing shape is unusable.
+- Tests cover `ServiceLevelAuthenticationCommand` type 0x0A pending indication
+  true/false, multiple type 1 parameters mixed with a normal type 0x10
+  length-prefixed parameter, malformed bare 0x0A rejection, a type 1 parameter
+  carrying a length field, and a cleared `value_bits` shape that must fail
+  closed. Expected wires: `2e0000d80006a11003414243` (true),
+  `2e0000d80006a01003414243` (false) and
+  `2e0000d80007a1a11003414243` (multiple).
+- Rule totals become **SUPPORTED 434 / PARTIAL 386 / UNSUPPORTED 10 /
+  SCHEMA_INCOMPLETE 3**. Both Service-level-AA length rules are Supported; the
+  parameter and container layout rules remain Partial because the unknown
+  oneof fallback member is still not selectable. The static model, public
+  counts and corpus are unchanged.
+
 ## 4. Coverage and formal capability changes
 
 ### Phase completion status
@@ -275,37 +309,39 @@ the pre-report documentation).
 | 2-D.3-B | PASS | Octet-aligned fixed bytes at absolute/sequential coordinates | Synthetic and formal tests; Ethernet direct layout | Non-octet-aligned bytes fail closed |
 | 2-D.3-C | PARTIAL | Multi-step following/named/constant/dynamic lengths; count derivation and validation; sequential count fields under Round 2 | PayloadContainer multiple-payloads public wire; Round 2 non-3GPP IPv4 public wire; formal direct tests | Cross-message length references; other count sources; CAG tolerance; cross-message count ordering; cap fixture; non-terminal unframed bytes |
 | 2-D.4 | PASS | Terminal self-referential conditional Decode ordering | IPHC both branches public Encode/Decode/re-Encode | Non-terminal self-referential blocks fail closed |
-| 2-D.5 | PARTIAL | Generic one-of members, discriminator octets, source kinds and ancestor resolution | Direct formal one-of tests; IPv4 non-3GPP public path exercises ancestor-source resolution; Round 3 adds the IPv6 address/prefix path | Type 1 `NONE`/shared octet; value-structure one-ofs; other truly open-ended non-terminal members; TAI-list containers; layout-level `DELEGATED_PAYLOAD` |
+| 2-D.5 | PARTIAL | Generic one-of members, discriminator octets, source kinds and ancestor resolution | Direct formal one-of tests; IPv4 non-3GPP public path exercises ancestor-source resolution; Round 3 adds the IPv6 address/prefix path | Other `shares_discriminator_octet` shapes without a LENGTH_WIDTH NONE rule (for example the CIoT small data container); other truly open-ended non-terminal members; TAI-list containers; layout-level `DELEGATED_PAYLOAD` |
 | Round 2 | PASS | Sequential count-derived scalar fields; public non-3GPP IPv4 path | Fixed public wire plus direct cases; 23/35 and 51/64 model at the end of Round 2 | The IPv4v6/IPv6 address branches were blocked at the end of Round 2 and were resolved in Round 3; original D.3-C residuals remain |
 | Round 3 | PASS | Fixed value-plan message boundaries; IPv6/IPv4v6/Ethernet connection paths; all non-3GPP branches and repeated device list public-wire verified | Direct IPv6/IPv4v6 layouts plus public IPv6/IPv4v6/Ethernet/two-device wires; 25/35 and 53/64 model | Other fixed value-plan messages still lack targeted public-wire evidence; original residuals remain |
 | Round 4 | PASS | Value-plan one-ofs, message fields, terminal strings/bytes, condition-aware decode, conditional one-of FIELD steps, value-plan following/constant lengths and named-length-bounded nested layouts; Remote UE chain public-wire path | Two OxiRush real vectors; two public RemoteUeReport wires (NAI/HPLMN-absent and PRUK/HPLMN-present); direct value-plan, protocol and length tests; 25/35 and 53/64 static model, 16/64 public blocks, 22/58 messages | Unknown/untyped one-of fallback, value-plan named/width/non-octet lengths, IMEI remote UE variant and other address branches, TAI-list containers, placement and original D.3-C residuals remain |
 | Round 5 | PASS | Eight formal legacy alternate-IEI rules; Decode-only acceptance with message/field/rule validation, canonical primary Encode, duplicate semantics and load-time collision checks | Synthetic fixture plus all eight rules across the five declared messages; duplicate, malformed, out-of-message, collision and metadata-mismatch cases; rule totals 432/388/10/3 | No new public message type; the remaining broad formal gaps are contract/schema-gated (unknown fallback, TAI-list count relation, CAG tolerance); PLACEMENT and type 1 NONE remain lower-yield engine items |
+| Round 6 | PASS | Type 1 `LENGTH_WIDTH NONE`/shared discriminator octet; Service-level-AA parameter type 0x0A; two rule promotions | Type 0x0A true/false/multiple, length-presence, malformed and unsupported-shape tests; type 0x10 path retained; 434/386/10/3; 22/58 messages, 16/64 blocks, 25/35 and 53/64 static model | Other `shares_discriminator_octet` shapes (CIoT small data container) and unknown oneof fallback remain; TAI-list containers, placement and contract-gated gaps |
 
 Rule coverage changes:
 
 | Status | PR #11 head | Final | Delta |
 |---|---:|---:|---:|
-| SUPPORTED | 387 | 432 | +45 |
-| PARTIAL | 425 | 388 | -37 |
+| SUPPORTED | 387 | 434 | +47 |
+| PARTIAL | 425 | 386 | -39 |
 | UNSUPPORTED | 18 | 10 | -8 |
 | SCHEMA_INCOMPLETE | 3 | 3 | 0 |
 | TOTAL | 833 | 833 | 0 |
 
-The 45 supported additions are the 13 rules promoted in D.3-A/B, D.3-C and
+The 47 supported additions are the 13 rules promoted in D.3-A/B, D.3-C and
 D.4, the five Round 2 promotions, the eight Round 3 promotions, the eleven
-Round 4 promotions and the eight Round 5 promotions. The eight Round 5
-promotions move the `ALTERNATE_IEI` kind from Unsupported to Supported; the
-remaining ten unsupported rules are `PLACEMENT`.
+Round 4 promotions, the eight Round 5 promotions and the two Round 6
+promotions. The two Round 6 promotions are the ServiceLevel-AA type 1
+length-width and length-derivation rules; the remaining ten unsupported rules
+are `PLACEMENT`.
 
 Static encode-capability model for the 35 conditional-block layouts and 64
 conditional blocks:
 
-| Metric | PR #11 head | End of D.3-C | End of D.5 (review-corrected) | Round 2 final | Round 3 final | Round 4 final | Round 5 final |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Conditional block child sequences encodable | 20/64 | 49/64 | 47/64 | 51/64 | 53/64 | 53/64 | 53/64 |
-| Complete conditional-block layouts encodable | 3/35 | 22/35 | 22/35 | 23/35 | 25/35 | 25/35 | 25/35 |
-| Formal wire-tested conditional blocks (D.2-B metric) | 4/64 | 6/64 | 6/64 | 8/64 | 15/64 | 16/64 | 16/64 |
-| Formal message types with public wire evidence | 20/58 | 20/58 | 20/58 | 20/58 | 20/58 | 22/58 | 22/58 |
+| Metric | PR #11 head | End of D.3-C | End of D.5 (review-corrected) | Round 2 final | Round 3 final | Round 4 final | Round 5 final | Round 6 final |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Conditional block child sequences encodable | 20/64 | 49/64 | 47/64 | 51/64 | 53/64 | 53/64 | 53/64 | 53/64 |
+| Complete conditional-block layouts encodable | 3/35 | 22/35 | 22/35 | 23/35 | 25/35 | 25/35 | 25/35 | 25/35 |
+| Formal wire-tested conditional blocks (D.2-B metric) | 4/64 | 6/64 | 6/64 | 8/64 | 15/64 | 16/64 | 16/64 | 16/64 |
+| Formal message types with public wire evidence | 20/58 | 20/58 | 20/58 | 20/58 | 20/58 | 22/58 | 22/58 | 22/58 |
 
 The message-count row is measured from the repository's public wire vectors and
 formal tests. Round 4 has **19 real-vector message types** (16 free5GC/UERANSIM
@@ -324,6 +360,9 @@ layout is named-length-bounded rather than statically fixed.
 Round 5 adds no new message type: its eight alternate-IEI rules are Decode-side
 legacy aliases tested on formal message wires with patched codepoints, so the
 message count remains 22/58 and the static model is unchanged.
+Round 6 adds no new message type: its type 0x0A tests exercise an additional
+parameter branch of the already-counted `ServiceLevelAuthenticationCommand`
+message, so the public counts and static model remain unchanged.
 
 Promoted rules:
 
@@ -369,6 +408,8 @@ Promoted rules:
   `R-DEREGREQTERM-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C`,
   `R-SERVICEREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` and
   `R-SERVICEREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C`.
+- Round 6: `R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` and
+  `R-LENGTH-SERVICE-LEVEL-AA-PARAMETER`.
 
 The D.5 review corrected its earlier 51/64 and 23/35 counts to 47/64 and 22/35
 because block capability is evaluated in the enclosing tail context and a
@@ -392,6 +433,8 @@ conservative count because the nested Remote UE ID layout is named-length-bounde
 Formal public-wire-verified conditional blocks are now 16/64.
 Round 5 does not change the static model, the public-wire block count or the
 public message count.
+Round 6 does not change them either; its type 0x0A tests add no public message
+type and exercise a branch of an already-counted message.
 
 ## 5. Formal verification surface
 
@@ -421,6 +464,9 @@ Round 5 adds no new external public wire or message type. Its evidence is
 Decode-only acceptance of legacy alternate codepoints in the five declared
 messages, backed by synthetic legacy variants of the public/formal message
 bases and canonical primary re-encoding.
+Round 6 also adds no new external public message type. Its type 0x0A pending
+indication is an additional formal parameter branch of the already-counted
+`ServiceLevelAuthenticationCommand` message.
 
 The Round 3 public wires are recorded byte-for-byte in
 [phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md); the
@@ -453,6 +499,11 @@ Direct formal layout evidence added in this work:
   rejection, malformed values, out-of-message codepoints, load-time collision
   and rule-metadata mismatch cases. The alternate wires are synthetic legacy
   codepoint variants of the formal/public message bases, not external captures.
+- Round 6 adds type 1 shared discriminator-octet tests on
+  `ServiceLevelAuthenticationCommand` type 0x0A: true/false/multiple pending
+  indications mixed with a type 0x10 length-prefixed parameter, malformed bare
+  0x0A rejection, length-field presence rejection and an unsupported-shape
+  fail-closed test.
 
 The formal inventory and per-rule evidence are in
 [rule-coverage-matrix.md](rule-coverage-matrix.md).
@@ -521,6 +572,10 @@ Interpretation:
   22 / 230 / 47 / 0. The available samples do not carry the legacy 0x3B, 0x3C
   or 0x7F alternate codepoints for these messages, so the new Decode-only
   acceptance does not change the corpus result.
+- The corpus was rerun after Round 6 with the same descriptor and context. The
+  counts remain 48 MATCH / 304 DECODE / 56 ENCODE / 0 DIFF and
+  22 / 230 / 47 / 0. The available samples do not exercise a type 0x0A
+  Service-level-AA pending indication.
 - At the end of the earlier context-complete transition, `MISSING_CONTEXT`
   decode errors had risen from 82 to 176 and `UNSUPPORTED_RULE` decode errors
   had fallen from 71 to 7. Those are historical counts; Round 4 moves further
@@ -733,11 +788,38 @@ reviewer-round5 process finding about preemptive draft wording was addressed
 by committing only the corrected documentation. CI for the final head is run
 `51165947617`.
 
+### Round 6 review
+
+`reviewer-round6` reviewed `1848ab6` and returned **GO**, confirming both
+`R-SERVICE-LEVEL-AA-PARAMETER-LENGTH-WIDTH` and
+`R-LENGTH-SERVICE-LEVEL-AA-PARAMETER` should move to Supported (434/386/10/3).
+It raised one MEDIUM: an unsupported `shares_discriminator_octet` metadata
+shape could fall through to raw length-width resolution on Decode and be read
+as an unknown parameter type. Follow-up commit `9f60494` adds the fail-closed
+guard for a preceding length-width rule that may select NONE when the sharing
+shape is unusable, plus tests for a cleared `value_bits` shape and for a
+type 1 parameter carrying a length field. The reviewer verified `9f60494` with
+**GO**, no new HIGH/MEDIUM, including a synthetic wire-type-source probe
+(before the guard the probes returned ONEOF_SELECTION/INVALID_LENGTH/
+UNSUPPORTED_RULE; after the guard all return UNSUPPORTED_RULE), the official
+guard tests and corpus 48/304/56/0. Its non-blocking LOW observations were:
+the guard only recognizes the supported adjacent sharing-oneof shape and
+conservatively rejects every occurrence in such a layout even when the current
+discriminator selects a non-NONE width; non-zero spare low-nibble bits are
+accepted and normalized on re-encode (0xA2 to 0xA0) consistent with spare-bit
+handling but not covered by the new tests; bare 0x0A rejection uses
+UNSUPPORTED_RULE for what is semantically a malformed wire. CI for the final
+head is run `51172842500`.
+
 ## 8. Remaining work and residual risks
 
-1. Type 1 `LENGTH_WIDTH` `NONE` / shared discriminator octet semantics
-   (Service-level-AA embedded type 1 IE). The engine fails closed at the
-   length-width check rather than guessing the shared octet.
+1. Shared-discriminator octet support is limited to a sibling discriminator in
+   the current message, an immediately following oneof step, and a message-typed
+   type 1 member declaring `value_bits`; other `shares_discriminator_octet`
+   shapes (for example the CIoT small data container, which has no preceding
+   LENGTH_WIDTH NONE rule) fail closed or remain Partial. The Service-level-AA
+   parameter and container layouts still have the unselectable unknown oneof
+   fallback member.
 2. Layout-level `DELEGATED_PAYLOAD` steps. The formal schema has no instance of
    this step kind; field-level known-boundary delegation is executable.
 3. Value-plan named-field, length-width and non-octet-aligned length measures
@@ -805,9 +887,9 @@ omitted field.
 
 Next development priorities, in estimated impact order:
 
-After Round 5, the high-impact remaining formal gaps are gated by missing
-machine-readable contract metadata, not by a missing alternate-IEI or
-value-structure interpreter:
+After Round 6, the high-impact remaining formal gaps are gated by missing
+machine-readable contract metadata, not by a missing alternate-IEI, value-
+structure or type 1 shared-octet interpreter:
 
 1. Obtain a schema/contract decision for the unknown/untyped one-of fallback
    (ServiceLevel-AA/QoS/N3QAI), the TAI-list `number_of_elements` relation and
@@ -818,16 +900,16 @@ value-structure interpreter:
    rules) as a structural engine feature. It currently completes no layout and
    adds no public-message evidence; QosRule and the Ciphering/LADN paths have
    other blockers.
-3. Implement type 1 `LENGTH_WIDTH NONE` / shared discriminator-octet semantics
-   (one `LENGTH_WIDTH` rule); the ServiceLevel-AA parameter/container layouts
-   remain blocked by the unknown fallback.
-4. Broaden real public vectors for the ServiceLevel-AA parameter types, the
+3. Broaden real public vectors for the ServiceLevel-AA parameter types, the
    remaining Remote UE identity/address variants and other messages lacking
    external captures; add a context-complete corpus replay when a suitable
    corpus or context mapping is available.
-5. Close engine-only D.3-C residuals: the 65,536-element cap fixture,
+4. Close engine-only D.3-C residuals: the 65,536-element cap fixture,
    non-terminal unframed bytes and cross-message count ordering where it has a
    standalone effect.
+5. Extend shared-discriminator-octet support to additional
+   `shares_discriminator_octet` shapes (for example the CIoT small data
+   container) only where the contract can express the value boundary.
 
 ## 9. Verification commands
 
@@ -840,9 +922,13 @@ Local, `GOWORK=off`:
 - `go test -count=1 -race ./...` (without formal descriptor) — PASS
 - `go test -count=1 -race ./...` (with pinned formal descriptor) — PASS
 
-GitHub Actions: [run 51165947617](https://github.com/odango-chan/nas-codec/actions/runs/51165947617)
-— success on `90fcce9` (fixture regeneration, required formal tests, full
-tests and race tests). The Round 5 review-fix run
+GitHub Actions: [run 51172842500](https://github.com/odango-chan/nas-codec/actions/runs/51172842500)
+— success on `9f60494` (fixture regeneration, required formal tests, full
+tests and race tests). The Round 6 feature run
+[51169733461](https://github.com/odango-chan/nas-codec/actions/runs/51169733461)
+passed on `1848ab6`; the Round 5 final run
+[51165947617](https://github.com/odango-chan/nas-codec/actions/runs/51165947617)
+passed on `90fcce9`; the Round 5 review-fix run
 [51163774000](https://github.com/odango-chan/nas-codec/actions/runs/51163774000)
 passed on `3b5a54d`; the feature run
 [51160786043](https://github.com/odango-chan/nas-codec/actions/runs/51160786043)
@@ -865,4 +951,5 @@ Phase reports:
 - [Round 3](phase2d3-round3-fixed-value-plan.md)
 - [Round 4](phase2d3-round4-value-structure.md)
 - [Round 5](phase2d3-round5-alternate-iei.md)
+- [Round 6](phase2d3-round6-shared-discriminator-octet.md)
 - [Overnight progress](phase2d3-overnight-progress.md)
