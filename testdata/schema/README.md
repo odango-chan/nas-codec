@@ -65,3 +65,21 @@ unsupported NewNAS Registry-v6 example can no longer execute:
 pinned toolchain by `scripts/gen-container-fixture.sh`. It contains only the
 synthetic schema, the public contract and `google/protobuf/descriptor.proto`.
 It is not derived from NewNAS or any 3GPP schema.
+
+## Phase 2-C wire fixture
+
+`wire.proto` is a fourth **original, synthetic, non-normative** schema. It
+exercises the Phase 2-C generic wire paths that the full ca-schemas descriptor
+does not currently use:
+
+- a type-only (T) optional IE whose value structure is empty;
+- a conditional type-only IE gated by caller-supplied context;
+- a repeated TLV IE represented by a ProtoBuf list field, with one framed
+  occurrence per list element;
+- a non-repeatable TLV IE for the duplicate-IEI error;
+- malformed TLV, unknown IEI and unknown message-type cases.
+
+`wire.descriptor.pb` is compiled from `wire.proto` with the same pinned
+toolchain by `scripts/gen-wire-fixture.sh`. It contains only the synthetic
+schema, the public contract and `google/protobuf/descriptor.proto`. It is not
+derived from any real NAS message or 3GPP schema.

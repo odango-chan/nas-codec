@@ -87,11 +87,13 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 			return nil, &Error{Code: ErrUnsupportedRule, Offset: offset, RuleID: alt.ConditionRuleID, RuleKind: "alternate-iei",
 				Message: "alternate IEI framing is declared but the alternate-iei rule is not implemented by this engine build"}
 		}
-		if seen[f.Desc.Name()] {
+		if !f.Desc.IsList() && seen[f.Desc.Name()] {
 			return nil, &Error{Code: ErrDuplicateIE, Offset: offset, Field: string(f.Desc.Name()),
 				Message: "information element occurs more than once and the schema declares it non-repeatable"}
 		}
-		seen[f.Desc.Name()] = true
+		if !f.Desc.IsList() {
+			seen[f.Desc.Name()] = true
+		}
 
 		if err := s.checkDecodeCondition(f, msg, ctx); err != nil {
 			return nil, err
@@ -109,6 +111,14 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 		}
 		if err := validateValueOctets(f, len(value)); err != nil {
 			return nil, err
+		}
+		if f.Desc.IsList() {
+			ieMsg := dynamicpb.NewMessage(f.Desc.Message())
+			if err := s.decodeMessageValue(f.Desc.Message(), ieMsg, value, ctx); err != nil {
+				return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
+			}
+			msg.Mutable(f.Desc).List().Append(protoreflect.ValueOfMessage(ieMsg))
+			continue
 		}
 		ieMsg := msg.Mutable(f.Desc).Message()
 		if err := s.decodeMessageValue(f.Desc.Message(), ieMsg, value, ctx); err != nil {
@@ -425,6 +435,14 @@ func (s *Schema) checkDecodeCondition(f *Field, msg protoreflect.Message, ctx *e
 // value part octets.
 func (s *Schema) readIEFraming(f *Field, r *wireReader, offset int) ([]byte, error) {
 	switch f.Meta.Format {
+	case ieFormatT:
+		// Type only: the occurrence consumes its IEI and carries no value part.
+		// IEI widths other than eight bits are rejected by the Loader because a
+		// type-1 occurrence shares its only octet with a value.
+		if _, err := r.readOctet(); err != nil {
+			return nil, err
+		}
+		return nil, nil
 	case ieFormatTV:
 		width := 8
 		if f.Meta.IEIWidthBits != nil {
