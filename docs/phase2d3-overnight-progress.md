@@ -25,9 +25,10 @@
 - Phase 2-D.3-C (length / count derivation): commit `9e02772`, complete.
 - Phase 2-D.4 (self-referential conditional Decode ordering): commit `cfc0f36`,
   complete.
-- Next: **Phase 2-D.5 (one-of variant without length, discriminator octet,
-  length-width NONE and delegated payload)**.
-- All four phases are pushed on the branch and in Draft PR #12.
+- Phase 2-D.5 (generic one-of members and discriminator octets): commit
+  `7c16b13`, complete.
+- Next: **real NAS corpus regression and final report**.
+- All five phases are pushed on the branch and in Draft PR #12.
 
 ### Completed
 
@@ -95,8 +96,9 @@
 - Formal D.3-C tests: `TestPhase2D3CFormalPayloadContainerMultiplePayloads`
   (public contract wire path), `TestPhase2D3CFormalSnssaiTimeValidityWindow`
   and `TestPhase2D3CFormalExtCagAdditionalInfo` (direct layout execution).
-- `phase2d2b_inventory_test.go` capability model now reports 49/64
-  conditional-block child sequences and 22/35 complete layouts.
+- `phase2d2b_inventory_test.go` capability model reported 49/64
+  conditional-block child sequences and 22/35 complete layouts at the end of
+  D.3-C; after D.5 it reports 51/64 and 23/35.
 - Coverage counts after Phase 2-D.3-C:
   `SUPPORTED 399 / PARTIAL 413 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
   Promoted with public wire evidence:
@@ -122,6 +124,39 @@
   `SUPPORTED 400 / PARTIAL 412 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`;
   promoted `R-IPHC-CONFIGURATION-LAYOUT`.
 - Phase 2-D.4 report: `docs/phase2d3d-iphc-self-reference.md`.
+- Phase 2-D.3-C independent review follow-up (commit `960a686`):
+  - fixed the zero-valued implicit scalar count-delimiter bug and added the
+    zero-optional-IE public wire regression;
+  - added the missing fixed-bytes Decode value-octet validation;
+  - made `includes_length_field_itself` symmetric for named measures and added
+    the inclusive-length fixture/test;
+  - made cross-message count validation reject invalid list references even
+    when the target message instance is absent; the "not yet decoded" ordering
+    residual is documented.
+- Phase 2-D.5 generic one-of and discriminator-octet implementation
+  (`layout_oneof.go`, `encode.go`, `decode.go`):
+  - member selection by discriminator octet, sibling discriminator, condition
+    rule or delegated fallback; ambiguous/no-match cases fail closed;
+  - message, bytes and scalar bit-coordinate member representation support;
+  - terminal one-of variants can use the element value limit without an inner
+    length; non-terminal open-ended members still require a named length;
+  - `DISCRIMINATOR_OCTET` encode/decode, including fail-closed handling of an
+    unconsumed discriminator;
+  - `FIELD_VALUE` conditions now read proto3 implicit-presence scalar defaults,
+    including zero;
+  - layout bytes fields check delegated-rule executability.
+- D.5 formal tests added in `phase2d3e_real_test.go`:
+  - `TestPhase2D3EFormalPacketFilterComponentDiscriminatorOctet`;
+  - `TestPhase2D3EFormalSorContainerConditionalOneofs`;
+  - `TestPhase2D3EFormalSuciImsiBytesOneof`;
+  - `TestPhase2D3EFormalTaiListPartialOneof`.
+- D.5 capability model: 51/64 conditional-block child sequences and 23/35
+  complete layouts; new complete layout `R-5GMM-CIPHERING-DATA-SET-LAYOUT`.
+- Coverage after Phase 2-D.5 remains
+  `SUPPORTED 400 / PARTIAL 412 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`;
+  no D.5 rule was promoted because the new capabilities lack a public NAS wire
+  path (they have direct formal layout verification).
+- Phase 2-D.5 report: `docs/phase2d3e-oneof-discriminator.md`.
 
 ### Tests executed
 
@@ -136,10 +171,13 @@ Local, `GOWORK=off`:
 
 ### Unresolved / next
 
-1. Phase 2-D.5: one-of variant without length, discriminator octet,
-   length-width NONE and delegated payload.
-2. Real NAS corpus regression.
-3. Independent review follow-up and final report.
+1. Real NAS corpus regression using the available corpus archives.
+2. Final independent review and final report.
+3. Residual D.3-C/D.5 blockers: CAG trailing-octet tolerance,
+   cross-message count decode-deferral, length-width `NONE` / shared
+   discriminator octet, layout-level `DELEGATED_PAYLOAD` (no formal instance),
+   value-structure one-ofs/message/string/length fields outside layouts, and
+   the 65,536-element cap test fixture.
 
 ## Recovery
 

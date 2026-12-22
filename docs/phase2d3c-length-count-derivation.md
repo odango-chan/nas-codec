@@ -83,7 +83,8 @@ named measurement.
 
 ## Review remediation included
 
-The D.3-A/B independent review findings were addressed in the same change set:
+The D.3-A/B independent review findings were addressed in the D.3-C change set
+and the post-review follow-up:
 
 - the may-consume analysis now recognizes guaranteed length boundaries and
   repeated element layouts;
@@ -99,6 +100,35 @@ The D.3-A/B independent review findings were addressed in the same change set:
 
 An explicit synthetic over-limit count fixture for the 65,536-element cap is
 still a residual test gap; the guard remains in the decode path.
+
+## Post-review follow-up (commit 960a686)
+
+An independent review of the delivered D.3-C commits found a zero-count defect
+and several latent asymmetries. They were fixed in commit `960a686`:
+
+- `number_of_optional_ies` and other implicit-presence proto3 count fields with
+  value zero were rejected by Decode as "missing". Count-source availability
+  now treats an implicit-presence scalar's default zero as readable;
+  `TestPhase2D3CFormalPayloadContainerMultiplePayloadsZeroOptionalIE` covers the
+  zero-optional-IE wire `7e00680f000601000301aabb` end to end.
+- The fixed-bytes Decode path now performs the declared value-octet validation
+  that Encode already performed.
+- `includes_length_field_itself` is now symmetric for named measures: Decode
+  subtracts the length field's own span before checking the measured field.
+  The synthetic `P2D3CInclusive` fixture covers a named inclusive length.
+- Cross-message count list references validate the target field even when the
+  child message instance is absent.
+
+The review also identified residual semantic gaps that are tracked explicitly:
+
+- some CAG length rules state that superfluous trailing octets are ignored;
+  the generic following-length check still requires an exact end (the affected
+  rules remain Partial);
+- cross-message count validation can still run before an ancestor list is
+  decoded if the count field is in a child decoded first (latent; no current
+  formal wire path);
+- no over-limit fixture for the 65,536-element cap has been added;
+- non-terminal unframed bytes FIELD steps remain encodable but not decodable.
 
 ## Synthetic fixture and tests
 
@@ -144,6 +174,10 @@ path makes the whole `R-5GMM-PAYLOAD-CONTAINER-LAYOUT` chain public-wire
 verified (combined with the earlier event-notification and payload-content
 tests).
 
+`TestPhase2D3CFormalPayloadContainerMultiplePayloadsZeroOptionalIE` adds the
+zero optional-IE case (`7e00680f000601000301aabb`), exercising the implicit
+scalar count value 0 and the zero-length repeated list.
+
 ### Direct formal layout execution
 
 `TestPhase2D3CFormalSnssaiTimeValidityWindow` executes
@@ -158,7 +192,7 @@ shared svii/tvii octet, a nested repeated list and the nested count field.
 
 ### Inventory
 
-After D.3-C, the static capability model reports:
+At the end of D.3-C, the static capability model reports:
 
 - 49 of 64 conditional-block child sequences;
 - 22 of 35 complete conditional-block layouts.
@@ -172,6 +206,9 @@ received-MBS information and the SNSSAI time-validity window.
 The public-wire-verified layouts among these are the PayloadContainer chain;
 the SNSSAI window and ext-CAG additional-info are direct-layout-verified. The
 remaining complete layouts have no public formal wire path yet.
+
+After Phase 2-D.5 the same model reports 51 of 64 block sequences and 23 of 35
+complete layouts; see [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md).
 
 ## Coverage changes
 
@@ -208,8 +245,8 @@ Local, `GOWORK=off`:
 
 ## Remaining work
 
-1. Phase 2-D.4: IPHC self-referential conditional Decode ordering.
-2. Phase 2-D.5: one-of variant without a length, discriminator octet,
-   length-width `NONE` and delegated payloads.
-3. Real NAS corpus regression.
-4. Final independent review, PR update and final report.
+1. Phase 2-D.4 and Phase 2-D.5 are recorded in
+   [phase2d3d-iphc-self-reference.md](phase2d3d-iphc-self-reference.md) and
+   [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md).
+2. Real NAS corpus regression.
+3. Final independent review, PR update and final report.

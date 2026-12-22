@@ -93,7 +93,7 @@ Local, `GOWORK=off`:
 
 ## Remaining work
 
-1. Phase 2-D.5: one-of variant without a length, discriminator octet,
-   length-width `NONE` and delegated payload.
+1. Phase 2-D.5 is recorded in
+   [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md).
 2. Real NAS corpus regression.
 3. Final independent review, PR update and final report.

@@ -123,9 +123,9 @@ declaration outside this set fails closed when an operation needs it, with
 | IE framing | V (fixed header or mandatory V block), T (type-only optional/conditional occurrence with no value part), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. Every repeatable optional/conditional occurrence is reinterpreted per list element, preserving list order. |
 | Value layout | Field plan by `bit_octet`/`bit_msb`/`bit_width`, multi-octet bit fields, fixed bit regions, value ranges, optional byte fields with a known delegation boundary. |
 | Repeated lists in a value part | Element layout rule plus optional `count_source_field` / `ENCODED_ELEMENT_COUNT` count rule. |
-| Element layout steps | `FIELD`, `LENGTH_FIELD` (followed by `ONE_OF_VARIANT`), `ONE_OF_VARIANT` (sibling-field discriminator), `REPEATED_ELEMENT` (`ELEMENT_COUNT`, `CONTAINER_END` or `NEXT_MARKER`), `CONDITIONAL_BLOCK` (recursive, Decode and Encode), `FIXED_OCTETS`, `END`. |
-| Rule kinds | `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`, `LENGTH_WIDTH` (default width, discriminator/direction cases, one/two-octet widths), `CONSISTENCY` (`MUTUAL_EXCLUSION`, `SEQUENCE_PAIRING` with one-to-one adjacent pairing), `DELEGATED_STRUCTURE` with a known boundary. |
-| Condition operands | `CONTEXT_FLAG`, `FIELD_VALUE`, `FIELD_PRESENCE`, `MESSAGE_DIRECTION`; `all_of`, `any_of`, `not`. Field references resolve the current message, an enclosing message or an explicitly named direct-child message instance; multiple live instances are ambiguous and fail closed. |
+| Element layout steps | `FIELD` (bit-coordinate scalars, length-derived scalars, fixed or unframed bytes, message and repeated elements), `LENGTH_FIELD` (following-octets, named-field and constant measures with dynamic width), `ONE_OF_VARIANT` (message, bytes or scalar members selected by a discriminator, condition or delegated fallback; terminal members may use the element value limit), `DISCRIMINATOR_OCTET`, `REPEATED_ELEMENT` (`ELEMENT_COUNT`, `CONTAINER_END` or `NEXT_MARKER`), `CONDITIONAL_BLOCK` (recursive, Decode and Encode), `FIXED_OCTETS`, `END`. |
+| Rule kinds | `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT` (constant and same-message or live-scope cross-message list fields), `LENGTH_DERIVATION` (following, named and constant measures, including the length field itself), `LENGTH_WIDTH` (default width, discriminator/direction cases, one/two-octet widths), `CONSISTENCY` (`MUTUAL_EXCLUSION`, `SEQUENCE_PAIRING` with one-to-one adjacent pairing), `DELEGATED_STRUCTURE` with a known boundary. |
+| Condition operands | `CONTEXT_FLAG`, `FIELD_VALUE` (including implicit-presence scalar defaults), `FIELD_PRESENCE`, `MESSAGE_DIRECTION`; `all_of`, `any_of`, `not`. Field references resolve the current message, an enclosing message or an explicitly named direct-child message instance; multiple live instances are ambiguous and fail closed. |
 | Delegated boundaries | `LENGTH_DELIMITED`, `ENCLOSING_REMAINING`, `FIXED_OCTETS`, `VARIANT_OCTETS` (payload carried as `bytes`). |
 
 Declared but **not** executable in this engine build (fail closed):
@@ -138,19 +138,22 @@ Declared but **not** executable in this engine build (fail closed):
 - The type 1 `LENGTH_WIDTH` `NONE` case (the value shares the discriminator
   octet): the case is recognized but fails with `UNSUPPORTED_RULE` instead of
   guessing the shared-octet value.
-- `NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET`,
-  `NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD`.
-- A layout `FIELD` step for a `bytes` field with declared bit coordinates:
-  the current engine rejects it explicitly instead of writing zero bits.
+- `NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD` (the formal schema has no instance of
+  this step kind; field-level known-boundary delegation is executable).
+- One-of variants that share the discriminator octet, and non-terminal
+  open-ended one-of members without a named length.
 - Condition operands `SEQUENCE_PREDECESSOR` and `SEQUENCE_SUCCESSOR`.
-- Cross-message `COUNT` and `LENGTH_DERIVATION` field references (the runtime
-  returns `UNSUPPORTED_RULE`; resolution is not guessed from a message full
-  name).
+- Cross-message `LENGTH_DERIVATION` field references (the runtime returns
+  `UNSUPPORTED_RULE`; resolution is not guessed from a message full name).
+  Cross-message `COUNT` list fields resolve through the live scope stack; the
+  count field itself remains same-message and ambiguous instances fail closed.
 - Mandatory IEI occurrences (rejected at Load; the engine does not silently
   classify them as optional IEs).
 - Any rule with `readiness = NAS_RULE_READINESS_INCOMPLETE`.
 - IEI-bearing `LV`/`LV-E` (the implemented `LV`/`LV-E` path is the mandatory
-  non-IEI imperative part); string-typed value-structure fields.
+  non-IEI imperative part); string-typed value-structure fields; one-ofs,
+  non-repeated message fields and length-derived scalars in value structures
+  that have no element layout.
 
 `NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT` rules are executable only when the
 caller supplies the declared `context_key` in `DecodeOptions.Context` /

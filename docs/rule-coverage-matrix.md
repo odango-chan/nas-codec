@@ -244,12 +244,59 @@ Rule-level status counts after this update:
   condition rule was already Supported and is now exercised on both Encode and
   Decode.
 
+## Phase 2-D.5 semantic update
+
+- **One-of member selection is generic.** Decode resolves a member by (1) a
+  numeric discriminator read by a preceding `DISCRIMINATOR_OCTET` step,
+  (2) a numeric discriminator compared with a sibling field, (3) a member's
+  conditional-presence rule evaluated through live scopes, or (4) a fallback
+  member protected by a known delegated boundary. Ambiguous matches fail with
+  `ONEOF_SELECTION`.
+- **One-of member representations** now include message members (layout, fixed
+  value size or value-plan members), bytes members (octet-aligned fixed width or
+  terminal unframed bytes) and scalar bit-coordinate members (enum, bool and
+  integers). Encode and Decode use the same field-level-or-message-level layout
+  resolution.
+- **Terminal variants no longer require an internal length field.** The element
+  value limit frames a terminal member when no named length is present.
+  Non-terminal open-ended members still require a named length or a bounded
+  member; a following-octets element end is not treated as a per-member
+  boundary.
+- **`DISCRIMINATOR_OCTET` executes** in both directions. Encode writes the
+  selected member's discriminator value in the declared octet width; Decode
+  carries the read value to the following one-of variant. A discriminator that
+  matches no member/fallback fails with `ONEOF_SELECTION`; a discriminator not
+  consumed by the element fails when the element ends.
+- **Condition value semantics** now read an implicit-presence proto3 scalar's
+  default zero value for `FIELD_VALUE`; explicit presence is still the
+  `FIELD_PRESENCE` policy. This is required for zero-valued type selectors such
+  as `protection_scheme_id = NULL_SCHEME`.
+- **Delegated framing of layout bytes fields** checks the declared delegated
+  rule's executability. Known-boundary delegated bytes are preserved; unknown
+  or INCOMPLETE boundaries fail closed. The layout-level `DELEGATED_PAYLOAD`
+  step kind has no formal instances and remains unsupported.
+- **Formal inventory after this update:** 51 of 64 conditional-block child
+  sequences and 23 of 35 layouts are statically encode-capable. The newly
+  complete layout is `R-5GMM-CIPHERING-DATA-SET-LAYOUT`; new capable blocks
+  include its `tais-list-block`, the ODACD definition `standardized-category-block`
+  block, the SOR additional-parameters `sor-snpn-si` block and the IPv4v6/IPv6
+  address-or-prefix blocks. These are static encode-capability results; Decode
+  roundtrip is separately verified only where stated.
+- **Direct formal layout tests added:** packet-filter-component discriminator
+  octets (match-all, IPv4 address/mask and unknown discriminator),
+  condition-selected SOR container one-ofs with scalar bit flags and a message
+  payload, SUCI-IMSI condition-selected bytes output, and a TAI-list partial
+  condition-selected message one-of with nested PLMN/TAC fields.
+- **No rule is promoted in this phase.** The new capabilities have direct
+  formal layout verification but no new public NAS wire path. Rule totals stay
+  `SUPPORTED 400 / PARTIAL 412 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
+
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
 |---|---:|---|---|
 | CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; field references resolve in the current, ancestor and direct-child message scopes; context keys remain caller-supplied; sequence operands remain explicitly unsupported. | Add sequence operands only with an explicit sequence context API. |
-| ELEMENT_LAYOUT | 205 | 8 Supported (TNAN, IPHC, PayloadContainer layout chain, event-indicator layout) + 196 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT with a following/constant boundary, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive, including terminal self-referential Decode ordering), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, one-of variants without any declared element boundary, and placement-positioned fields. | Complete the remaining layout interpreter steps (Phase 2-D.5). |
+| ELEMENT_LAYOUT | 205 | 8 Supported (TNAN, IPHC, PayloadContainer layout chain, event-indicator layout) + 196 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT (message/bytes/scalar members selected by discriminator, condition or delegated fallback; terminal members may use the element value limit), DISCRIMINATOR_OCTET, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive, including terminal self-referential Decode ordering), FIXED_OCTETS, END. Not executed: DELEGATED_PAYLOAD, one-of variants sharing the discriminator octet (type 1 ServiceLevelAA), non-terminal open-ended members without a named length, placement-positioned fields, and value-structure one-ofs outside an element layout. | Complete the remaining layout and value-structure interpreter steps. |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
 | LENGTH_WIDTH | 3 | Partial: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` (shared discriminator octet) case fails explicitly with `UNSUPPORTED_RULE`. | Implement the type 1 shared-discriminator value semantics. |
 | ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
@@ -260,8 +307,8 @@ Rule-level status counts after this update:
 
 Audit counts from the same metadata:
 
-- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented; after the Phase 2-D.3-C length/count work, 49 block child sequences and 22 complete layout sequences are encode-capable, while the remaining layouts are blocked by other layout steps. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline, [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for Phase 2-D.3-A, [phase2d3b-bytes-bit-coordinates.md](phase2d3b-bytes-bit-coordinates.md) for Phase 2-D.3-B and [phase2d3c-length-count-derivation.md](phase2d3c-length-count-derivation.md) for Phase 2-D.3-C.
-- Layout rules containing a DISCRIMINATOR_OCTET step: 1; containing NEXT_MARKER termination: 1 (now executed); containing DELEGATED_PAYLOAD: 0.
+- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented; after the Phase 2-D.5 one-of/discriminator work, 51 block child sequences and 23 complete layout sequences are encode-capable, while the remaining layouts are blocked by other layout steps. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline, [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for Phase 2-D.3-A, [phase2d3b-bytes-bit-coordinates.md](phase2d3b-bytes-bit-coordinates.md) for Phase 2-D.3-B, [phase2d3c-length-count-derivation.md](phase2d3c-length-count-derivation.md) for Phase 2-D.3-C, [phase2d3d-iphc-self-reference.md](phase2d3d-iphc-self-reference.md) for Phase 2-D.4 and [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md) for Phase 2-D.5.
+- Layout rules containing a DISCRIMINATOR_OCTET step: 1 (executed in both directions after Phase 2-D.5); containing NEXT_MARKER termination: 1 (executed); containing DELEGATED_PAYLOAD: 0.
 - Length-derivation rules with a LENGTH_WIDTH dependency: 3.
 - Fields declaring length_width_rule_id: 3.
 - Count rules with a cross-message list field: 1; its list-field resolution now executes through the live scope stack, while the containing QosRule layout remains blocked by other layout capabilities.
@@ -284,7 +331,7 @@ Audit counts from the same metadata:
 | `R-5GMM-CIOT-DATA-TYPE-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-CIOT-LOCATION-SERVICES-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-CIOT-SMS-DATA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-CIPHERING-DATA-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-5GMM-CIPHERING-DATA-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence is statically encode-capable (the TAI-list child one-of is directly tested); no public wire path yet | yes | Reach a public wire path. |
 | `R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-CIPHERING-DATA-SET-TRAILER` | PLACEMENT | EXECUTABLE | Unsupported | yes | Round 2: implement PLACEMENT. |
@@ -334,7 +381,7 @@ Audit counts from the same metadata:
 | `R-5GMM-MAPPED-NSSAI-SD-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-MOBILE-IDENTITY-OCTET1-BITS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-MOBILE-IDENTITY-SCHEME-OUTPUT-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-MOBILE-IDENTITY-SUCI-IMSI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-5GMM-MOBILE-IDENTITY-SUCI-IMSI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: full layout executes with the condition-selected msin_digits bytes branch (direct formal test); no public wire path yet | yes | Reach a public wire path. |
 | `R-5GMM-MOBILE-IDENTITY-SUCI-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-MOBILE-IDENTITY-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-N3IWF-FQDN-DELEGATED` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
@@ -449,7 +496,7 @@ Audit counts from the same metadata:
 | `R-5GMM-SOR-CMCI-RULE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-SOR-CMCI-RULE-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-SOR-CMCI-TIMER-VALUE` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
-| `R-5GMM-SOR-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-5GMM-SOR-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: condition-selected one-ofs, scalar bit flags and the ACK message branch execute (direct formal test); the update_data branch still contains an INCOMPLETE child; no public wire path | yes | Complete the update_data chain and reach a public wire path. |
 | `R-5GMM-SOR-COUNTER` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
 | `R-5GMM-SOR-GAD-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-5GMM-SOR-GAD-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
@@ -517,7 +564,7 @@ Audit counts from the same metadata:
 | `R-5GMM-TAI-LIST-DIFFERENT-PLMN-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-TAI-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-TAI-LIST-NON-CONSECUTIVE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-TAI-LIST-PARTIAL-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-5GMM-TAI-LIST-PARTIAL-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: the condition-selected terminal one-of executes (direct formal test with the consecutive TAC member); no public wire path yet | yes | Reach a public wire path. |
 | `R-5GMM-TAI-LIST-TAC-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-TAI-LIST-TAI-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-TAI-LIST-TYPE-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -816,7 +863,7 @@ Audit counts from the same metadata:
 | `R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-ON-DEMAND-NSSAI-INFORMATION-TRAILER` | PLACEMENT | EXECUTABLE | Unsupported | yes | Round 2: implement PLACEMENT. |
 | `R-ON-DEMAND-NSSAI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-PACKET-FILTER-COMPONENT-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: layout step/termination fails closed | yes | Round 2: implement DISCRIMINATOR_OCTET. |
+| `R-PACKET-FILTER-COMPONENT-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: discriminator-octet and terminal one-of steps execute (direct formal test with match-all and IPv4 address/mask); unknown discriminators fail closed; no public wire path yet | yes | Reach a public wire path and evaluate the INCOMPLETE unknown component. |
 | `R-PACKET-FILTER-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-PACKET-FILTER-EXTENDED-VLAN-PCP-DEI` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-PACKET-FILTER-IDENTIFIER-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
