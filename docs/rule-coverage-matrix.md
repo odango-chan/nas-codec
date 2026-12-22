@@ -1,6 +1,6 @@
 # Rule coverage matrix — CA full 5GS NAS schema 2.2.0, registry v5
 
-This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, the Phase 2-D.3-A/B/C message/repeated, bytes and length/count work, the Phase 2-D.4 self-referential decode work, the Phase 2-D.5 one-of/discriminator work, the Round 2 sequential count work, the Round 3 fixed value-plan boundaries and the Round 4 value-structure and derived-length work are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
+This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, the Phase 2-D.3-A/B/C message/repeated, bytes and length/count work, the Phase 2-D.4 self-referential decode work, the Phase 2-D.5 one-of/discriminator work, the Round 2 sequential count work, the Round 3 fixed value-plan boundaries, the Round 4 value-structure and derived-length work and the Round 5 alternate-IEI acceptance are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
 - Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
@@ -429,6 +429,56 @@ Rule-level status counts after this update:
   case; `reviewer-round4fix` verifies that commit. See
   [phase2d3-round4-value-structure.md](phase2d3-round4-value-structure.md).
 
+## Round 5 — legacy alternate IEI acceptance
+
+- The engine now accepts the eight declared legacy alternate IEI codepoints
+  through the generic `ALTERNATE_IEI` rule path. On Decode, the resolved rule's
+  message type code/name, primary IEI, alternate IEI and IEI width must match
+  the current message and field; an occurrence is decoded through the primary
+  field's framing, conditional-presence, value-bound and duplicate-IE logic.
+  A primary plus alternate occurrence of a non-repeatable field fails as
+  `DUPLICATE_IE`; unknown or out-of-message codepoints remain `UNKNOWN_IEI`.
+- Encode remains canonical: it emits only the primary codepoint. A legacy
+  alternate wire therefore re-encodes to the primary wire by design; this is
+  not a byte-identical round trip for legacy inputs. Load-time validation rejects
+  alternate/primary or alternate/alternate IEI collisions and mismatched
+  alternate rule payloads.
+- Tests cover the synthetic alternate fixture, all eight formal rules in the
+  five declared messages (`PduSessionModificationRequest`,
+  `PduSessionModificationCommand`, `RegistrationReject`, `ServiceReject`,
+  `DeregistrationRequestUeTerminated`), canonical re-encode, duplicate
+  primary/alternate use, malformed alternate values, out-of-message codepoints,
+  a load-time IEI collision and alternate-rule metadata mismatches. The
+  registration/service/deregistration tests use a single-partial-list TAI list
+  and the request/command tests use a one-entry mapped EPS context; no external
+  vector in the available corpus carries these alternate codepoints.
+- Promoted rules (8): `R-MAPPED-EPS-LEGACY-IEI-7F`,
+  `R-MODCMD-MAPPED-EPS-LEGACY-IEI-7F`,
+  `R-REGREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B`,
+  `R-REGREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C`,
+  `R-DEREGREQTERM-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B`,
+  `R-DEREGREQTERM-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C`,
+  `R-SERVICEREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` and
+  `R-SERVICEREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C`.
+- Rule totals: `SUPPORTED 432 / PARTIAL 388 / UNSUPPORTED 10 /
+  SCHEMA_INCOMPLETE 3`. The unsupported rules are now the ten `PLACEMENT`
+  rules. The static conditional-block model remains **25/35** complete layouts
+  and **53/64** child sequences; formal public-wire-verified conditional blocks
+  remain **16/64** and formal messages with public wire evidence remain
+  **22/58**. The corpus result is unchanged at 48 MATCH / 304 DECODE / 56
+  ENCODE / 0 DIFF (unique 22 / 230 / 47 / 0).
+- Independent review (`reviewer-round5`) returned GO on the `1b6ab28` code
+  commit with no HIGH or MEDIUM code findings. It raised a HIGH process finding
+  about preemptive GO wording in the then-uncommitted draft documentation
+  (corrected before commit) and LOW notes on test coverage, the one-element
+  TAI-list header code, and residual 4-bit/8-bit alternate ambiguity; see
+  [phase2d3-round5-alternate-iei.md](phase2d3-round5-alternate-iei.md). The
+  review-fix commit is `3b5a54d` (non-optional alternate metadata rejection and
+  additional negative tests), followed by `90fcce9` (nested non-NAS alternate
+  metadata rejection and decoder-only test). `reviewer-round5fix` returned GO on
+  `3b5a54d` with no HIGH or MEDIUM code findings; its LOW nested-metadata and
+  decoder-only test findings are addressed by `90fcce9`.
+
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
@@ -437,7 +487,7 @@ Rule-level status counts after this update:
 | ELEMENT_LAYOUT | 205 | 19 Supported (the prior TNAN/IPHC/PayloadContainer/event-indicator set, `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`, the Round 3 `R-IPV6-CONNECTION-INFORMATION-LAYOUT`, `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT`, `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-LAYOUT` and `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT`, and the Round 4 `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`, `R-REMOTE-UE-CONTEXT-LAYOUT`, `R-REMOTE-UE-ID-LAYOUT` and `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT`) + 185 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, sequential count-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT (message/bytes/scalar members selected by discriminator, condition or delegated fallback; fixed value-plan members are bounded and terminal members may use the element value limit), DISCRIMINATOR_OCTET, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive, including terminal self-referential Decode ordering), FIXED_OCTETS, END. Not executed: DELEGATED_PAYLOAD, one-of variants sharing the discriminator octet (type 1 ServiceLevelAA), unknown/untyped one-of fallback members such as the ServiceLevelAA `unknown` member, truly open-ended non-terminal members without a named length, placement-positioned fields, and named-field/dynamic-width/non-octet length measures inside value-plan messages. | Complete TAI-list containers, the residual unknown one-of fallback, named-field value-plan lengths and placement. |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
 | LENGTH_WIDTH | 3 | 2 Supported (the EPCO protocol-option and container width rules) + 1 Partial (Service-level-AA parameter width: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` shared-discriminator case fails explicitly with `UNSUPPORTED_RULE`). | Implement the type 1 shared-discriminator value semantics. |
-| ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
+| ALTERNATE_IEI | 8 | 8 Supported (all eight declared legacy alternate codepoints are accepted on Decode only in their declared messages and canonicalized to the primary codepoint on Encode; unknown or out-of-message codepoints remain `UNKNOWN_IEI`). | — |
 | COUNT | 28 | 8 Supported (the PayloadContainer event, entry and optional-IE counts, `R-COUNT-NON-3GPP-IPV4-PORT-RANGES`, the Round 3 `R-COUNT-NON-3GPP-IPV6-PORT-RANGES`, `R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES` and `R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES`, and the Round 4 `R-COUNT-REMOTE-UE-CONTEXTS`, all wire-verified) + 20 Partial. Constant, same-message and live-scope cross-message list-field ENCODED_ELEMENT_COUNT execute; count fields are validated after the element is decoded so a count may precede its list. | Implement other count sources only when a formal rule requires them. |
 | LENGTH_DERIVATION | 82 | 13 Supported (TNAN ID lengths, event-indicator length and PayloadContainer entry/optional-IE lengths, `R-LENGTH-NON-3GPP-DEVICE` and `R-LENGTH-NON-3GPP-DEVICE-ID`, and the Round 4 `R-LENGTH-REMOTE-UE-CONTEXT`, `R-LENGTH-REMOTE-UE-ID`, `R-LENGTH-MBS-TAI-LIST`, `R-LENGTH-NR-CGI-LIST-CONTENTS`, `R-LENGTH-ECS-FQDN` and `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION`, all wire-verified) + 69 Partial. Following-octets, named-field and discriminator-selected constant measures execute; named measurement covers bytes, message, repeated-list and scalar octet spans; length nesting, dynamic LENGTH_WIDTH and includes-length-field-itself are handled. Value-plan following/constant lengths on explicit octet-aligned bit coordinates execute; value-plan named/width/non-octet measures fail closed. Cross-message length references remain unsupported. | Implement cross-message length references and value-plan named/dynamic measures. |
 | CONSISTENCY | 2 | Supported: generic MUTUAL_EXCLUSION and SEQUENCE_PAIRING (one-to-one, adjacent) validators; PRESENCE_PAIRING and unknown kinds fail closed. | Implement PRESENCE_PAIRING if a formal rule declares it. |
@@ -451,6 +501,7 @@ Audit counts from the same metadata:
 - Fields declaring length_width_rule_id: 3.
 - Count rules with a cross-message list field: 1; its list-field resolution now executes through the live scope stack, while the containing QosRule layout remains blocked by other layout capabilities.
 - Delegated rules with boundary_known=false: 2; INCOMPLETE delegated/element-layout rules: 3.
+- Alternate-IEI rules: 8 executable; five messages declare legacy alternate codepoints (0x3B, 0x3C and 0x7F); no primary/alternate or alternate/alternate IEI collision exists in the formal schema.
 - Condition operand occurrences in the full registry: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG ×258, NAS_CONDITION_OPERAND_KIND_FIELD_VALUE ×242, NAS_CONDITION_OPERAND_KIND_FIELD_PRESENCE ×27, NAS_CONDITION_OPERAND_KIND_MESSAGE_DIRECTION ×2.
 - Number of layout rules containing each step kind: NAS_LAYOUT_STEP_KIND_FIELD ×162, NAS_LAYOUT_STEP_KIND_LENGTH_FIELD ×71, NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET ×1, NAS_LAYOUT_STEP_KIND_ONE_OF_VARIANT ×25, NAS_LAYOUT_STEP_KIND_REPEATED_ELEMENT ×76, NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK ×35, NAS_LAYOUT_STEP_KIND_END ×205.
 - Number of layout rules containing each termination kind: NAS_LAYOUT_TERMINATION_CONTAINER_END ×52, NAS_LAYOUT_TERMINATION_ELEMENT_COUNT ×24, NAS_LAYOUT_TERMINATION_NEXT_MARKER ×1.
@@ -865,8 +916,8 @@ Audit counts from the same metadata:
 | `R-DELEGATED-URSP-CC-ID-VALUE` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
 | `R-DELEGATED-VLAN-TAG-ID` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
 | `R-DELEGATED-WUS_ASSISTANCE_INFORMATION` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
-| `R-DEREGREQTERM-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
-| `R-DEREGREQTERM-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
+| `R-DEREGREQTERM-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C` | ALTERNATE_IEI | EXECUTABLE | Supported: 0x3C is accepted as the legacy alias for primary 0x1E in DeregistrationRequestUeTerminated on Decode only; Encode emits 0x1E. | yes | — |
+| `R-DEREGREQTERM-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` | ALTERNATE_IEI | EXECUTABLE | Supported: 0x3B is accepted as the legacy alias for primary 0x1D in DeregistrationRequestUeTerminated on Decode only; Encode emits 0x1D. | yes | — |
 | `R-DEREGREQUEORIG-NAS-MESSAGE-CONTAINER` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-DEREGREQUEORIG-UNAVAILABILITY-INFORMATION` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-DEREGREQUETERM-EXTENDED-CAG-INFORMATION-LIST` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
@@ -949,7 +1000,7 @@ Audit counts from the same metadata:
 | `R-LP-WUSPS-ASSISTANCE-INFORMATION-TYPE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-LP-WUSPS-ASSISTANCE-INFORMATION-VALUE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MAPPED-EPS-CONTEXT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-MAPPED-EPS-LEGACY-IEI-7F` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
+| `R-MAPPED-EPS-LEGACY-IEI-7F` | ALTERNATE_IEI | EXECUTABLE | Supported: 0x7F is accepted as the legacy alias for primary 0x75 in PduSessionModificationRequest on Decode only; Encode emits 0x75. | yes | — |
 | `R-MAPPED-EPS-PARAMETER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-MBS-IP-ADDRESS-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MBS-NR-CGI-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -962,7 +1013,7 @@ Audit counts from the same metadata:
 | `R-MBS-TAI-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MBS-TIMERS-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MBS-TMGI-SESSION-ID-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence executable per the capability model; no public wire path yet | yes | Reach a public wire path. |
-| `R-MODCMD-MAPPED-EPS-LEGACY-IEI-7F` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
+| `R-MODCMD-MAPPED-EPS-LEGACY-IEI-7F` | ALTERNATE_IEI | EXECUTABLE | Supported: 0x7F is accepted as the legacy alias for primary 0x75 in PduSessionModificationCommand on Decode only; Encode emits 0x75. | yes | — |
 | `R-MODREQ-5GSM-CAPABILITY` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-MODREQ-ALWAYS-ON-REQUESTED` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-MODREQ-EPCO` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
@@ -1161,8 +1212,8 @@ Audit counts from the same metadata:
 | `R-REGREJ-EXTENDED-REJECTED-NSSAI` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-REGREJ-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-REGREJ-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-ROAMING` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
-| `R-REGREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
-| `R-REGREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
+| `R-REGREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C` | ALTERNATE_IEI | EXECUTABLE | Supported: 0x3C is accepted as the legacy alias for primary 0x1E in RegistrationReject on Decode only; Encode emits 0x1E. | yes | — |
+| `R-REGREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` | ALTERNATE_IEI | EXECUTABLE | Supported: 0x3B is accepted as the legacy alias for primary 0x1D in RegistrationReject on Decode only; Encode emits 0x1D. | yes | — |
 | `R-REGREJ-LOWER-BOUND-TIMER-VALUE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-REGREJ-N3IWF-IDENTIFIER` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-REGREJ-T3346-VALUE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
@@ -1252,8 +1303,8 @@ Audit counts from the same metadata:
 | `R-SERVICEREJ-EXTENDED-CAG-INFORMATION-LIST` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SERVICEREJ-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-REGIONAL-PROVISION-OF-SERVICE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SERVICEREJ-FORBIDDEN-TAIS-FOR-THE-LIST-OF-FIVE-GS-FORBIDDEN-TRACKING-AREAS-FOR-ROAMING` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
-| `R-SERVICEREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
-| `R-SERVICEREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
+| `R-SERVICEREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C` | ALTERNATE_IEI | EXECUTABLE | Supported: 0x3C is accepted as the legacy alias for primary 0x1E in ServiceReject on Decode only; Encode emits 0x1E. | yes | — |
+| `R-SERVICEREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` | ALTERNATE_IEI | EXECUTABLE | Supported: 0x3B is accepted as the legacy alias for primary 0x1D in ServiceReject on Decode only; Encode emits 0x1D. | yes | — |
 | `R-SERVICEREJ-LOWER-BOUND-TIMER-VALUE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-SERVICEREJ-PDU-SESSION-STATUS` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-SERVICEREJ-T3346-VALUE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |

@@ -20,9 +20,9 @@
 
 ## Current checkpoint
 
-- Latest scope: **Round 4 — value structures, derived lengths and the Remote UE
-  report path**. Implementation HEAD `0ed9bc8`; CI run `51150938862` succeeded.
-- Rule totals: `SUPPORTED 424 / PARTIAL 388 / UNSUPPORTED 18 /
+- Latest scope: **Round 5 — legacy alternate IEI acceptance**. Implementation
+  HEAD `90fcce9`; CI run `51165947617` succeeded.
+- Rule totals: `SUPPORTED 432 / PARTIAL 388 / UNSUPPORTED 10 /
   SCHEMA_INCOMPLETE 3`.
 - Capability model: **25/35** complete conditional-block layouts, **53/64**
   block child sequences, **16/64** formal public-wire-tested conditional blocks
@@ -30,7 +30,7 @@
   plus 3 formal-only).
 - The cumulative Draft PR #12 is up to date; it remains Draft and has not been
   merged, tagged or published.
-- Next work is listed in the Round 4 section below and in section 8 of
+- Next work is listed in the Round 5 section below and in section 8 of
   `docs/phase2d3-overnight-report.md`.
 
 ### Completed
@@ -319,9 +319,61 @@
   `SUPPORTED 424 / PARTIAL 388 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
 - Round-4 report: `docs/phase2d3-round4-value-structure.md`.
 
+## Round 5 — legacy alternate IEI acceptance
+
+- Feature commit
+  `1b6ab28eb549080bcfeb8dd487f3ee4745f2565d`; review-fix commit
+  `3b5a54dc33249ccf4cff00207cf43b5c13e41fd7` (CI run `51163774000`); follow-up
+  implementation HEAD `90fcce9cbeb6ca6f22d3d379d27ae2ef8a86cbf7` (CI run
+  `51165947617`).
+- Added generic `ALTERNATE_IEI` execution. Decode validates the resolved rule's
+  message type code/name, primary IEI, alternate IEI and width, then decodes
+  the occurrence through the primary field's framing, conditional presence,
+  value bounds and duplicate identity. Primary+alternate for a non-repeatable
+  field fails `DUPLICATE_IE`; unknown/out-of-message codepoints remain
+  `UNKNOWN_IEI`. Encode is canonical and emits primary codepoints only.
+- Load-time validation rejects primary/alternate and alternate/alternate IEI
+  collisions and mismatched alternate-rule payloads. `supportedRuleKinds` now
+  includes `ALTERNATE_IEI`; no message-name/rule-ID special cases were added.
+- Tests cover the synthetic fixture and all eight rules in
+  `PduSessionModificationRequest`, `PduSessionModificationCommand`,
+  `RegistrationReject`, `ServiceReject` and
+  `DeregistrationRequestUeTerminated`, plus duplicate, malformed, out-of-
+  message, load-collision and rule-metadata-mismatch cases. The legacy wires
+  are schema-derived variants of public/formal message bases; no external
+  vector carries the alternate codepoints.
+- Rule totals: `SUPPORTED 432 / PARTIAL 388 / UNSUPPORTED 10 /
+  SCHEMA_INCOMPLETE 3`. The remaining unsupported rules are the ten
+  `PLACEMENT` rules. The model and public counts are unchanged: 25/35 complete
+  layouts, 53/64 child sequences, 16/64 public-wire-tested blocks and 22/58
+  messages. Corpus: 48 MATCH / 304 DECODE / 56 ENCODE / 0 DIFF; unique
+  22/230/47/0.
+- Independent review `reviewer-round5` reviewed `1b6ab28`; see the review
+  section below. It returned GO on the code commit with no HIGH/MEDIUM code
+  findings, raised a HIGH process finding about preemptive draft docs
+  (corrected), and noted LOW test/TAI-header/4-bit-alternate items. The
+  review-fix commit `3b5a54d` adds the non-optional alternate metadata load
+  check and additional negative tests. Follow-up commit `90fcce9` rejects
+  alternate metadata on nested non-NAS fields and adds the decoder-only test.
+- Round-5 report: `docs/phase2d3-round5-alternate-iei.md`.
+
+### Round 5 review
+
+`reviewer-round5` returned **GO** on the `1b6ab28` code commit with no HIGH or
+MEDIUM code findings, confirmed the eight-rule scoping/canonicalization and the
+promotion counts, and raised a HIGH process finding because the then-uncommitted
+draft docs claimed a GO before the verdict (corrected before commit). Its LOW
+items were test coverage/labels, the one-element TAI-list header code (code 0 is
+the schema-consistent one-element value), and residual 4-bit/8-bit alternate
+ambiguity. Review-fix commit `3b5a54d` adds non-optional alternate metadata
+rejection and the negative tests; CI for `3b5a54d` passed. `reviewer-round5fix`
+returned GO on `3b5a54d` with no HIGH/MEDIUM code findings; its LOW findings
+about nested-field alternate metadata and the decoder-only test are addressed by
+follow-up commit `90fcce9`.
+
 ### Tests executed
 
-Latest full run (including Round 4), `GOWORK=off`:
+Latest full run (including Round 5), `GOWORK=off`:
 
 - `go build ./...` - PASS
 - `go vet ./...` - PASS
@@ -333,17 +385,15 @@ Latest full run (including Round 4), `GOWORK=off`:
 ### Unresolved / next
 
 1. Continue with the next high-yield formal feature; the Draft PR #12 body is
-   up to date with the Round 4 results and report links.
-2. Residual/next high-yield work: TAI-list containers with multiple open-ended
-   partial-list elements (the next broad CIPHERING/LADN/NSAG blocker);
-   placement/trailer-after-block support for the QoS rule packet-filter list;
-   type 1 `LENGTH_WIDTH NONE` / shared discriminator octet and the unknown
-   one-of fallback contract; value-plan named/width/non-octet lengths;
-   additional value-plan length evidence for EcsSupportedPlmnsList,
-   RtpPayloadInformationList and MappedEpsBearerContext; public vectors for
-   remaining Remote UE identity/address and ServiceLevel-AA parameter variants;
-   non-terminal unframed bytes; CAG trailing-octet tolerance; cross-message
-   count decode ordering; and the 65,536-element cap fixture.
+   up to date with the Round 5 results and report links.
+2. The remaining high-impact formal gaps are contract/schema-gated: the
+   unknown/untyped one-of fallback (ServiceLevel-AA/QoS/N3QAI), the TAI-list
+   `number_of_elements` relation and CAG trailing-octet tolerance have no
+   machine-readable metadata. Engine-only work left includes `PLACEMENT`
+   (10 rules, no complete layout yet), type 1 `LENGTH_WIDTH NONE` (1 rule) and
+   the 65,536-element cap, non-terminal unframed bytes and cross-message count
+   ordering residuals. Broadening real public vectors for ServiceLevel-AA,
+   Remote UE variants and other messages also remains.
 
 ## Recovery
 

@@ -22,9 +22,10 @@ to the contract does not require message-specific Go code.
 - Phase 2-D.1 LENGTH_WIDTH / cross-message report: [phase2d1-length-width-crossref.md](docs/phase2d1-length-width-crossref.md)
 - Phase 2-D.2-A conditional presence / consistency report: [phase2d2a-conditional-presence-consistency.md](docs/phase2d2a-conditional-presence-consistency.md)
 - Phase 2-D.2-B conditional-block encode report: [phase2d2b-conditional-block-encode.md](docs/phase2d2b-conditional-block-encode.md)
-- Phase 2-D.3 cumulative report: [phase2d3-overnight-report.md](docs/phase2d3-overnight-report.md) (includes Round 2, Round 3 and Round 4)
+- Phase 2-D.3 cumulative report: [phase2d3-overnight-report.md](docs/phase2d3-overnight-report.md) (includes Round 2, Round 3, Round 4 and Round 5)
 - Round 3 fixed value-plan report: [phase2d3-round3-fixed-value-plan.md](docs/phase2d3-round3-fixed-value-plan.md)
 - Round 4 value-structure report: [phase2d3-round4-value-structure.md](docs/phase2d3-round4-value-structure.md)
+- Round 5 alternate-IEI report: [phase2d3-round5-alternate-iei.md](docs/phase2d3-round5-alternate-iei.md)
 - Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
 - Round 1 report: [full-schema-round1-report.md](docs/full-schema-round1-report.md)
 - Round 1.1 report: [full-schema-round1-1-report.md](docs/full-schema-round1-1-report.md)
@@ -317,6 +318,11 @@ Supported:
   governed by conditional presence). `SEQUENCE_PAIRING` validates one-to-one
   adjacent First/Second pairing in live list order.
 - Opaque delegated payloads framed by a known boundary, carried as `bytes`.
+- Legacy alternate IEI codepoints declared by `alternate_iei` rules are accepted
+  on Decode only in their declared message, with the primary field's framing,
+  value bounds and duplicate semantics. Encode emits only the primary codepoint,
+  so a legacy alternate wire canonically re-encodes to the primary wire; unknown
+  or out-of-message codepoints remain `UNKNOWN_IEI`.
 
 Not supported (fails closed with an explicit error):
 
@@ -326,7 +332,7 @@ Not supported (fails closed with an explicit error):
 - Unknown IEIs, duplicate non-repeatable IEs, spare bits with a non-declared
   value, trailing octets, out-of-range values: always errors.
 - `INCOMPLETE` rules.
-- Rule kinds `ALTERNATE_IEI`, `PLACEMENT`, consistency kinds other than
+- Rule kinds `PLACEMENT`, consistency kinds other than
   `MUTUAL_EXCLUSION` and `SEQUENCE_PAIRING` (including `PRESENCE_PAIRING`),
   `SEQUENCE_PAIRING` with a false `one_to_one`/`adjacent` flag, and unknown
   kinds.

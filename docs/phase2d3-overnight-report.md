@@ -8,8 +8,8 @@
 - Branch: `feat/phase2d3-generic-codec-overnight-20261222`
 - Cumulative Draft PR: <https://github.com/odango-chan/nas-codec/pull/12>,
   based on `feat/phase2d2b-conditional-block-encode-20261222`
-- Implementation HEAD (code and CI): `0ed9bc8591883f2de7a1ac83cd71f19e990c2785`
-- CI for that HEAD: [run 51150938862](https://github.com/odango-chan/nas-codec/actions/runs/51150938862)
+- Implementation HEAD (code and CI): `90fcce9cbeb6ca6f22d3d379d27ae2ef8a86cbf7`
+- CI for that HEAD: [run 51165947617](https://github.com/odango-chan/nas-codec/actions/runs/51165947617)
   — success (Go test job).
 - Formal schema: `odango-chan/ca-schemas` commit
   `707d8132b5e28478589402410ceaae26f230e263`, schema `2.2.0`, registry v5
@@ -44,12 +44,15 @@ that was included in the passing CI run.
 | `dff834d` | Round 4A: value-plan one-ofs, non-repeated message fields, strings/bytes and conditional element-layout one-of fields |
 | `e9eb501` | Round 4B: value-plan following/constant length derivation, cursor advance, named-length-bounded nested layouts and public RemoteUeReport |
 | `0ed9bc8` | Round 4 review fixes: condition-false bit coverage, mandatory length-field presence, mixed encoding-order guard and PRUK/HPLMN public RemoteUeReport |
+| `1b6ab28` | Round 5: generic legacy alternate-IEI acceptance, canonical Encode and load-time rule/collision checks |
+| `3b5a54d` | Round 5 review fixes: non-optional alternate metadata rejection and additional alternate-IEI negative tests |
+| `90fcce9` | Round 5 follow-up fix: reject alternate_iei on nested non-NAS fields and add the decoder-only case |
 
 Documentation commits after the implementation HEAD record this report and the
 updated capability counts.
 
-Diff against the PR #11 head at the implementation HEAD: 48 files changed,
-14,331 insertions, 620 deletions (production code, tests, synthetic fixtures and
+Diff against the PR #11 head at the implementation HEAD: 54 files changed,
+15,544 insertions, 647 deletions (production code, tests, synthetic fixtures and
 the pre-report documentation).
 
 ## 3. Implementation summary
@@ -236,6 +239,32 @@ the pre-report documentation).
   EcsFqdnAddress, EcsSupportedPlmnInformation), empty/truncated length-field
   rejection and condition-false bit-field rejection.
 
+### 3.9 Round 5 — legacy alternate IEI acceptance
+
+- The engine now executes the eight formal `ALTERNATE_IEI` rules. On Decode, an
+  alternate codepoint is accepted only when the resolved rule's message type
+  code/name, primary IEI, alternate IEI and IEI width match the current
+  message and field. Alternate occurrences use the primary field's framing,
+  conditional presence, value bounds and duplicate-IE identity. A primary plus
+  alternate occurrence of a non-repeatable field fails as `DUPLICATE_IE`;
+  unknown or out-of-message codepoints remain `UNKNOWN_IEI`.
+- Encode remains canonical: alternate codepoints are never emitted, so a legacy
+  alternate wire re-encodes to the primary wire by design. Load-time validation
+  rejects alternate/primary and alternate/alternate IEI collisions and
+  mismatched alternate rule payloads. `supportedRuleKinds` includes
+  `ALTERNATE_IEI`; readiness is checked at Decode.
+- Tests cover the synthetic fixture and all eight rules in five messages
+  (`PduSessionModificationRequest`, `PduSessionModificationCommand`,
+  `RegistrationReject`, `ServiceReject`, `DeregistrationRequestUeTerminated`),
+  plus duplicate, malformed-value, out-of-message, load-collision and
+  rule-metadata-mismatch cases. The legacy alternate wires are synthetic:
+  0x75/0x7F in the mapped-EPS messages and 0x1D/0x1E to 0x3B/0x3C in the
+  forbidden-TAI messages. No available external vector carries these codepoints.
+- Rule totals become **SUPPORTED 432 / PARTIAL 388 / UNSUPPORTED 10 /
+  SCHEMA_INCOMPLETE 3**; the unsupported rules are now the ten `PLACEMENT`
+  rules. The capability inventory, public message count and corpus result are
+  unchanged (25/35, 53/64, 16/64, 22/58; 48/304/56/0 and 22/230/47/0).
+
 ## 4. Coverage and formal capability changes
 
 ### Phase completion status
@@ -250,30 +279,33 @@ the pre-report documentation).
 | Round 2 | PASS | Sequential count-derived scalar fields; public non-3GPP IPv4 path | Fixed public wire plus direct cases; 23/35 and 51/64 model at the end of Round 2 | The IPv4v6/IPv6 address branches were blocked at the end of Round 2 and were resolved in Round 3; original D.3-C residuals remain |
 | Round 3 | PASS | Fixed value-plan message boundaries; IPv6/IPv4v6/Ethernet connection paths; all non-3GPP branches and repeated device list public-wire verified | Direct IPv6/IPv4v6 layouts plus public IPv6/IPv4v6/Ethernet/two-device wires; 25/35 and 53/64 model | Other fixed value-plan messages still lack targeted public-wire evidence; original residuals remain |
 | Round 4 | PASS | Value-plan one-ofs, message fields, terminal strings/bytes, condition-aware decode, conditional one-of FIELD steps, value-plan following/constant lengths and named-length-bounded nested layouts; Remote UE chain public-wire path | Two OxiRush real vectors; two public RemoteUeReport wires (NAI/HPLMN-absent and PRUK/HPLMN-present); direct value-plan, protocol and length tests; 25/35 and 53/64 static model, 16/64 public blocks, 22/58 messages | Unknown/untyped one-of fallback, value-plan named/width/non-octet lengths, IMEI remote UE variant and other address branches, TAI-list containers, placement and original D.3-C residuals remain |
+| Round 5 | PASS | Eight formal legacy alternate-IEI rules; Decode-only acceptance with message/field/rule validation, canonical primary Encode, duplicate semantics and load-time collision checks | Synthetic fixture plus all eight rules across the five declared messages; duplicate, malformed, out-of-message, collision and metadata-mismatch cases; rule totals 432/388/10/3 | No new public message type; the remaining broad formal gaps are contract/schema-gated (unknown fallback, TAI-list count relation, CAG tolerance); PLACEMENT and type 1 NONE remain lower-yield engine items |
 
 Rule coverage changes:
 
 | Status | PR #11 head | Final | Delta |
 |---|---:|---:|---:|
-| SUPPORTED | 387 | 424 | +37 |
+| SUPPORTED | 387 | 432 | +45 |
 | PARTIAL | 425 | 388 | -37 |
-| UNSUPPORTED | 18 | 18 | 0 |
+| UNSUPPORTED | 18 | 10 | -8 |
 | SCHEMA_INCOMPLETE | 3 | 3 | 0 |
 | TOTAL | 833 | 833 | 0 |
 
-The 37 supported additions are the 13 rules promoted in D.3-A/B, D.3-C and
-D.4, the five Round 2 promotions, the eight Round 3 promotions and the eleven
-Round 4 promotions.
+The 45 supported additions are the 13 rules promoted in D.3-A/B, D.3-C and
+D.4, the five Round 2 promotions, the eight Round 3 promotions, the eleven
+Round 4 promotions and the eight Round 5 promotions. The eight Round 5
+promotions move the `ALTERNATE_IEI` kind from Unsupported to Supported; the
+remaining ten unsupported rules are `PLACEMENT`.
 
 Static encode-capability model for the 35 conditional-block layouts and 64
 conditional blocks:
 
-| Metric | PR #11 head | End of D.3-C | End of D.5 (review-corrected) | Round 2 final | Round 3 final | Round 4 final |
-|---|---:|---:|---:|---:|---:|---:|
-| Conditional block child sequences encodable | 20/64 | 49/64 | 47/64 | 51/64 | 53/64 | 53/64 |
-| Complete conditional-block layouts encodable | 3/35 | 22/35 | 22/35 | 23/35 | 25/35 | 25/35 |
-| Formal wire-tested conditional blocks (D.2-B metric) | 4/64 | 6/64 | 6/64 | 8/64 | 15/64 | 16/64 |
-| Formal message types with public wire evidence | 20/58 | 20/58 | 20/58 | 20/58 | 20/58 | 22/58 |
+| Metric | PR #11 head | End of D.3-C | End of D.5 (review-corrected) | Round 2 final | Round 3 final | Round 4 final | Round 5 final |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Conditional block child sequences encodable | 20/64 | 49/64 | 47/64 | 51/64 | 53/64 | 53/64 | 53/64 |
+| Complete conditional-block layouts encodable | 3/35 | 22/35 | 22/35 | 23/35 | 25/35 | 25/35 | 25/35 |
+| Formal wire-tested conditional blocks (D.2-B metric) | 4/64 | 6/64 | 6/64 | 8/64 | 15/64 | 16/64 | 16/64 |
+| Formal message types with public wire evidence | 20/58 | 20/58 | 20/58 | 20/58 | 20/58 | 22/58 | 22/58 |
 
 The message-count row is measured from the repository's public wire vectors and
 formal tests. Round 4 has **19 real-vector message types** (16 free5GC/UERANSIM
@@ -289,6 +321,9 @@ HPLMN-present and HPLMN-absent public states), for 16/64. The static model remai
 at 25/35 complete layouts and 53/64 child sequences; it does not credit the
 publicly exercised `R-REMOTE-UE-CONTEXT-LAYOUT` because its nested Remote UE ID
 layout is named-length-bounded rather than statically fixed.
+Round 5 adds no new message type: its eight alternate-IEI rules are Decode-side
+legacy aliases tested on formal message wires with patched codepoints, so the
+message count remains 22/58 and the static model is unchanged.
 
 Promoted rules:
 
@@ -326,6 +361,14 @@ Promoted rules:
   `R-LENGTH-REMOTE-UE-ID`, `R-LENGTH-MBS-TAI-LIST`,
   `R-LENGTH-NR-CGI-LIST-CONTENTS`, `R-LENGTH-ECS-FQDN` and
   `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION`.
+- Round 5: `R-MAPPED-EPS-LEGACY-IEI-7F`,
+  `R-MODCMD-MAPPED-EPS-LEGACY-IEI-7F`,
+  `R-REGREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B`,
+  `R-REGREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C`,
+  `R-DEREGREQTERM-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B`,
+  `R-DEREGREQTERM-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C`,
+  `R-SERVICEREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B` and
+  `R-SERVICEREJ-FORBIDDEN-TAIS-REGIONAL-LEGACY-IEI-3C`.
 
 The D.5 review corrected its earlier 51/64 and 23/35 counts to 47/64 and 22/35
 because block capability is evaluated in the enclosing tail context and a
@@ -347,6 +390,8 @@ RemoteUeReport wires execute the complete `R-REMOTE-UE-CONTEXT-LAYOUT`,
 including both states of its `hplmn-id` block, but the model keeps its
 conservative count because the nested Remote UE ID layout is named-length-bounded.
 Formal public-wire-verified conditional blocks are now 16/64.
+Round 5 does not change the static model, the public-wire block count or the
+public message count.
 
 ## 5. Formal verification surface
 
@@ -371,6 +416,11 @@ Public wire evidence added in this work:
   (`2e0101da760010010e0103616263090a00000101020304`) and PRUK/HPLMN-present
   (`2e0101da760018011609080102030405060708090a00000101020304010203`) contexts
   (Round 4).
+
+Round 5 adds no new external public wire or message type. Its evidence is
+Decode-only acceptance of legacy alternate codepoints in the five declared
+messages, backed by synthetic legacy variants of the public/formal message
+bases and canonical primary re-encoding.
 
 The Round 3 public wires are recorded byte-for-byte in
 [phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md); the
@@ -398,6 +448,11 @@ Direct formal layout evidence added in this work:
   `RemoteUeProtocolAndAddressInformation` layout, following-length value-plan
   tests for MbsTaiList, NrCgiList, EcsFqdnAddress and EcsSupportedPlmnInformation,
   condition-false bit coverage and empty length-field rejection tests.
+- Round 5 adds legacy alternate-IEI tests for all eight rules in the five
+  declared messages, with canonical primary re-encode, duplicate primary/alternate
+  rejection, malformed values, out-of-message codepoints, load-time collision
+  and rule-metadata mismatch cases. The alternate wires are synthetic legacy
+  codepoint variants of the formal/public message bases, not external captures.
 
 The formal inventory and per-rule evidence are in
 [rule-coverage-matrix.md](rule-coverage-matrix.md).
@@ -461,6 +516,11 @@ Interpretation:
   `DECODE:FIXED_BITS`, one became `DECODE:TRUNCATED`, and the two OxiRush
   samples became matches. No previously matching sample was lost and DIFF
   remains 0. The formal `RemoteUeReport` wires are not v0.4 samples.
+- The corpus was rerun after Round 5 with the same descriptor and context. The
+  counts remain 48 MATCH / 304 DECODE / 56 ENCODE / 0 DIFF and
+  22 / 230 / 47 / 0. The available samples do not carry the legacy 0x3B, 0x3C
+  or 0x7F alternate codepoints for these messages, so the new Decode-only
+  acceptance does not change the corpus result.
 - At the end of the earlier context-complete transition, `MISSING_CONTEXT`
   decode errors had risen from 82 to 176 and `UNSUPPORTED_RULE` decode errors
   had fallen from 71 to 7. Those are historical counts; Round 4 moves further
@@ -626,6 +686,53 @@ measures remain fail-closed. The review-fix commit is `0ed9bc8`; CI run
 51150938862 passes. The eleven Round 4 promotions are included in the final
 coverage counts.
 
+### Round 5 review
+
+`reviewer-round5` reviewed `1b6ab28` and returned **GO** on the code commit with
+no HIGH or MEDIUM code findings. It verified the eight-rule message scoping,
+primary/alternate duplicate semantics, canonical Encode, value/framing
+behaviour, load-time collision and payload checks, descriptor regeneration,
+and the promotion/count arithmetic. It raised a **HIGH process finding**
+because the working-tree draft documentation asserted a GO before the review
+returned; that wording was corrected before the documentation commit. LOW
+findings were:
+
+- The formal wrong-message test was mislabelled (it changed an IEI to 0x27).
+  It was corrected to place the mapped-EPS alternate 0x7F in a RegistrationReject
+  wire; the synthetic Beta test also tests an out-of-message alternate.
+- Test gaps: alternate/alternate duplicate, an INCOMPLETE alternate rule at
+  Decode, and alternate metadata on non-OPTIONAL_IE fields were added. A repeated
+  field allowing primary+alternate has no formal instance; intra-field/width
+  load checks and full-Load rule-payload mutation remain partly helper-level.
+- The reviewer suggested setting the TAI-list `number_of_elements` to 1 for a
+  one-element list. The schema's field notes define codes 0..15 as 1..16
+  elements, so code 0 is the schema-consistent one-element value; the fixture
+  keeps code 0. The engine's TAI count relation remains a documented residual.
+- Cross-width 4-bit/8-bit alternate resolution remains field-order dependent
+  and collision checks are same-width; the formal schema has no 4-bit alternate
+  and no overlap for the eight 8-bit rules. This remains a future-schema
+  residual.
+
+The review-fix commit is
+`3b5a54dc33249ccf4cff00207cf43b5c13e41fd7`; it adds the non-optional alternate
+metadata load check, the alternate/alternate duplicate and INCOMPLETE-rule
+tests, the mapped-EPS 0x7F wrong-message check and the non-optional-field load
+test. CI run `51163774000` is recorded in the PR body. The eight Round 5
+promotions are included in the final coverage counts.
+
+`reviewer-round5fix` reviewed `3b5a54d` and returned **GO** with no HIGH or
+MEDIUM code findings. It verified the new load guard and tests and confirmed
+that TAI-list header code 0 is schema-consistent (codes 0..15 encode 1..16
+elements; the reviewer's earlier suggestion of 1 would have declared two
+elements). It raised one LOW: the alternate-IEI load guard ran only for
+`nas_message` fields, so alternate metadata on a nested field was silently
+ignored. It also noted the decoder-only alternate case had no dedicated test.
+Follow-up commit `90fcce9` adds the `buildFieldPlan` rejection for
+`alternate_iei` on non-NAS fields and the decoder-only load test. The
+reviewer-round5 process finding about preemptive draft wording was addressed
+by committing only the corrected documentation. CI for the final head is run
+`51165947617`.
+
 ## 8. Remaining work and residual risks
 
 1. Type 1 `LENGTH_WIDTH` `NONE` / shared discriminator octet semantics
@@ -642,7 +749,9 @@ coverage counts.
    RtpPayloadInformationList and MappedEpsBearerContext remain Partial for lack
    of targeted evidence.
 4. CAG superfluous-trailing-octet tolerance is not implemented; the generic
-   following-length check requires an exact end.
+   following-length check requires an exact end. The formal schema has no
+   tolerance metadata, so accepting extra bytes only for CAG would require a
+   schema/contract extension.
 5. Cross-message count validation can run before an ancestor list is decoded
    when the count field is in a child decoded first. Tracked as a latent
    ordering gap.
@@ -655,8 +764,11 @@ coverage counts.
 9. PR #12 remains Draft and stacked on unmerged PR #11; no merge, tag or publish
    was performed.
 10. TAI-list containers with multiple open-ended partial-list elements are not
-    counted as completely encodable. The direct TAI-list partial one-of test
-    covers a single branch.
+    counted as completely encodable. The `number_of_elements` relation is stated
+    only in prose; the body lists have no count metadata, and the schema notes
+    that the closed count vocabulary cannot express encoded-count-minus-one
+    with saturation at 16. A generic engine cannot derive that boundary without
+    a schema/contract extension.
 11. Truly open-ended non-terminal one-of members without a named length still
     fail closed. The IPv6 address/prefix member is now bounded by fixed
     value-plan inference (Round 3), so the IPv4v6/IPv6 connection layouts are
@@ -680,6 +792,11 @@ coverage counts.
    QoS flow and N3QAI parameter layouts remains Partial; the OxiRush vectors
    cover only known parameter type 0x10. A contract decision is required before
    accepting unknown or untyped parameter bytes.
+16. A legacy alternate IEI wire is accepted on Decode but re-encodes to the
+   primary IEI; byte-identical preservation of legacy wires is intentionally
+   not provided. Alternate resolution for 4-bit versus 8-bit IEIs follows the
+   existing `findIE` precedence and load-time collision checks are same-width;
+   all formal alternates are 8-bit and no formal overlap exists.
 
 Derived count fields still require the ProtoBuf field to be present when its
 conditional-presence rule applies; the wire value is derived regardless of the
@@ -688,20 +805,29 @@ omitted field.
 
 Next development priorities, in estimated impact order:
 
-1. Implement TAI-list container semantics for multiple open-ended partial-list
-   elements; this is the next broad blocker for CIPHERING/LADN/NSAG layouts.
-2. Implement placement/trailer-after-block support, starting with the QoS rule
-   packet-filter list and its fixed trailer fields.
+After Round 5, the high-impact remaining formal gaps are gated by missing
+machine-readable contract metadata, not by a missing alternate-IEI or
+value-structure interpreter:
+
+1. Obtain a schema/contract decision for the unknown/untyped one-of fallback
+   (ServiceLevel-AA/QoS/N3QAI), the TAI-list `number_of_elements` relation and
+   CAG trailing-octet tolerance. These block the largest remaining formal
+   layouts; accepting them by message-name or prose heuristics would violate
+   the no-special-case/no-guess contract.
+2. If formal rule-kind completeness is the goal, implement `PLACEMENT` (10
+   rules) as a structural engine feature. It currently completes no layout and
+   adds no public-message evidence; QosRule and the Ciphering/LADN paths have
+   other blockers.
 3. Implement type 1 `LENGTH_WIDTH NONE` / shared discriminator-octet semantics
-   and decide the unknown/untyped one-of fallback contract for ServiceLevel-AA
-   and QoS/N3QAI parameters.
-4. Audit the 32 fixed value-plan messages, extend value-plan length evidence to
-   EcsSupportedPlmnsList, RtpPayloadInformationList and MappedEpsBearerContext,
-   and add public vectors for the remaining Remote UE identity/address and
-   ServiceLevel-AA parameter variants.
-5. Close the remaining D.3-C residuals: CAG trailing-octet tolerance,
-   cross-message count ordering, the 65,536-element fixture and non-terminal
-   unframed bytes.
+   (one `LENGTH_WIDTH` rule); the ServiceLevel-AA parameter/container layouts
+   remain blocked by the unknown fallback.
+4. Broaden real public vectors for the ServiceLevel-AA parameter types, the
+   remaining Remote UE identity/address variants and other messages lacking
+   external captures; add a context-complete corpus replay when a suitable
+   corpus or context mapping is available.
+5. Close engine-only D.3-C residuals: the 65,536-element cap fixture,
+   non-terminal unframed bytes and cross-message count ordering where it has a
+   standalone effect.
 
 ## 9. Verification commands
 
@@ -714,9 +840,15 @@ Local, `GOWORK=off`:
 - `go test -count=1 -race ./...` (without formal descriptor) — PASS
 - `go test -count=1 -race ./...` (with pinned formal descriptor) — PASS
 
-GitHub Actions: [run 51150938862](https://github.com/odango-chan/nas-codec/actions/runs/51150938862)
-— success on `0ed9bc8` (fixture regeneration, required formal tests, full
-tests and race tests). The earlier Round 3 run
+GitHub Actions: [run 51165947617](https://github.com/odango-chan/nas-codec/actions/runs/51165947617)
+— success on `90fcce9` (fixture regeneration, required formal tests, full
+tests and race tests). The Round 5 review-fix run
+[51163774000](https://github.com/odango-chan/nas-codec/actions/runs/51163774000)
+passed on `3b5a54d`; the feature run
+[51160786043](https://github.com/odango-chan/nas-codec/actions/runs/51160786043)
+passed on `1b6ab28`; the Round 4 run
+[51150938862](https://github.com/odango-chan/nas-codec/actions/runs/51150938862)
+passed on `0ed9bc8`; the earlier Round 3 run
 [51133499441](https://github.com/odango-chan/nas-codec/actions/runs/51133499441)
 passed on `3c238fc`, and the Round 2 run
 [51121195273](https://github.com/odango-chan/nas-codec/actions/runs/51121195273)
@@ -732,4 +864,5 @@ Phase reports:
 - [Round 2](phase2d3c-round2-sequential-counts.md)
 - [Round 3](phase2d3-round3-fixed-value-plan.md)
 - [Round 4](phase2d3-round4-value-structure.md)
+- [Round 5](phase2d3-round5-alternate-iei.md)
 - [Overnight progress](phase2d3-overnight-progress.md)
