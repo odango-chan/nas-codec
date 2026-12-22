@@ -23,8 +23,11 @@
 - Phase 2-D.3-A (message / repeated layout FIELD): commit `3220242`, complete.
 - Phase 2-D.3-B (octet-aligned bytes layout FIELD): commit `9970e56`, complete.
 - Phase 2-D.3-C (length / count derivation): commit `9e02772`, complete.
-- Next: **Phase 2-D.4 (IPHC self-referential conditional Decode ordering)**.
-- All three phases are pushed on the branch and in Draft PR #12.
+- Phase 2-D.4 (self-referential conditional Decode ordering): commit `cfc0f36`,
+  complete.
+- Next: **Phase 2-D.5 (one-of variant without length, discriminator octet,
+  length-width NONE and delegated payload)**.
+- All four phases are pushed on the branch and in Draft PR #12.
 
 ### Completed
 
@@ -105,6 +108,20 @@
   `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT`,
   `R-5GMM-PAYLOAD-CONTAINER-ENTRY-LENGTH`,
   `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LENGTH`.
+- Phase 2-D.4 generic terminal-block Decode ordering
+  (`condition.go`/`decode.go`):
+  - if a terminal conditional block's rule reads fields inside the block, Decode
+    speculatively reads the block body bounded by the element end, then
+    re-evaluates the rule and fails closed if it is still false;
+  - blocks with no remaining octets are skipped and field-level condition
+    validation still enforces required presence;
+  - non-terminal self-referential blocks keep the existing fail-closed order;
+  - formal IPHC both branches now Decode and re-Encode; the former true-branch
+    `TRAILING_OCTETS` blocker is removed.
+- Coverage after Phase 2-D.4:
+  `SUPPORTED 400 / PARTIAL 412 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`;
+  promoted `R-IPHC-CONFIGURATION-LAYOUT`.
+- Phase 2-D.4 report: `docs/phase2d3d-iphc-self-reference.md`.
 
 ### Tests executed
 
@@ -119,11 +136,10 @@ Local, `GOWORK=off`:
 
 ### Unresolved / next
 
-1. Phase 2-D.4: IPHC self-referential conditional Decode ordering.
-2. Phase 2-D.5: one-of variant without length, discriminator octet,
+1. Phase 2-D.5: one-of variant without length, discriminator octet,
    length-width NONE and delegated payload.
-3. Real NAS corpus regression.
-4. Independent review follow-up and final report.
+2. Real NAS corpus regression.
+3. Independent review follow-up and final report.
 
 ## Recovery
 

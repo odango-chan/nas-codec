@@ -61,9 +61,9 @@ This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5G
   `R-5GMM-TNAN-INFORMATION-LAYOUT`, `R-IPHC-CONFIGURATION-LAYOUT` and
   `R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT`. The TNAN layout is verified
   through public wire Encode and Decode for every combination of its two
-  blocks. IPHC is wire-verified on Encode; decoding its self-referential
-  presence block still stops before the block body (pre-existing Decode
-  ordering, not a lost conditional-block capability). SNSSAI recurrence has no
+  blocks. IPHC was wire-verified on Encode; decoding its self-referential
+  presence block stopped before the block body (pre-existing Decode ordering,
+  not a lost conditional-block capability; resolved in Phase 2-D.4 below). SNSSAI recurrence has no
   public wire path because its parent layouts use unsupported message-typed
   FIELD steps. `R-5GMM-PAYLOAD-CONTAINER-LAYOUT` has a wire-verified
   `payload_content` block but its two message-typed blocks remain blocked.
@@ -77,8 +77,8 @@ Rule-level status counts after this update:
 
 | Engine status | Rules | Meaning |
 |---|---:|---|
-| Supported | 399 | 380 CONDITIONAL + 2 LENGTH_WIDTH + 2 CONSISTENCY + 7 ELEMENT_LAYOUT (TNAN, PayloadContainer layout chain and event-indicator layout) + 5 LENGTH_DERIVATION (TNAN ID lengths, event-indicator length and PayloadContainer entry/optional-IE lengths) + 3 COUNT (event, entry and optional-IE counts) rules whose declared paths execute and have Wire evidence. |
-| Partially supported | 413 | 197 ELEMENT_LAYOUT + 25 COUNT + 1 LENGTH_WIDTH + 77 LENGTH_DERIVATION + 113 DELEGATED_STRUCTURE. |
+| Supported | 400 | 380 CONDITIONAL + 2 LENGTH_WIDTH + 2 CONSISTENCY + 8 ELEMENT_LAYOUT (TNAN, IPHC, PayloadContainer layout chain and event-indicator layout) + 5 LENGTH_DERIVATION (TNAN ID lengths, event-indicator length and PayloadContainer entry/optional-IE lengths) + 3 COUNT (event, entry and optional-IE counts) rules whose declared paths execute and have Wire evidence. |
+| Partially supported | 412 | 196 ELEMENT_LAYOUT + 25 COUNT + 1 LENGTH_WIDTH + 77 LENGTH_DERIVATION + 113 DELEGATED_STRUCTURE. |
 | Unsupported | 18 | 10 PLACEMENT + 8 ALTERNATE_IEI. |
 | INCOMPLETE | 3 | 1 ELEMENT_LAYOUT + 2 DELEGATED_STRUCTURE; always fail closed. |
 
@@ -219,12 +219,37 @@ Rule-level status counts after this update:
   `R-5GMM-PAYLOAD-CONTAINER-ENTRY-LENGTH` and
   `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LENGTH`. No other rule is promoted.
 
+## Phase 2-D.4 semantic update
+
+- **Self-referential conditional blocks have a documented Decode ordering.**
+  A conditional block whose presence rule reads fields produced by that same
+  block cannot be decided before its body. For a terminal block, Decode now:
+  1. evaluates the condition using the fields available before the block;
+  2. if it is false and the element still has octets, decodes the block body
+     bounded by the element end (the same rule as any other block);
+  3. re-evaluates the condition with the decoded fields and requires it to
+     hold; a still-false condition fails closed with `CONDITION_VIOLATION`.
+  If no element octets remain, the block is skipped and the shared field-level
+  condition walker still rejects missing or contradictory presence.
+- The fallback is limited to terminal blocks whose rule actually references a
+  field inside the block. Non-terminal self-referential blocks keep the
+  existing fail-closed evaluation order; no speculative body is decoded when
+  later layout steps could claim the octets.
+- `R-IPHC-CONFIGURATION-LAYOUT` now round-trips both branches through
+  `PduSessionModificationCommand`: the additional-parameters-absent wire and
+  the block-present wire both Decode and re-Encode. The former
+  `TRAILING_OCTETS` decode blocker is removed.
+- **Rule promoted to Supported in this phase (public wire evidence):**
+  `R-IPHC-CONFIGURATION-LAYOUT`. The enclosing `R-IPHC-ADDITIONAL-PARAMETERS`
+  condition rule was already Supported and is now exercised on both Encode and
+  Decode.
+
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
 |---|---:|---|---|
 | CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; field references resolve in the current, ancestor and direct-child message scopes; context keys remain caller-supplied; sequence operands remain explicitly unsupported. | Add sequence operands only with an explicit sequence context API. |
-| ELEMENT_LAYOUT | 205 | 7 Supported (TNAN, PayloadContainer layout chain, event-indicator layout) + 197 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT with a following/constant boundary, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, one-of variants without any declared element boundary, and placement-positioned fields. | Complete the remaining layout interpreter steps (Phase 2-D.4/D.5). |
+| ELEMENT_LAYOUT | 205 | 8 Supported (TNAN, IPHC, PayloadContainer layout chain, event-indicator layout) + 196 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT with a following/constant boundary, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive, including terminal self-referential Decode ordering), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, one-of variants without any declared element boundary, and placement-positioned fields. | Complete the remaining layout interpreter steps (Phase 2-D.5). |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
 | LENGTH_WIDTH | 3 | Partial: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` (shared discriminator octet) case fails explicitly with `UNSUPPORTED_RULE`. | Implement the type 1 shared-discriminator value semantics. |
 | ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
@@ -695,7 +720,7 @@ Audit counts from the same metadata:
 | `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence executes, including the fixed MAC byte slice; no public wire path yet | yes | Reach a public wire path. |
 | `R-FEATURE-AUTHORIZATION-INDICATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-IPHC-ADDITIONAL-PARAMETERS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-IPHC-CONFIGURATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; Decode of the self-referential presence block is blocked | yes | Decode ordering for conditions that reference fields inside the block. |
+| `R-IPHC-CONFIGURATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: both branches and the terminal self-referential block are wire round-tripped | yes | — |
 | `R-IPV4-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-IPV6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
