@@ -98,6 +98,8 @@ jobs:
             TestPhase2D3CFormalPayloadContainerMultiplePayloads
             TestPhase2D3CFormalPayloadContainerMultiplePayloadsZeroOptionalIE
             TestPhase2D3CFormalExtCagAdditionalInfo
+            TestPhase2D3CFormalSequentialPortRangeCount
+            TestPhase2D3CFormalNon3gppDeviceIPv4PublicWire
             TestPhase2D3EFormalPacketFilterComponentDiscriminatorOctet
             TestPhase2D3EFormalSorContainerConditionalOneofs
             TestPhase2D3EFormalSuciImsiBytesOneof

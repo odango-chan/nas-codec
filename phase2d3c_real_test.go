@@ -287,3 +287,302 @@ func TestPhase2D3CFormalExtCagAdditionalInfo(t *testing.T) {
 		})
 	}
 }
+
+// TestPhase2D3CFormalSequentialPortRangeCount exercises a count-derived scalar
+// field that has no absolute bit_octet: the count occupies the next octet at
+// the current cursor. The caller's count value is ignored on Encode and the
+// wire value is validated against the repeated list after the element is read.
+func TestPhase2D3CFormalSequentialPortRangeCount(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	rule, ok := schema.Rule("R-IPV4-CONNECTION-INFORMATION-LAYOUT")
+	if !ok || rule.ElementLayout == nil {
+		t.Fatal("formal IPv4 connection information layout is missing")
+	}
+	md, err := schema.resolveMessage("ca.protocol.nas.v1.Ipv4ConnectionInformation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := &evalContext{schema: schema, direction: directionMSToNetwork}
+	tests := []struct {
+		name           string
+		addressPresent bool
+		portPresent    bool
+		address        []byte
+		ranges         [][2]uint32
+		want           string
+	}{
+		{
+			name:           "address and one port range",
+			addressPresent: true,
+			portPresent:    true,
+			address:        []byte{0x0A, 0x00, 0x00, 0x01},
+			ranges:         [][2]uint32{{0x0102, 0x0304}},
+			want:           "030a0000010101020304",
+		},
+		{
+			name:           "address only",
+			addressPresent: true,
+			portPresent:    false,
+			address:        []byte{0xC0, 0x00, 0x02, 0x01},
+			want:           "01c0000201",
+		},
+		{
+			name:           "port range only",
+			addressPresent: false,
+			portPresent:    true,
+			ranges:         [][2]uint32{{0x0102, 0x0304}},
+			want:           "020101020304",
+		},
+		{
+			name:           "two port ranges",
+			addressPresent: true,
+			portPresent:    true,
+			address:        []byte{0x0A, 0x00, 0x00, 0x01},
+			ranges:         [][2]uint32{{0x0102, 0x0304}, {0x0506, 0x0708}},
+			want:           "030a000001020102030405060708",
+		},
+		{
+			name:           "port range block with zero ranges",
+			addressPresent: false,
+			portPresent:    true,
+			ranges:         nil,
+			want:           "0200",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := dynamicpb.NewMessage(md)
+			p2d2bSetBool(t, msg, "ipv4_address_present", tc.addressPresent)
+			p2d2bSetBool(t, msg, "ipv4_port_range_present", tc.portPresent)
+			if tc.address != nil {
+				p2d2bSetBytes(t, msg, "ipv4_address", tc.address)
+			}
+			if tc.portPresent {
+				// Deliberately conflicting caller value: the encoder must derive
+				// the count from the repeated list.
+				p2d2bSetUint(t, msg, "number_of_ipv4_port_ranges", 0x7F)
+				list := msg.Mutable(md.Fields().ByName("ipv4_port_ranges")).List()
+				for _, r := range tc.ranges {
+					elem := list.NewElement().Message()
+					p2d2bSetUint(t, elem, "port_range_low_limit", r[0])
+					p2d2bSetUint(t, elem, "port_range_high_limit", r[1])
+					list.Append(protoreflect.ValueOfMessage(elem))
+				}
+			}
+			wire, err := schema.encodeLayout(rule, md, msg, ctx)
+			if err != nil {
+				t.Fatalf("encodeLayout: %v", err)
+			}
+			want := mustHex(t, tc.want)
+			if !bytes.Equal(wire, want) {
+				t.Fatalf("layout bytes = %x, want %x", wire, want)
+			}
+
+			decoded := dynamicpb.NewMessage(md)
+			consumed, err := schema.decodeLayout(rule, md, decoded, want, ctx)
+			if err != nil {
+				t.Fatalf("decodeLayout: %v", err)
+			}
+			if consumed != len(want) {
+				t.Fatalf("decodeLayout consumed %d, want %d", consumed, len(want))
+			}
+			if got := decoded.Get(md.Fields().ByName("ipv4_address_present")).Bool(); got != tc.addressPresent {
+				t.Errorf("ipv4_address_present = %v, want %v", got, tc.addressPresent)
+			}
+			if got := decoded.Get(md.Fields().ByName("ipv4_port_range_present")).Bool(); got != tc.portPresent {
+				t.Errorf("ipv4_port_range_present = %v, want %v", got, tc.portPresent)
+			}
+			if tc.address != nil {
+				if got := decoded.Get(md.Fields().ByName("ipv4_address")).Bytes(); !bytes.Equal(got, tc.address) {
+					t.Errorf("ipv4_address = %x, want %x", got, tc.address)
+				}
+			}
+			if tc.portPresent {
+				if got := decoded.Get(md.Fields().ByName("number_of_ipv4_port_ranges")).Uint(); got != uint64(len(tc.ranges)) {
+					t.Errorf("port range count = %d, want %d", got, len(tc.ranges))
+				}
+				if !decoded.Has(md.Fields().ByName("number_of_ipv4_port_ranges")) {
+					t.Error("decoded port range count is not present")
+				}
+				list := decoded.Get(md.Fields().ByName("ipv4_port_ranges")).List()
+				if list.Len() != len(tc.ranges) {
+					t.Fatalf("decoded port ranges = %d, want %d", list.Len(), len(tc.ranges))
+				}
+				for i, r := range tc.ranges {
+					elem := list.Get(i).Message()
+					if got := elem.Get(elem.Descriptor().Fields().ByName("port_range_low_limit")).Uint(); got != uint64(r[0]) {
+						t.Errorf("range %d low = 0x%x, want 0x%x", i, got, r[0])
+					}
+					if got := elem.Get(elem.Descriptor().Fields().ByName("port_range_high_limit")).Uint(); got != uint64(r[1]) {
+						t.Errorf("range %d high = 0x%x, want 0x%x", i, got, r[1])
+					}
+				}
+			} else {
+				if decoded.Has(md.Fields().ByName("number_of_ipv4_port_ranges")) {
+					t.Error("port range count is present although the port range block is absent")
+				}
+				if decoded.Get(md.Fields().ByName("ipv4_port_ranges")).List().Len() != 0 {
+					t.Error("port range list is non-empty although the port range block is absent")
+				}
+			}
+			again, err := schema.encodeLayout(rule, md, decoded, ctx)
+			if err != nil {
+				t.Fatalf("re-encodeLayout: %v", err)
+			}
+			if !bytes.Equal(again, want) {
+				t.Fatalf("decoded re-encode = %x, want %x", again, want)
+			}
+		})
+	}
+	t.Run("count mismatch fails", func(t *testing.T) {
+		_, err := schema.decodeLayout(rule, md, dynamicpb.NewMessage(md), mustHex(t, "020201020304"), ctx)
+		if err == nil {
+			t.Fatal("decode accepted a count larger than the available port ranges")
+		}
+		if !IsCode(err, ErrTruncated) {
+			t.Errorf("count mismatch error = %v, want TRUNCATED", err)
+		}
+	})
+}
+
+// TestPhase2D3CFormalNon3gppDeviceIPv4PublicWire exercises the full public
+// PduSessionModificationRequest path for Non-3GPP device information with an
+// IPv4 connection and a derived port-range count. The expected wire is fixed
+// from the schema layout and is not generated by the encoder under test.
+func TestPhase2D3CFormalNon3gppDeviceIPv4PublicWire(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	md, err := schema.resolveMessage("ca.protocol.nas.v1.PduSessionModificationRequest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	infoMD, err := schema.resolveMessage("ca.protocol.nas.v1.Non3gppDeviceInformation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	devMD, err := schema.resolveMessage("ca.protocol.nas.v1.Non3gppDevice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	connMD, err := schema.resolveMessage("ca.protocol.nas.v1.Ipv4ConnectionInformation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rangeMD, err := schema.resolveMessage("ca.protocol.nas.v1.PortRange")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := map[string]bool{}
+	for _, key := range []string{
+		"capability_not_previously_provided_in_ue_requested_modification",
+		"pdn_connection_established_in_s1_mode_and_moved_to_n1",
+		"pdu_session_type_is_ip_or_ethernet",
+		"ue_conveys_port_management_information_container",
+		"ue_indicates_5gsm_capability",
+		"ue_modifies_established_pdu_session_for_c2_communication",
+		"ue_negotiates_ethernet_header_compression_after_s1_to_n1_change",
+		"ue_negotiates_ip_header_compression_after_s1_to_n1_change",
+		"ue_requests_always_on_pdu_session",
+		"ue_requests_deletion_of_mapped_eps_bearer_contexts",
+		"ue_requests_mbs_session_join_or_leave",
+		"ue_requests_qos_differentiation_change_for_non_3gpp_devices",
+		"ue_requests_specific_qos_flow_descriptions",
+		"ue_requests_specific_qos_handling",
+		"ue_requests_specific_qos_handling_for_pin_pdu_session",
+		"ue_sends_ursp_rule_enforcement_reports",
+		"ue_single_registration_with_n26_support",
+		"ue_transmits_protocol_data",
+		"ue_wishes_to_renegotiate_ethernet_header_compression",
+		"ue_wishes_to_renegotiate_ip_header_compression",
+	} {
+		ctx[key] = false
+	}
+	ctx["ue_requests_qos_differentiation_change_for_non_3gpp_devices"] = true
+
+	msg := dynamicpb.NewMessage(md)
+	p2d2bSetEnum(t, msg, "extended_protocol_discriminator", 0x2E)
+	p2d2bSetUint(t, msg, "pdu_session_identity", 1)
+	p2d2bSetUint(t, msg, "procedure_transaction_identity", 1)
+	p2d2bSetEnum(t, msg, "message_type", 0xC9)
+	info := dynamicpb.NewMessage(infoMD)
+	p2d2bSetEnum(t, info, "pdu_session_type", 1)
+	dev := dynamicpb.NewMessage(devMD)
+	p2d2bSetBytes(t, dev, "non_3gpp_device_identifier", []byte{0xAA, 0xBB})
+	conn := dynamicpb.NewMessage(connMD)
+	p2d2bSetBool(t, conn, "ipv4_address_present", true)
+	p2d2bSetBool(t, conn, "ipv4_port_range_present", true)
+	p2d2bSetBytes(t, conn, "ipv4_address", []byte{0xC0, 0x00, 0x02, 0x01})
+	p2d2bSetUint(t, conn, "number_of_ipv4_port_ranges", 0x7F)
+	portRange := dynamicpb.NewMessage(rangeMD)
+	p2d2bSetUint(t, portRange, "port_range_low_limit", 0x0102)
+	p2d2bSetUint(t, portRange, "port_range_high_limit", 0x0304)
+	conn.Mutable(connMD.Fields().ByName("ipv4_port_ranges")).List().Append(protoreflect.ValueOfMessage(portRange))
+	dev.Set(devMD.Fields().ByName("ipv4_connection_information"), protoreflect.ValueOfMessage(conn))
+	info.Mutable(infoMD.Fields().ByName("devices")).List().Append(protoreflect.ValueOfMessage(dev))
+	msg.Set(md.Fields().ByName("non_3gpp_device_information"), protoreflect.ValueOfMessage(info))
+
+	wire, err := schema.Encode(msg, EncodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("Encode: %v", err)
+	}
+	want := mustHex(t, "2e0101c97c000f010d02aabb03c00002010101020304")
+	if !bytes.Equal(wire, want) {
+		t.Fatalf("public wire = %x, want %x", wire, want)
+	}
+
+	decoded, err := schema.Decode(want, DecodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	if got := string(decoded.MessageType.Desc.FullName()); got != "ca.protocol.nas.v1.PduSessionModificationRequest" {
+		t.Fatalf("decoded message type = %s", got)
+	}
+	decodedMsg := decoded.Message.ProtoReflect()
+	infoField := md.Fields().ByName("non_3gpp_device_information")
+	if !decodedMsg.Has(infoField) {
+		t.Fatal("decoded message has no non_3gpp_device_information")
+	}
+	infoDec := decodedMsg.Get(infoField).Message()
+	if got := infoDec.Get(infoMD.Fields().ByName("pdu_session_type")).Enum(); got != 1 {
+		t.Errorf("decoded pdu_session_type = %d, want IPv4", got)
+	}
+	devices := infoDec.Get(infoMD.Fields().ByName("devices")).List()
+	if devices.Len() != 1 {
+		t.Fatalf("decoded devices = %d, want 1", devices.Len())
+	}
+	devDec := devices.Get(0).Message()
+	if got := devDec.Get(devMD.Fields().ByName("non_3gpp_device_identifier")).Bytes(); !bytes.Equal(got, []byte{0xAA, 0xBB}) {
+		t.Errorf("decoded identifier = %x, want aabb", got)
+	}
+	connection := devDec.WhichOneof(devMD.Oneofs().ByName("connection_information"))
+	if connection == nil || string(connection.Name()) != "ipv4_connection_information" {
+		t.Fatalf("decoded connection oneof = %v, want ipv4_connection_information", connection)
+	}
+	connDec := devDec.Get(connection).Message()
+	if got := connDec.Get(connMD.Fields().ByName("number_of_ipv4_port_ranges")).Uint(); got != 1 {
+		t.Errorf("decoded port range count = %d, want 1", got)
+	}
+	ranges := connDec.Get(connMD.Fields().ByName("ipv4_port_ranges")).List()
+	if ranges.Len() != 1 {
+		t.Fatalf("decoded port ranges = %d, want 1", ranges.Len())
+	}
+	if got := ranges.Get(0).Message().Get(rangeMD.Fields().ByName("port_range_low_limit")).Uint(); got != 0x0102 {
+		t.Errorf("decoded port range low = 0x%x, want 0x0102", got)
+	}
+	if got := ranges.Get(0).Message().Get(rangeMD.Fields().ByName("port_range_high_limit")).Uint(); got != 0x0304 {
+		t.Errorf("decoded port range high = 0x%x, want 0x0304", got)
+	}
+
+	again, err := schema.Encode(decoded.Message, EncodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("re-Encode: %v", err)
+	}
+	if !bytes.Equal(again, want) {
+		t.Fatalf("decoded re-encode = %x, want %x", again, want)
+	}
+}

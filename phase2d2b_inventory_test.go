@@ -436,7 +436,20 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 				continue
 			}
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
-				blockers = append(blockers, fmt.Sprintf("FIELD %s has no bit coordinates", step.Field))
+				if f.Meta.BitOctet == nil && f.Meta.BitWidth != nil {
+					rule, err := s.resolveLayoutCountRule(step, f)
+					if err != nil {
+						blockers = append(blockers, fmt.Sprintf("FIELD %s count rule: %v", step.Field, err))
+					} else if rule != nil {
+						if _, ok := sequentialCountFieldOctets(f); !ok {
+							blockers = append(blockers, fmt.Sprintf("FIELD %s sequential count width or MSB is not octet-aligned", step.Field))
+						}
+					} else {
+						blockers = append(blockers, fmt.Sprintf("FIELD %s has no bit coordinates", step.Field))
+					}
+				} else {
+					blockers = append(blockers, fmt.Sprintf("FIELD %s has no bit coordinates", step.Field))
+				}
 			}
 		case layoutStepLengthField:
 			f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
@@ -627,11 +640,11 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 	t.Logf("encode-capable block keys: %v", sortedKeys(capableBlockKeys))
 	// Expected values are updated after each capability phase; the counts are
 	// fixed here so a capability change cannot silently alter the matrix.
-	if capableLayouts != 22 {
-		t.Errorf("layouts whose complete step sequence is encodable = %d, want 22", capableLayouts)
+	if capableLayouts != 23 {
+		t.Errorf("layouts whose complete step sequence is encodable = %d, want 23", capableLayouts)
 	}
-	if capableBlocks != 47 {
-		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 47", capableBlocks)
+	if capableBlocks != 51 {
+		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 51", capableBlocks)
 	}
 	wantLayouts := []string{
 		"R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT",
@@ -646,6 +659,7 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 		"R-5GMM-SOR-PLMN-LIST-LAYOUT",
 		"R-5GMM-SOR-SNPN-SI-LAYOUT",
 		"R-ETHERNET-CONNECTION-INFORMATION-LAYOUT",
+		"R-IPV4-CONNECTION-INFORMATION-LAYOUT",
 		"R-MBS-SECURITY-KEYS-SET-LAYOUT",
 		"R-MBS-TMGI-SESSION-ID-LAYOUT",
 		"R-5GMM-PAGING-RESTRICTION-LAYOUT",
@@ -675,6 +689,8 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 		"R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT#tac-list-block",
 		"R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT#recurrence",
 		"R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT#recurrence-end-time",
+		"R-IPV4-CONNECTION-INFORMATION-LAYOUT#ipv4-address-block",
+		"R-IPV4-CONNECTION-INFORMATION-LAYOUT#ipv4-port-range-block",
 	}
 	for _, key := range wireTestedBlocks {
 		if !capableBlockKeys[key] {

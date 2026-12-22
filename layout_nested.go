@@ -414,6 +414,24 @@ func (s *Schema) resolveLayoutCountRule(step LayoutStep, f *Field) (*Rule, error
 	return rule, nil
 }
 
+// sequentialCountFieldOctets returns the octet width of a count-derived scalar
+// FIELD step that declares bit_width without an absolute bit_octet. Formal
+// derived count fields are whole-octet values placed at the current cursor.
+// A non-octet width or a non-octet-aligned MSB stays fail-closed.
+func sequentialCountFieldOctets(f *Field) (int, bool) {
+	if f == nil || f.Meta.BitOctet != nil || f.Meta.BitWidth == nil {
+		return 0, false
+	}
+	if f.Meta.BitMSB != nil && *f.Meta.BitMSB != 8 {
+		return 0, false
+	}
+	width := int(*f.Meta.BitWidth)
+	if width <= 0 || width%8 != 0 || width/8 > 8 {
+		return 0, false
+	}
+	return width / 8, true
+}
+
 // repeatedLayoutCountForEncode derives the element count a repeated FIELD step
 // must emit. A declared count rule is derived from the list; a declared count
 // source field supplies the count explicitly.

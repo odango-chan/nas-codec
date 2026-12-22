@@ -828,6 +828,36 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				continue
 			}
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+				rule, err := s.resolveLayoutCountRule(step, f)
+				if err != nil {
+					return false, err
+				}
+				if rule != nil {
+					n, ok := sequentialCountFieldOctets(f)
+					if !ok {
+						return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+							Message: "sequential count field width or MSB is not octet-aligned"}
+					}
+					derived, err := s.deriveCount(rule, msg, ctx)
+					if err != nil {
+						return false, annotate(err, func(err *Error) {
+							err.Field = step.Field
+							err.MessageTy = string(md.FullName())
+						})
+					}
+					if err := validateCountBounds(rule, derived); err != nil {
+						return false, annotate(err, func(err *Error) {
+							err.Field = step.Field
+							err.MessageTy = string(md.FullName())
+						})
+					}
+					if err := validateScalarRange(f, uint64(derived)); err != nil {
+						return false, annotate(err, func(err *Error) { err.Field = step.Field })
+					}
+					e.writeUintCursor(uint64(derived), n)
+					e.captureLayoutField(step.Field, n)
+					continue
+				}
 				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout field step without bit coordinates is not implemented"}
 			}

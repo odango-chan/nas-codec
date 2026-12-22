@@ -957,6 +957,44 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					}
 					continue
 				}
+				rule, err := s.resolveLayoutCountRule(step, f)
+				if err != nil {
+					return err
+				}
+				if rule != nil {
+					n, ok := sequentialCountFieldOctets(f)
+					if !ok {
+						return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+							Message: "sequential count field width or MSB is not octet-aligned"}
+					}
+					if d.cursor+n > d.limit {
+						return &Error{Code: ErrTruncated, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+							Message: "sequential count field exceeds the available element octets"}
+					}
+					if declared, ok := d.consumeNamedLength(step.Field); ok && declared != n {
+						return &Error{Code: ErrInvalidLength, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+							Message: fmt.Sprintf("declared length %d differs from the %d octets spanned by the sequential count field", declared, n)}
+					}
+					var v uint64
+					for j := 0; j < n; j++ {
+						v = (v << 8) | uint64(d.data[d.cursor+j])
+					}
+					if err := s.setScalar(msg, f.Desc, v); err != nil {
+						return annotate(err, func(e *Error) {
+							e.Field = step.Field
+							e.MessageTy = string(md.FullName())
+						})
+					}
+					if err := validateValueRange(f, v); err != nil {
+						return annotate(err, func(e *Error) { e.Field = step.Field })
+					}
+					d.addCountCheck(step.Field, rule)
+					d.cursor += n
+					if d.cursor > d.maxEnd {
+						d.maxEnd = d.cursor
+					}
+					continue
+				}
 				return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "layout field step without bit coordinates is not implemented"}
 			}
