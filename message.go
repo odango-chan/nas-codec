@@ -1069,6 +1069,9 @@ func (s *Schema) buildFieldPlan(md protoreflect.MessageDescriptor) error {
 		if fm.WireRole != wireRoleUnspecified && !isNASMessage {
 			return newError(ErrInvalidDescriptor, "wire_role is only valid on fields of a nas_message; found %s.%s", md.FullName(), fd.Name())
 		}
+		if len(fm.AlternateIEIs) > 0 && !isNASMessage {
+			return newError(ErrInvalidDescriptor, "alternate_iei is only valid on fields of a nas_message; found %s.%s", md.FullName(), fd.Name())
+		}
 		field := &Field{Desc: fd, Meta: fm}
 		if err := s.resolveFieldRules(field); err != nil {
 			return err
