@@ -61,9 +61,40 @@ jobs:
             echo "${unformatted}"
             exit 1
           fi
-      - name: Report full-descriptor scope
+      - name: Provision pinned ca-schemas NAS descriptor
         run: |
-          echo '::notice::The full ca-schemas DescriptorSet is external to this repository. TestFullDescriptorLoadFromEnvironment and TestPhase2BFullDescriptorLoad are skipped unless their descriptor paths are provisioned; this workflow does not report a full-descriptor Load as executed.'
+          set -euo pipefail
+          descriptor="$RUNNER_TEMP/nas_schema.descriptor.pb"
+          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/707d8132b5e28478589402410ceaae26f230e263/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            --output "$descriptor"
+          echo "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6  $descriptor" | sha256sum --check
+          echo "NAS_CODEC_FULL_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
+          echo "CA_NAS_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
+      - name: Require formal descriptor tests to pass without skips
+        run: |
+          set -euo pipefail
+          required=(
+            TestFullDescriptorLoadFromEnvironment
+            TestFullDescriptorAuthenticationRequestSpotCheck
+            TestPhase2BFullDescriptorLoad
+            TestPhase2CRealVectors
+            TestPhase2D1FormalDescriptorFacts
+            TestPhase2D1RealVectors
+            TestPhase2D2AFormalConditionalBlockBindings
+            TestPhase2D2AFormalDescriptorConsistencyFacts
+            TestPhase2D2AFormalMutualExclusionLiveInstances
+            TestPhase2D2AFormalSequencePairing
+          )
+          pattern=$(IFS='|'; echo "${required[*]}")
+          log="$RUNNER_TEMP/formal.log"
+          go test -count=1 -v -run "^($pattern)$" . | tee "$log"
+          for test_name in "${required[@]}"; do
+            if ! grep -Fq -- "--- PASS: $test_name (" "$log"; then
+              echo "::error::$test_name did not pass (skipped or missing)"
+              exit 1
+            fi
+          done
       - name: Test
         run: go test -count=1 ./...
       - name: Race test
