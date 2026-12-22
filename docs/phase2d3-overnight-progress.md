@@ -20,15 +20,18 @@
 
 ## Current checkpoint
 
-- Phase 2-D.3-A (message / repeated layout FIELD): commit `3220242`, complete.
-- Phase 2-D.3-B (octet-aligned bytes layout FIELD): commit `9970e56`, complete.
-- Phase 2-D.3-C (length / count derivation): commit `9e02772`, complete.
-- Phase 2-D.4 (self-referential conditional Decode ordering): commit `cfc0f36`,
-  complete.
-- Phase 2-D.5 (generic one-of members and discriminator octets): commit
-  `7c16b13`, complete.
-- Next: **real NAS corpus regression and final report**.
-- All five phases are pushed on the branch and in Draft PR #12.
+- Latest scope: **Round 3 — fixed value-plan boundaries and IPv6/IPv4v6/Ethernet
+  connection paths**. Implementation HEAD `3c238fc`; CI run `51133499441`
+  succeeded.
+- Rule totals: `SUPPORTED 413 / PARTIAL 399 / UNSUPPORTED 18 /
+  SCHEMA_INCOMPLETE 3`.
+- Capability model: **25/35** complete conditional-block layouts, **53/64**
+  block child sequences and **15/64** formal public-wire-tested conditional
+  blocks.
+- The cumulative Draft PR #12 is up to date; it remains Draft and has not been
+  merged, tagged or published.
+- Next work is listed in the Round 3 section below and in section 8 of
+  `docs/phase2d3-overnight-report.md`.
 
 ### Completed
 
@@ -224,9 +227,51 @@
 - Documentation commit: `430bf03fa76f5d9726eeb09f8689e3abaa6b9f64`; docs CI
   run `51123327103` succeeded.
 
+## Round 3 — fixed value-plan boundaries and IPv6/IPv4v6 connection paths
+
+- Feature commit `6da9c871e31f407baf3c2ac9e76b59153e255d2a`; review-fix and
+  implementation HEAD `3c238fcc5b9fdd69f57f5ee32d1d38788ad5f55f`; CI run
+  `51133499441` succeeded.
+- Added generic fixed-value-plan inference for nested value-plan messages whose
+  fields are all explicit wire fields with fixed bit coordinates. The inference
+  excludes layouts, metadata fixed sizes, IE/NAS messages, oneofs, conditions,
+  counts, lengths, presence, variable fields and fixed regions that begin at
+  or beyond the field extent. `fixedMessageValueOctets` and `deriveValueOctets`
+  use the inferred size, so `Ipv6AddressAndPrefix` is 17 octets even with a zero
+  prefix length.
+- Direct layouts cover IPv6 and IPv4v6 connection layouts across address/prefix,
+  prefix length 0/64, zero/one/two port ranges and absent IPv4/IPv6 forms.
+- Public `PduSessionModificationRequest` wires cover IPv6 address+port, IPv6
+  prefix length 0, IPv4v6 address and prefix with both port ranges, Ethernet
+  with/without VLAN tag, and a two-device Ethernet `Non3gppDeviceInformation`.
+  The Round 2 IPv4 public path completes all non-3GPP branches and the repeated
+  device list.
+- Capability model: **25/35** complete conditional-block layouts and **53/64**
+  child sequences; the newly complete layouts are the IPv4v6/IPv6 connection
+  layouts and the new capable blocks are their `ipv6-address-or-prefix`
+  blocks. Formal public-wire-tested conditional blocks: **15/64**.
+- Independent review `reviewer-round3`: GO, no HIGH; confirmed the 25/35 and
+  53/64 counts, 32 qualifying fixed value-plan messages and all eight
+  promotions. It raised one latent MEDIUM (fixed regions beyond the field
+  extent) and LOW items (synthetic fail-closed child strength, missing IPv6
+  port-range block in the wire-tested list, extra boundary cases); all were
+  handled in commit `3c238fc`. The synthetic child fixture now carries a
+  variable bytes field, and the IPv6 zero-range and IPv4v6 absent-IPv4/
+  absent-IPv6/two-range cases were added.
+- Promoted rules: `R-IPV6-CONNECTION-INFORMATION-LAYOUT`,
+  `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT`,
+  `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT`,
+  `R-COUNT-NON-3GPP-IPV6-PORT-RANGES`,
+  `R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES`,
+  `R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES`,
+  `R-NON-3GPP-DEVICE-LAYOUT` and
+  `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT`. Rule totals:
+  `SUPPORTED 413 / PARTIAL 399 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
+- Round-3 report: `docs/phase2d3-round3-fixed-value-plan.md`.
+
 ### Tests executed
 
-Latest full run (including Round 2), `GOWORK=off`:
+Latest full run (including Round 3), `GOWORK=off`:
 
 - `go build ./...` - PASS
 - `go vet ./...` - PASS
@@ -238,13 +283,15 @@ Latest full run (including Round 2), `GOWORK=off`:
 ### Unresolved / next
 
 1. Continue with the next high-yield formal feature; the Draft PR #12 body is
-   up to date with the Round 2 results and report links.
-2. Residual/next high-yield work: type 1 `LENGTH_WIDTH NONE` / shared
-   discriminator octet; value-structure one-ofs and non-layout
-   message/string/length-derived scalar fields; placement/trailer-after-block
-   support; non-terminal unframed bytes; CAG trailing-octet tolerance;
-   cross-message count decode ordering; the 65,536-element cap fixture; and
-   TAI-list containers with multiple open-ended partial-list elements.
+   up to date with the Round 3 results and report links.
+2. Residual/next high-yield work: value-structure one-ofs and non-layout
+   message/string/length-derived scalar fields; type 1 `LENGTH_WIDTH NONE` /
+   shared discriminator octet; placement/trailer-after-block support; audit the
+   other 31 fixed value-plan messages (32 qualifying total) for newly executable
+   rules and public-wire paths; non-terminal unframed bytes; CAG trailing-octet
+   tolerance; cross-message count decode ordering; the 65,536-element cap
+   fixture; and TAI-list containers with multiple open-ended partial-list
+   elements.
 
 ## Recovery
 

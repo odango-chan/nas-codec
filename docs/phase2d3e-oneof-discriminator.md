@@ -142,6 +142,16 @@ The later Round 2 sequential-count work raises the model to 23/35 layouts and
 `R-IPV4-CONNECTION-INFORMATION-LAYOUT`. See
 [phase2d3c-round2-sequential-counts.md](phase2d3c-round2-sequential-counts.md).
 
+The later Round 3 fixed value-plan work raises the model to 25/35 layouts and
+53/64 blocks. The newly complete layouts are
+`R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` and
+`R-IPV6-CONNECTION-INFORMATION-LAYOUT`, and the new capable blocks are their
+`ipv6-address-or-prefix-block` steps. The D.5 claims for those blocks were
+withdrawn when the model was corrected; Round 3 re-establishes them with
+fixed-boundary support and public-wire evidence. The CIPHERING container claim
+remains withdrawn. See
+[phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md).
+
 ## Coverage and promotion status
 
 No formal rule is promoted to SUPPORTED in Phase 2-D.5. The new capabilities
@@ -188,6 +198,11 @@ as Decode.
 
 The following remain explicitly fail-closed or unverified:
 
+Round 3 resolved the previously non-terminal IPv6 address/prefix member through
+fixed value-plan boundaries; the IPv6/IPv4v6 connection layouts and the
+IPv6/IPv4v6/Ethernet non-3GPP public branches now have public-wire evidence.
+The gaps below remain.
+
 1. Type 1 `LENGTH_WIDTH` `NONE` / shared discriminator octet semantics for the
    Service-level-AA embedded type 1 IE. The type 1 path currently fails at the
    length-width check instead of guessing the shared-octet layout.
@@ -216,7 +231,8 @@ Local, `GOWORK=off`:
 
 ## Remaining work
 
-1. Public wire paths for the new one-of/discriminator capabilities, if the
-   enclosing message or value structure becomes executable.
+1. Public wire paths for the remaining one-of/discriminator capabilities, if the
+   enclosing message or value structure becomes executable. The
+   IPv6/IPv4v6/Ethernet non-3GPP paths are now public-wire verified in Round 3.
 2. A context-complete real corpus replay; the v0.4 archive lacks caller contexts
    for the newer schema and is recorded in the overnight report.

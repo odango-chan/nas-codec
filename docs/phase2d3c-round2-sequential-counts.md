@@ -147,9 +147,11 @@ Review-fix commit: `ca76a55` (with `57ef7cc` as the feature commit).
 1. Sequential count widths that are not a whole number of octets, or that carry
    a non-octet-aligned MSB, remain fail-closed. No formal rule currently uses
    such a shape.
-2. The IPv6 and IPv4v6 address/prefix one-of still needs a generic bounded
-   decoding rule when the selected message member can consume the remaining
-   element octets but is not the terminal step.
+2. At the end of Round 2 the IPv6 and IPv4v6 address/prefix one-of still needed
+   a generic bounded decoding rule when the selected message member could
+   consume the remaining element octets but was not the terminal step. Round 3
+   resolved this with fixed value-plan boundaries; see
+   [phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md).
 3. The original residual gaps remain: type 1 `LENGTH_WIDTH NONE` shared
    octet, layout-level `DELEGATED_PAYLOAD`, value-structure one-ofs and
    non-layout message/string/length-derived scalar fields, CAG trailing-octet
