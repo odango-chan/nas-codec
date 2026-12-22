@@ -559,6 +559,12 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			variableTail = true
 			continue
 		}
+		if f.LengthDeriv != nil {
+			if err := s.registerValueLengthField(f, md, msg, ctx, e); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
 			if fd.Kind() == protoreflect.BytesKind {
 				if !valuePlanFieldTerminal(plan, i) {
@@ -627,6 +633,17 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 	if !variableTail {
 		valueOctets, err = s.deriveValueOctets(md, valueOctets)
 		if err != nil {
+			return nil, err
+		}
+	}
+	if len(e.pendingLengths) > 0 {
+		if e.maxOctet() > valueOctets {
+			return nil, &Error{Code: ErrInvalidMessage, Offset: -1, MessageTy: string(md.FullName()),
+				Message: fmt.Sprintf("encoded value needs %d octets but the schema declares %d", e.maxOctet(), valueOctets)}
+		}
+		e.ensureOctets(valueOctets)
+		e.noteOctetEnd(valueOctets)
+		if err := s.finalizeLayoutLengths(e, md); err != nil {
 			return nil, err
 		}
 	}

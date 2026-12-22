@@ -556,6 +556,7 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 	}
 	processedOneofs := make(map[protoreflect.FullName]bool)
 	dec := &valueDecoder{data: data}
+	var valueLengthChecks []valueLengthCheck
 	totalBits := bitCapacity(len(data))
 	for i, f := range plan {
 		if f.Meta.DecoderOnly {
@@ -736,6 +737,9 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			}
 			msg.Set(fd, protoreflect.ValueOfBytes(raw))
 			dec.noteBitEnd(startBit + n)
+			if tag := (startBit + n + 7) / 8; tag > dec.cursor {
+				dec.cursor = tag
+			}
 			continue
 		}
 		v, err := readBits(data, octet, msb, width)
@@ -751,6 +755,18 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 		dec.noteBitEnd(startBit + width)
 		if tag := (startBit + width + 7) / 8; tag > dec.cursor {
 			dec.cursor = tag
+		}
+		if f.LengthDeriv != nil {
+			check, err := s.newValueLengthCheck(f, md, msg, v, startBit, width)
+			if err != nil {
+				return err
+			}
+			valueLengthChecks = append(valueLengthChecks, check)
+		}
+	}
+	for _, check := range valueLengthChecks {
+		if err := check.validate(totalBits); err != nil {
+			return err
 		}
 	}
 

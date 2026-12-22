@@ -325,7 +325,7 @@ func (s *Schema) encodeLayoutMessageFieldBytes(step LayoutStep, f *Field, parent
 			e.Field = step.Field
 		})
 	}
-	if rule != nil && !terminal && s.layoutRuleMayConsumeRemaining(rule, map[string]bool{}) {
+	if rule != nil && !terminal && !bounded && s.layoutRuleMayConsumeRemaining(rule, map[string]bool{}) {
 		return nil, false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(parentMD.FullName()),
 			Message: "nested message layout may consume the remaining parent octets and is followed by more layout steps"}
 	}

@@ -126,6 +126,156 @@ func (s *Schema) validateMessageValueOctets(md protoreflect.MessageDescriptor, n
 	return nil
 }
 
+type valueLengthCheck struct {
+	field        *Field
+	ruleID       string
+	messageTy    string
+	startBit     int
+	widthBits    int
+	declared     uint64
+	includesSelf bool
+	measure      int32
+	constant     uint32
+}
+
+func (s *Schema) newValueLengthCheck(f *Field, md protoreflect.MessageDescriptor, msg protoreflect.Message, declared uint64, startBit, widthBits int) (valueLengthCheck, error) {
+	if f.LengthDeriv == nil || f.LengthDeriv.LengthDeriv == nil {
+		return valueLengthCheck{}, &Error{Code: ErrInvalidDescriptor, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+			Message: "length-derived field has no derivation rule"}
+	}
+	if err := s.checkRuleExecutable(f.LengthDeriv); err != nil {
+		return valueLengthCheck{}, annotate(err, func(err *Error) { err.Field = string(f.Desc.Name()); err.MessageTy = string(md.FullName()) })
+	}
+	if f.LengthWidth != nil || f.Meta.LengthWidthRuleID != "" || f.LengthDeriv.LengthDeriv.LengthWidthRuleID != "" {
+		return valueLengthCheck{}, &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), RuleID: f.LengthDeriv.ID, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "value-plan length-derived scalar with a length-width rule is not supported"}
+	}
+	measure, err := s.effectiveLengthMeasure(f.LengthDeriv, msg)
+	if err != nil {
+		return valueLengthCheck{}, annotate(err, func(err *Error) { err.Field = string(f.Desc.Name()); err.MessageTy = string(md.FullName()) })
+	}
+	if measure.measure != lengthMeasureFollowingOctetsInElement && measure.measure != lengthMeasureConstantOctets {
+		return valueLengthCheck{}, &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), RuleID: f.LengthDeriv.ID, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "value-plan length derivation only supports following-octets and constant measures"}
+	}
+	if widthBits <= 0 || widthBits > 64 || startBit%8 != 0 || widthBits%8 != 0 {
+		return valueLengthCheck{}, &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), RuleID: f.LengthDeriv.ID, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "value-plan length-derived scalar requires an octet-aligned bit range of at most eight octets"}
+	}
+	return valueLengthCheck{
+		field:        f,
+		ruleID:       f.LengthDeriv.ID,
+		messageTy:    string(md.FullName()),
+		startBit:     startBit,
+		widthBits:    widthBits,
+		declared:     declared,
+		includesSelf: measure.includesSelf,
+		measure:      measure.measure,
+		constant:     measure.constantOctets,
+	}, nil
+}
+
+func (c valueLengthCheck) validate(totalBits int) error {
+	base := uint64(c.startBit)
+	widthBits := uint64(c.widthBits)
+	widthOctets := widthBits / 8
+	var expected uint64
+	switch c.measure {
+	case lengthMeasureFollowingOctetsInElement:
+		if c.includesSelf {
+			if c.declared < widthOctets {
+				return &Error{Code: ErrInvalidLength, Field: string(c.field.Desc.Name()), RuleID: c.ruleID, Offset: -1, MessageTy: c.messageTy,
+					Message: "inclusive length is smaller than the length field itself"}
+			}
+			if c.declared > (^uint64(0)-base)/8 {
+				return &Error{Code: ErrInvalidLength, Field: string(c.field.Desc.Name()), RuleID: c.ruleID, Offset: -1, MessageTy: c.messageTy,
+					Message: "inclusive length overflows the value position calculation"}
+			}
+			expected = base + c.declared*8
+		} else {
+			if c.declared > (^uint64(0)-base-widthBits)/8 {
+				return &Error{Code: ErrInvalidLength, Field: string(c.field.Desc.Name()), RuleID: c.ruleID, Offset: -1, MessageTy: c.messageTy,
+					Message: "length value overflows the value position calculation"}
+			}
+			expected = base + widthBits + c.declared*8
+		}
+	case lengthMeasureConstantOctets:
+		if c.declared != uint64(c.constant) {
+			return &Error{Code: ErrInvalidLength, Field: string(c.field.Desc.Name()), RuleID: c.ruleID, Offset: -1, MessageTy: c.messageTy,
+				Message: fmt.Sprintf("length field carries %d, but the constant length rule requires %d", c.declared, c.constant)}
+		}
+		if c.includesSelf {
+			expected = base + uint64(c.constant)*8
+		} else {
+			expected = base + widthBits + uint64(c.constant)*8
+		}
+	default:
+		return &Error{Code: ErrUnsupportedRule, Field: string(c.field.Desc.Name()), RuleID: c.ruleID, Offset: -1, MessageTy: c.messageTy,
+			Message: "length measure is not implemented by this engine build"}
+	}
+	if expected != uint64(totalBits) {
+		return &Error{Code: ErrInvalidLength, Field: string(c.field.Desc.Name()), RuleID: c.ruleID, Offset: -1, MessageTy: c.messageTy,
+			Message: fmt.Sprintf("length field declares %d octets, but the value structure ends at a different offset", c.declared)}
+	}
+	return nil
+}
+
+func (s *Schema) registerValueLengthField(f *Field, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext, e *layoutEncoder) error {
+	fd := f.Desc
+	if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+		return &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), RuleID: f.LengthDeriv.ID, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "value-plan length-derived scalar requires explicit bit coordinates"}
+	}
+	if f.Condition != nil && f.Condition.Condition != nil {
+		return &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), RuleID: f.LengthDeriv.ID, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "conditional length-derived value field is not supported"}
+	}
+	if f.LengthWidth != nil || f.Meta.LengthWidthRuleID != "" ||
+		(f.LengthDeriv != nil && f.LengthDeriv.LengthDeriv != nil && f.LengthDeriv.LengthDeriv.LengthWidthRuleID != "") {
+		return &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), RuleID: f.LengthDeriv.ID, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "value-plan length-derived scalar with a length-width rule is not supported"}
+	}
+	if err := s.checkRuleExecutable(f.LengthDeriv); err != nil {
+		return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+	}
+	measure, err := s.effectiveLengthMeasure(f.LengthDeriv, msg)
+	if err != nil {
+		return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+	}
+	if measure.measure != lengthMeasureFollowingOctetsInElement && measure.measure != lengthMeasureConstantOctets {
+		return &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), RuleID: f.LengthDeriv.ID, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "value-plan length derivation only supports following-octets and constant measures"}
+	}
+	octet := int(*f.Meta.BitOctet)
+	msb := 8
+	if f.Meta.BitMSB != nil {
+		msb = int(*f.Meta.BitMSB)
+	}
+	width := int(*f.Meta.BitWidth)
+	startBit := bitOffset(octet, msb)
+	if width <= 0 || width > 64 || startBit%8 != 0 || width%8 != 0 {
+		return &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), RuleID: f.LengthDeriv.ID, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "value-plan length-derived scalar requires an octet-aligned bit range of at most eight octets"}
+	}
+	e.reserveBitRange(octet, msb, width)
+	pending := pendingLayoutLength{
+		field:        f,
+		atBits:       true,
+		bitStart:     startBit,
+		bitWidth:     width,
+		includesSelf: measure.includesSelf,
+	}
+	switch measure.measure {
+	case lengthMeasureFollowingOctetsInElement:
+		pending.kind = pendingLengthFollowing
+	case lengthMeasureConstantOctets:
+		pending.kind = pendingLengthConstant
+		pending.constantOctets = measure.constantOctets
+	}
+	e.registerLayoutPendingLength(pending)
+	return nil
+}
+
 func (s *Schema) valueMessageFieldLayoutRule(f *Field) (*Rule, error) {
 	if f == nil || f.Desc.Kind() != protoreflect.MessageKind {
 		return nil, nil

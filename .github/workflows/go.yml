@@ -115,6 +115,8 @@ jobs:
             TestPhase2D4MobileIdentityValueOneof
             TestPhase2D4PublicServiceLevelValues
             TestPhase2D4RemoteUeProtocolLayout
+            TestPhase2D4ValuePlanLengthFields
+            TestPhase2D4PublicRemoteUeReport
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

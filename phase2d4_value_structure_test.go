@@ -390,3 +390,199 @@ func TestPhase2D4RemoteUeProtocolLayout(t *testing.T) {
 		t.Fatalf("decoded re-encode = %x, want %x", again, want)
 	}
 }
+
+func TestPhase2D4ValuePlanLengthFields(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	t.Run("MBS TAI list following-octets length", func(t *testing.T) {
+		md, err := schema.resolveMessage("ca.protocol.nas.v1.MbsTaiList")
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg := dynamicpb.NewMessage(md)
+		p2d2bSetUint(t, msg, "length_of_mbs_tai_list_contents", 0x7F)
+		p2d2bSetBytes(t, msg, "tai_list_contents", []byte{0x01, 0x02, 0x03})
+		p2d4ValueRoundTrip(t, schema, md, msg, "03010203", func(t *testing.T, decoded protoreflect.Message) {
+			if got := decoded.Get(decoded.Descriptor().Fields().ByName("length_of_mbs_tai_list_contents")).Uint(); got != 3 {
+				t.Errorf("decoded length = %d, want 3", got)
+			}
+		})
+	})
+	t.Run("ECS FQDN following-octets length", func(t *testing.T) {
+		md, err := schema.resolveMessage("ca.protocol.nas.v1.EcsFqdnAddress")
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg := dynamicpb.NewMessage(md)
+		p2d2bSetUint(t, msg, "length_of_fqdn_value", 0x7F)
+		p2d2bSetBytes(t, msg, "fqdn_value", []byte("example.com"))
+		p2d4ValueRoundTrip(t, schema, md, msg, "0b6578616d706c652e636f6d", func(t *testing.T, decoded protoreflect.Message) {
+			if got := decoded.Get(decoded.Descriptor().Fields().ByName("length_of_fqdn_value")).Uint(); got != 11 {
+				t.Errorf("decoded length = %d, want 11", got)
+			}
+		})
+	})
+	t.Run("24-bit length before bytes", func(t *testing.T) {
+		md, err := schema.resolveMessage("ca.protocol.nas.v1.EcsSupportedPlmnInformation")
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg := dynamicpb.NewMessage(md)
+		p2d2bSetUint(t, msg, "length_of_supported_plmn_information_contents", 0x7F)
+		p2d2bSetBytes(t, msg, "plmn_identity", []byte{0x01, 0x02, 0x03})
+		p2d4ValueRoundTrip(t, schema, md, msg, "000003010203", func(t *testing.T, decoded protoreflect.Message) {
+			if got := decoded.Get(decoded.Descriptor().Fields().ByName("length_of_supported_plmn_information_contents")).Uint(); got != 3 {
+				t.Errorf("decoded length = %d, want 3", got)
+			}
+			if got := decoded.Get(decoded.Descriptor().Fields().ByName("plmn_identity")).Bytes(); !bytes.Equal(got, []byte{0x01, 0x02, 0x03}) {
+				t.Errorf("decoded PLMN identity = %x, want 010203", got)
+			}
+		})
+	})
+	t.Run("length before repeated element list", func(t *testing.T) {
+		md, err := schema.resolveMessage("ca.protocol.nas.v1.NrCgiList")
+		if err != nil {
+			t.Fatal(err)
+		}
+		msg := dynamicpb.NewMessage(md)
+		p2d2bSetUint(t, msg, "length_of_nr_cgi_list_contents", 0x7F)
+		field := md.Fields().ByName("nr_cgis")
+		if field == nil {
+			t.Fatal("NrCgiList has no nr_cgis field")
+		}
+		elem := msg.Mutable(field).List().NewElement().Message()
+		p2d2bSetBytes(t, elem, "mcc_mnc", []byte{0x01, 0x02, 0x03})
+		msg.Mutable(field).List().Append(protoreflect.ValueOfMessage(elem))
+		p2d4ValueRoundTrip(t, schema, md, msg, "080000000000010203", func(t *testing.T, decoded protoreflect.Message) {
+			if got := decoded.Get(decoded.Descriptor().Fields().ByName("length_of_nr_cgi_list_contents")).Uint(); got != 8 {
+				t.Errorf("decoded length = %d, want 8", got)
+			}
+			if got := decoded.Get(field).List().Len(); got != 1 {
+				t.Errorf("decoded NR CGI count = %d, want 1", got)
+			}
+		})
+	})
+	t.Run("wrong following-octets length is rejected", func(t *testing.T) {
+		md, err := schema.resolveMessage("ca.protocol.nas.v1.MbsTaiList")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := &evalContext{schema: schema, direction: directionMSToNetwork}
+		decoded := dynamicpb.NewMessage(md)
+		err = schema.decodeMessageValue(md, decoded, mustHex(t, "04010203"), ctx)
+		p2d2bRequireCode(t, err, ErrInvalidLength, "R-LENGTH-MBS-TAI-LIST", "length_of_mbs_tai_list_contents", "ca.protocol.nas.v1.MbsTaiList")
+	})
+	t.Run("wrong 24-bit following-octets length is rejected", func(t *testing.T) {
+		md, err := schema.resolveMessage("ca.protocol.nas.v1.EcsSupportedPlmnInformation")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := &evalContext{schema: schema, direction: directionMSToNetwork}
+		decoded := dynamicpb.NewMessage(md)
+		err = schema.decodeMessageValue(md, decoded, mustHex(t, "000004010203"), ctx)
+		p2d2bRequireCode(t, err, ErrInvalidLength, "R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION", "length_of_supported_plmn_information_contents", "ca.protocol.nas.v1.EcsSupportedPlmnInformation")
+	})
+}
+
+func TestPhase2D4PublicRemoteUeReport(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	reportMD, err := schema.resolveMessage("ca.protocol.nas.v1.RemoteUeReport")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := dynamicpb.NewMessage(reportMD)
+	p2d2bSetEnum(t, report, "extended_protocol_discriminator", 0x2E)
+	p2d2bSetUint(t, report, "pdu_session_identity", 1)
+	p2d2bSetUint(t, report, "procedure_transaction_identity", 1)
+	p2d2bSetEnum(t, report, "message_type", 218)
+
+	ieField := reportMD.Fields().ByName("remote_ue_context_connected")
+	listMsg := dynamicpb.NewMessage(ieField.Message())
+	p2d2bSetUint(t, listMsg, "number_of_remote_ue_contexts", 0x7F)
+	listField := listMsg.Descriptor().Fields().ByName("remote_ue_contexts")
+	ctxMsg := dynamicpb.NewMessage(listField.Message())
+	p2d2bSetEnum(t, ctxMsg, "remote_ue_id_format", 0)
+	p2d2bSetEnum(t, ctxMsg, "remote_ue_id_type", 1)
+	p2d2bSetUint(t, ctxMsg, "length_of_remote_ue_id", 0x7F)
+	p2d2bSetUint(t, ctxMsg, "length_of_remote_ue_context", 0x7F)
+
+	ridField := ctxMsg.Descriptor().Fields().ByName("remote_ue_id")
+	rid := dynamicpb.NewMessage(ridField.Message())
+	naiField := rid.Descriptor().Fields().ByName("nai")
+	nai := dynamicpb.NewMessage(naiField.Message())
+	p2d2bSetBytes(t, nai, "nai", []byte("abc"))
+	rid.Set(naiField, protoreflect.ValueOfMessage(nai))
+	ctxMsg.Set(ridField, protoreflect.ValueOfMessage(rid))
+
+	paiField := ctxMsg.Descriptor().Fields().ByName("protocol_and_address_information")
+	pai := dynamicpb.NewMessage(paiField.Message())
+	p2d2bSetEnum(t, pai, "protocol_used", 1)
+	p2d2bSetBool(t, pai, "udp_port_range_for_ipv4_indicator", false)
+	p2d2bSetBool(t, pai, "tcp_port_range_for_ipv4_indicator", true)
+	ptcpField := pai.Descriptor().Fields().ByName("ipv4_tcp_port_range_information")
+	ptcp := dynamicpb.NewMessage(ptcpField.Message())
+	p2d2bSetBytes(t, ptcp, "ipv4_address", []byte{0x0A, 0x00, 0x00, 0x01})
+	portField := ptcp.Descriptor().Fields().ByName("tcp_port_range")
+	port := dynamicpb.NewMessage(portField.Message())
+	p2d2bSetUint(t, port, "lowest_port", 0x0102)
+	p2d2bSetUint(t, port, "highest_port", 0x0304)
+	ptcp.Set(portField, protoreflect.ValueOfMessage(port))
+	pai.Set(ptcpField, protoreflect.ValueOfMessage(ptcp))
+	ctxMsg.Set(paiField, protoreflect.ValueOfMessage(pai))
+
+	listMsg.Mutable(listField).List().Append(protoreflect.ValueOfMessage(ctxMsg))
+	report.Set(ieField, protoreflect.ValueOfMessage(listMsg))
+
+	ctx := map[string]bool{
+		"ue_acts_as_prose_layer_3_relay_ue_with_newly_connected_remote_ue": true,
+		"ue_acts_as_prose_layer_3_relay_ue_with_disconnected_remote_ue":    false,
+	}
+	wire, err := schema.Encode(report.Interface(), EncodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("Encode: %v", err)
+	}
+	want := mustHex(t, "2e0101da760010010e0103616263090a00000101020304")
+	if !bytes.Equal(wire, want) {
+		t.Fatalf("public wire = %x, want %x", wire, want)
+	}
+	decoded, err := schema.Decode(wire, DecodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	if got := string(decoded.MessageType.Desc.FullName()); got != "ca.protocol.nas.v1.RemoteUeReport" {
+		t.Fatalf("decoded message = %s, want RemoteUeReport", got)
+	}
+	decodedReport := decoded.Message.ProtoReflect()
+	decodedList := decodedReport.Get(ieField).Message()
+	decodedContexts := decodedList.Get(decodedList.Descriptor().Fields().ByName("remote_ue_contexts")).List()
+	if decodedContexts.Len() != 1 {
+		t.Fatalf("decoded contexts = %d, want 1", decodedContexts.Len())
+	}
+	decodedContext := decodedContexts.Get(0).Message()
+	if got := decodedContext.Get(decodedContext.Descriptor().Fields().ByName("length_of_remote_ue_context")).Uint(); got != 14 {
+		t.Errorf("context length = %d, want 14", got)
+	}
+	if got := decodedContext.Get(decodedContext.Descriptor().Fields().ByName("length_of_remote_ue_id")).Uint(); got != 3 {
+		t.Errorf("remote UE ID length = %d, want 3", got)
+	}
+	decodedID := decodedContext.Get(decodedContext.Descriptor().Fields().ByName("remote_ue_id")).Message()
+	if selected := decodedID.WhichOneof(decodedID.Descriptor().Oneofs().ByName("remote_ue_id")); selected == nil || selected.Name() != "nai" {
+		t.Fatalf("remote UE ID variant = %v, want nai", selected)
+	}
+	decodedNai := decodedID.Get(decodedID.Descriptor().Fields().ByName("nai")).Message()
+	if got := decodedNai.Get(decodedNai.Descriptor().Fields().ByName("nai")).Bytes(); string(got) != "abc" {
+		t.Errorf("NAI = %q, want abc", got)
+	}
+	again, err := schema.Encode(decoded.Message, EncodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("re-Encode: %v", err)
+	}
+	if !bytes.Equal(again, want) {
+		t.Fatalf("decoded re-encode = %x, want %x", again, want)
+	}
+}

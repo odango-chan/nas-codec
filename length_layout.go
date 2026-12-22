@@ -188,17 +188,24 @@ func (s *Schema) finalizeLayoutLengths(e *layoutEncoder, md protoreflect.Message
 		switch p.kind {
 		case pendingLengthFollowing, pendingLengthConstant:
 			if p.atBits {
-				return &Error{Code: ErrUnsupportedRule, Field: string(p.field.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
-					Message: "following-octets length measure on a bit-coordinate scalar field is not implemented"}
+				if p.bitWidth <= 0 || p.bitWidth > 64 || p.bitStart%8 != 0 || p.bitWidth%8 != 0 {
+					return &Error{Code: ErrUnsupportedRule, Field: string(p.field.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+						Message: "following-octets length measure requires an octet-aligned bit-coordinate scalar of at most eight octets"}
+				}
 			}
+			widthOctets := p.byteWidth
 			contentStart := p.byteOffset + p.byteWidth
+			if p.atBits {
+				widthOctets = p.bitWidth / 8
+				contentStart = p.bitStart/8 + widthOctets
+			}
 			measured := finalSize - contentStart
 			if measured < 0 {
 				return &Error{Code: ErrInvalidLength, Field: string(p.field.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
 					Message: "length field ends after the encoded element"}
 			}
 			if p.includesSelf {
-				measured += p.byteWidth
+				measured += widthOctets
 			}
 			if p.kind == pendingLengthConstant {
 				if uint64(measured) != uint64(p.constantOctets) {
