@@ -480,7 +480,7 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 					Message: "repeated field without a declared element-layout rule is not supported"}
 			}
 			if f.Count != nil {
-				derived, err := s.deriveCount(f.Count, msg)
+				derived, err := s.deriveCount(f.Count, msg, ctx)
 				if err != nil {
 					return nil, err
 				}
@@ -543,7 +543,7 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			// populated field.
 			continue
 		}
-		v, err := s.valueFieldEncodeValue(f, msg)
+		v, err := s.valueFieldEncodeValue(f, msg, ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -577,9 +577,9 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 
 // valueFieldEncodeValue reads a scalar field value for encoding, deriving count
 // or length fields from their rules when declared.
-func (s *Schema) valueFieldEncodeValue(f *Field, msg protoreflect.Message) (uint64, error) {
+func (s *Schema) valueFieldEncodeValue(f *Field, msg protoreflect.Message, ctx *evalContext) (uint64, error) {
 	if f.Count != nil {
-		derived, err := s.deriveCount(f.Count, msg)
+		derived, err := s.deriveCount(f.Count, msg, ctx)
 		if err != nil {
 			return 0, err
 		}
@@ -649,9 +649,11 @@ func (s *Schema) deriveValueOctets(md protoreflect.MessageDescriptor, fieldOctet
 // layoutEncoder grows an octet buffer while writing fields at absolute bit
 // coordinates and sequential steps at a cursor.
 type layoutEncoder struct {
-	data   []byte
-	cursor int
-	maxEnd int
+	data            []byte
+	cursor          int
+	maxEnd          int
+	pendingLengths  []*pendingLayoutLength
+	capturedLengths map[string][]int
 }
 
 func (e *layoutEncoder) ensureOctets(n int) {
@@ -748,6 +750,9 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 		return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 			Message: "element layout has no end step"}
 	}
+	if err := s.finalizeLayoutLengths(e, md); err != nil {
+		return nil, err
+	}
 	out, err := e.finish(e.maxOctet(), md)
 	if err != nil {
 		return nil, err
@@ -778,14 +783,21 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return false, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
 			}
+			terminal := tail && layoutSequenceEndsAtStep(steps, i)
 			if f.Desc.IsList() {
-				if err := s.encodeLayoutRepeatedField(step, f, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+				if err := s.encodeLayoutRepeatedField(step, f, md, msg, e, ctx, terminal); err != nil {
 					return false, err
 				}
 				continue
 			}
 			if f.Desc.Kind() == protoreflect.MessageKind {
-				if err := s.encodeLayoutMessageField(step, f, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+				if err := s.encodeLayoutMessageField(step, f, md, msg, e, ctx, terminal); err != nil {
+					return false, err
+				}
+				continue
+			}
+			if f.LengthDeriv != nil {
+				if err := s.encodeLayoutDerivedLengthField(step, f, md, msg, e, ctx); err != nil {
 					return false, err
 				}
 				continue
@@ -801,14 +813,19 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					return false, &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 						Message: "bytes field declares bit_octet without bit_width"}
 				}
-				e.appendBytes(msg.Get(f.Desc).Bytes())
+				raw := msg.Get(f.Desc).Bytes()
+				if err := s.validatePlainLengthSource(md, msg, step, len(raw)); err != nil {
+					return false, err
+				}
+				e.appendBytes(raw)
+				e.captureLayoutField(step.Field, len(raw))
 				continue
 			}
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
 				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout field step without bit coordinates is not implemented"}
 			}
-			v, err := s.valueFieldEncodeValue(f, msg)
+			v, err := s.valueFieldEncodeValue(f, msg, ctx)
 			if err != nil {
 				return false, err
 			}
@@ -821,6 +838,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				msb = int(*f.Meta.BitMSB)
 			}
 			e.writeBits(octet, msb, int(*f.Meta.BitWidth), v)
+			if n, err := layoutScalarEncodedOctets(f); err == nil {
+				e.captureLayoutField(step.Field, n)
+			}
 
 		case layoutStepLengthField:
 			f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
@@ -850,77 +870,63 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "length-width NONE (a value sharing the discriminator octet) is not implemented by this engine build"}
 			}
-			if i+1 >= len(steps) {
+			if deriv == nil {
 				return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
-					Message: "length field is not followed by a value step"}
-			}
-			var value []byte
-			switch next := steps[i+1]; next.Kind {
-			case layoutStepOneofVariant:
-				value, err = s.encodeOneofVariant(next, md, msg, ctx)
-				if err != nil {
-					return false, err
-				}
-			case layoutStepField:
-				nextField, ok := s.fieldByNameOf(md, protoreflect.Name(next.Field))
-				if !ok {
-					return false, &Error{Code: ErrInvalidDescriptor, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
-						Message: "length-delimited field step references an unknown field " + next.Field}
-				}
-				if next.LengthFromField != "" && next.LengthFromField != step.Field {
-					return false, &Error{Code: ErrInvalidDescriptor, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
-						Message: "length-delimited field step names a different length source field"}
-				}
-				if nextField.Desc.Kind() == protoreflect.MessageKind && !nextField.Desc.IsList() {
-					encoded, present, err := s.encodeLayoutMessageFieldBytes(next, nextField, md, msg, ctx, true, true)
-					if err != nil {
-						return false, err
-					}
-					if present {
-						if err := validateValueOctets(nextField, len(encoded)); err != nil {
-							return false, err
-						}
-						value = encoded
-					}
-					break
-				}
-				if nextField.Desc.Kind() != protoreflect.BytesKind || nextField.Desc.IsList() ||
-					nextField.Meta.BitOctet != nil || nextField.Meta.BitWidth != nil {
-					return false, &Error{Code: ErrUnsupportedRule, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
-						Message: "length field followed by a field other than an unframed bytes value is not implemented"}
-				}
-				value = append([]byte(nil), msg.Get(nextField.Desc).Bytes()...)
-				if err := validateValueOctets(nextField, len(value)); err != nil {
-					return false, err
-				}
-			default:
-				return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
-					Message: "length field followed by a step that is not a one-of-variant or an unframed bytes field is not implemented"}
-			}
-			if deriv != nil {
-				if err := s.validateDerivedLength(deriv, msg, len(value)); err != nil {
-					return false, err
-				}
+					Message: "length field step declares no length-derivation rule"}
 			}
 			width := int(width32)
 			if width != 1 && width != 2 {
 				return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "length field width other than one or two octets is not implemented"}
 			}
-			if len(value) > (1<<(8*width))-1 {
-				return false, &Error{Code: ErrInvalidLength, Offset: -1, MessageTy: string(md.FullName()),
-					Message: "derived length does not fit the length field width"}
+			measure, err := s.effectiveLengthMeasure(deriv, msg)
+			if err != nil {
+				return false, annotate(err, func(e *Error) {
+					e.Field = step.Field
+					e.MessageTy = string(md.FullName())
+				})
 			}
-			e.writeUintCursor(uint64(len(value)), width)
-			e.appendBytes(value)
-			i++ // consumed the value step
+			offset := e.cursor
+			e.writeUintCursor(0, width)
+			pending := pendingLayoutLength{
+				field:        f,
+				byteOffset:   offset,
+				byteWidth:    width,
+				includesSelf: measure.includesSelf,
+			}
+			switch measure.measure {
+			case lengthMeasureFollowingOctetsInElement:
+				pending.kind = pendingLengthFollowing
+			case lengthMeasureConstantOctets:
+				pending.kind = pendingLengthConstant
+				pending.constantOctets = measure.constantOctets
+			case lengthMeasureNamedFieldOctets:
+				if measure.measuredField == nil {
+					return false, &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+						Message: "named-field length rule has no measured field"}
+				}
+				pending.kind = pendingLengthNamed
+				pending.measuredField = measure.measuredField.Field
+			default:
+				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+					Message: "length measure is not implemented by this engine build"}
+			}
+			e.registerLayoutPendingLength(pending)
 
 		case layoutStepOneofVariant:
-			return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
-				Message: "one-of-variant without a preceding length field is not implemented"}
+			if !e.hasBoundaryForOneof(step.Field) {
+				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+					Message: "one-of-variant without a preceding length boundary is not implemented"}
+			}
+			value, err := s.encodeOneofVariant(step, md, msg, ctx)
+			if err != nil {
+				return false, err
+			}
+			e.appendBytes(value)
+			e.captureLayoutField(step.Field, len(value))
 
 		case layoutStepRepeatedElement:
-			if err := s.encodeRepeatedElement(step, md, msg, e, ctx); err != nil {
+			if err := s.encodeRepeatedElement(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
 				return false, err
 			}
 
@@ -1070,7 +1076,7 @@ func (s *Schema) checkFallbackUnambiguous(oneof protoreflect.OneofDescriptor, md
 	return nil
 }
 
-func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext) error {
+func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext, terminal bool) error {
 	f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
 	if !ok || !f.Desc.IsList() {
 		return &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
@@ -1089,7 +1095,7 @@ func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 		if err := s.checkRuleExecutable(r); err != nil {
 			return err
 		}
-		derived, err := s.deriveCount(r, msg)
+		derived, err := s.deriveCount(r, msg, ctx)
 		if err != nil {
 			return err
 		}
@@ -1102,6 +1108,10 @@ func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 		}
 	}
 	if list.Len() == 0 {
+		if err := s.validatePlainLengthSource(md, msg, step, 0); err != nil {
+			return err
+		}
+		e.captureLayoutField(step.Field, 0)
 		return nil
 	}
 	layoutRule, ok := s.rules[step.ElementLayoutRuleID]
@@ -1114,6 +1124,13 @@ func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 		return &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
 			Message: fmt.Sprintf("repeated-element termination %d is not implemented", step.Termination)}
 	}
+	if s.layoutRuleMayConsumeRemaining(layoutRule, map[string]bool{}) {
+		if !terminal || list.Len() > 1 || step.Termination == layoutTerminationNextMarker {
+			return &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+				Message: "repeated element layout may consume the remaining octets and cannot be delimited for this list"}
+		}
+	}
+	total := 0
 	for i := 0; i < list.Len(); i++ {
 		bytes, err := s.encodeLayout(layoutRule, f.Desc.Message(), list.Get(i).Message(), ctx)
 		if err != nil {
@@ -1141,7 +1158,12 @@ func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 			}
 		}
 		e.appendBytes(bytes)
+		total += len(bytes)
 	}
+	if err := s.validatePlainLengthSource(md, msg, step, total); err != nil {
+		return err
+	}
+	e.captureLayoutField(step.Field, total)
 	return nil
 }
 

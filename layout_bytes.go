@@ -50,12 +50,14 @@ func fixedBytesLayoutShape(f *Field) (widthOctets, startOctet int, hasStart bool
 // exactly the declared octet count; the engine neither truncates nor zero-pads
 // them.
 func (s *Schema) encodeLayoutFixedBytesField(step LayoutStep, f *Field, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext) error {
-	if step.LengthFromField != "" {
-		return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
-			Message: "fixed-width bytes field also declares a length source"}
-	}
 	n, start, hasStart, err := fixedBytesLayoutShape(f)
 	if err != nil {
+		return annotate(err, func(e *Error) {
+			e.MessageTy = string(md.FullName())
+			e.Field = step.Field
+		})
+	}
+	if err := validateValueOctets(f, n); err != nil {
 		return annotate(err, func(e *Error) {
 			e.MessageTy = string(md.FullName())
 			e.Field = step.Field
@@ -71,7 +73,8 @@ func (s *Schema) encodeLayoutFixedBytesField(step LayoutStep, f *Field, md proto
 				})
 			}
 			if applies && !satisfied {
-				return nil
+				return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+					Message: "conditional bytes layout field is absent but its FIELD step is not gated by a CONDITIONAL_BLOCK"}
 			}
 		}
 		return &Error{Code: ErrMissingMandatory, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
@@ -88,11 +91,15 @@ func (s *Schema) encodeLayoutFixedBytesField(step LayoutStep, f *Field, md proto
 			e.Field = step.Field
 		})
 	}
+	if err := s.validatePlainLengthSource(md, msg, step, len(raw)); err != nil {
+		return err
+	}
 	if hasStart {
 		e.writeBytesAt(start, raw)
-		return nil
+	} else {
+		e.appendBytes(raw)
 	}
-	e.appendBytes(raw)
+	e.captureLayoutField(step.Field, len(raw))
 	return nil
 }
 
@@ -100,10 +107,6 @@ func (s *Schema) encodeLayoutFixedBytesField(step LayoutStep, f *Field, md proto
 // width fixes the value size. It preserves exactly the declared octets and
 // advances the element cursor to the end of the slice.
 func (s *Schema) decodeLayoutFixedBytesField(step LayoutStep, f *Field, md protoreflect.MessageDescriptor, msg protoreflect.Message, d *layoutDecoder) error {
-	if d.pendingLength != nil || step.LengthFromField != "" {
-		return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: "fixed-width bytes field cannot also be length-delimited"}
-	}
 	n, start, hasStart, err := fixedBytesLayoutShape(f)
 	if err != nil {
 		return annotate(err, func(e *Error) {
@@ -111,16 +114,35 @@ func (s *Schema) decodeLayoutFixedBytesField(step LayoutStep, f *Field, md proto
 			e.Field = step.Field
 		})
 	}
+	if lengths, ok := d.consumeNamedLength(step.Field); ok {
+		if lengths != n {
+			return &Error{Code: ErrInvalidLength, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+				Message: fmt.Sprintf("declared length %d differs from the fixed byte width %d", lengths, n)}
+		}
+	} else if step.LengthFromField != "" {
+		declared, ok, err := s.layoutLengthFromField(md, msg, step.LengthFromField)
+		if err != nil {
+			return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+		}
+		if !ok {
+			return &Error{Code: ErrMissingMandatory, Field: step.LengthFromField, Offset: d.cursor, MessageTy: string(md.FullName()),
+				Message: "fixed-width bytes field length source has not been decoded"}
+		}
+		if declared != n {
+			return &Error{Code: ErrInvalidLength, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+				Message: fmt.Sprintf("declared length %d differs from the fixed byte width %d", declared, n)}
+		}
+	}
 	var startOctet int
 	if hasStart {
 		startOctet = start
-		if (start-1)*8+n*8 > bitCapacity(len(d.data)) {
-			return &Error{Code: ErrTruncated, Field: step.Field, Offset: (start - 1) * 8 / 8, MessageTy: string(md.FullName()),
+		if start-1+n > d.limit {
+			return &Error{Code: ErrTruncated, Field: step.Field, Offset: start - 1, MessageTy: string(md.FullName()),
 				Message: "fixed-width bytes field exceeds the available element octets"}
 		}
 	} else {
 		startOctet = d.cursor + 1
-		if d.cursor+n > len(d.data) {
+		if d.cursor+n > d.limit {
 			return &Error{Code: ErrTruncated, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
 				Message: "fixed-width bytes field exceeds the available element octets"}
 		}

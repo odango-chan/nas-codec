@@ -38,7 +38,7 @@ func p2d2bStepKindName(k int32) string {
 // capabilities; it intentionally contains no message name or rule id special
 // cases.
 func p2d2bEncodeBlockers(s *Schema, md protoreflect.MessageDescriptor, steps []LayoutStep, visiting map[string]bool) []string {
-	return p2d2bEncodeBlockersTail(s, md, steps, visiting, true)
+	return p2d2bEncodeBlockersTail(s, md, steps, visiting, true, false)
 }
 
 func p2d2bPrefixBlockers(blockers []string, prefix string) []string {
@@ -50,6 +50,41 @@ func p2d2bPrefixBlockers(blockers []string, prefix string) []string {
 		out = append(out, prefix+b)
 	}
 	return out
+}
+
+func p2d2bLengthMeasures(rule *Rule) []int32 {
+	if rule == nil || rule.LengthDeriv == nil {
+		return nil
+	}
+	out := []int32{rule.LengthDeriv.DefaultMeasure}
+	for _, c := range rule.LengthDeriv.Cases {
+		out = append(out, c.Measure)
+	}
+	return out
+}
+
+// p2d2bLengthRuleBlockers checks the length measures the interpreter can
+// execute. The boolean reports whether the rule can establish an element
+// boundary for a terminal one-of variant.
+func p2d2bLengthRuleBlockers(rule *Rule, fieldName string) ([]string, bool) {
+	if rule == nil || rule.LengthDeriv == nil {
+		return []string{fmt.Sprintf("LENGTH_FIELD %s has no derivation rule payload", fieldName)}, false
+	}
+	var blockers []string
+	boundary := false
+	for _, measure := range p2d2bLengthMeasures(rule) {
+		switch measure {
+		case lengthMeasureFollowingOctetsInElement, lengthMeasureConstantOctets:
+			boundary = true
+		case lengthMeasureNamedFieldOctets:
+			if rule.LengthDeriv.MeasuredField == nil {
+				blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s has a named measure with no measured field", fieldName))
+			}
+		default:
+			blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s uses unsupported measure %d", fieldName, measure))
+		}
+	}
+	return blockers, boundary
 }
 
 func p2d2bLayoutRuleBlockers(s *Schema, rule *Rule, visiting map[string]bool, prefix string) []string {
@@ -178,6 +213,9 @@ func p2d2bRepeatedFieldStepBlockers(s *Schema, step LayoutStep, f *Field, md pro
 			blockers = append(blockers, fmt.Sprintf("repeated field %s child is not executable: %v", step.Field, err))
 		}
 		if elementRule != nil {
+			if s.layoutRuleMayConsumeRemaining(elementRule, map[string]bool{}) {
+				blockers = append(blockers, fmt.Sprintf("repeated field %s element layout may consume the remaining octets", step.Field))
+			}
 			blockers = append(blockers, p2d2bLayoutRuleBlockers(s, elementRule, visiting, fmt.Sprintf("repeated field %s: ", step.Field))...)
 		} else if _, fixed := s.fixedMessageValueOctets(childMD); fixed {
 			blockers = append(blockers, p2d2bValueFieldBlockers(s, childMD, visiting, fmt.Sprintf("repeated field %s: ", step.Field))...)
@@ -196,8 +234,9 @@ func p2d2bRepeatedFieldStepBlockers(s *Schema, step LayoutStep, f *Field, md pro
 	return blockers
 }
 
-func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps []LayoutStep, visiting map[string]bool, tail bool) []string {
+func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps []LayoutStep, visiting map[string]bool, tail, elementBoundary bool) []string {
 	var blockers []string
+	localBoundary := elementBoundary
 	for i := 0; i < len(steps); i++ {
 		step := steps[i]
 		switch step.Kind {
@@ -218,6 +257,19 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 			}
 			if f.Desc.Kind() == protoreflect.MessageKind {
 				blockers = append(blockers, p2d2bMessageFieldStepBlockers(s, step, f, visiting, terminal, false)...)
+				continue
+			}
+			if f.LengthDeriv != nil {
+				if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+					blockers = append(blockers, fmt.Sprintf("FIELD %s length-derived scalar has no bit coordinates", step.Field))
+				}
+				ruleBlockers, _ := p2d2bLengthRuleBlockers(f.LengthDeriv, step.Field)
+				blockers = append(blockers, ruleBlockers...)
+				for _, measure := range p2d2bLengthMeasures(f.LengthDeriv) {
+					if measure == lengthMeasureFollowingOctetsInElement {
+						blockers = append(blockers, fmt.Sprintf("FIELD %s length-derived scalar has a following-octets measure", step.Field))
+					}
+				}
 				continue
 			}
 			if f.Desc.Kind() == protoreflect.BytesKind {
@@ -255,48 +307,20 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 					blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s derivation rule is missing", step.Field))
 				} else if err := s.checkRuleExecutable(deriv); err != nil {
 					blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s derivation rule is not executable: %v", step.Field, err))
-				}
-			}
-			if i+1 >= len(steps) {
-				blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s has no following value step", step.Field))
-				continue
-			}
-			next := steps[i+1]
-			switch next.Kind {
-			case layoutStepOneofVariant:
-				// Executed by the LENGTH_FIELD branch.
-			case layoutStepField:
-				nf, ok := s.fieldByNameOf(md, protoreflect.Name(next.Field))
-				if !ok {
-					blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s is followed by an unknown field", step.Field))
 				} else {
-					if next.LengthFromField != "" && next.LengthFromField != step.Field {
-						blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s is not the declared length source of %s", step.Field, next.Field))
-					}
-					if nf.Desc.Kind() == protoreflect.MessageKind && !nf.Desc.IsList() {
-						blockers = append(blockers, p2d2bMessageFieldStepBlockers(s, next, nf, visiting, true, true)...)
-					} else if nf.Desc.Kind() != protoreflect.BytesKind || nf.Desc.IsList() || nf.Meta.BitOctet != nil || nf.Meta.BitWidth != nil {
-						blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s is followed by %s, not an unframed bytes or message value", step.Field, next.Field))
+					ruleBlockers, boundary := p2d2bLengthRuleBlockers(deriv, step.Field)
+					blockers = append(blockers, ruleBlockers...)
+					if boundary {
+						localBoundary = true
 					}
 				}
-			default:
-				blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s is followed by %s", step.Field, p2d2bStepKindName(next.Kind)))
+			} else {
+				blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s has no derivation rule", step.Field))
 			}
-			if step.LengthDerivationRuleID != "" && i+2 < len(steps) {
-				if r, ok := s.rules[step.LengthDerivationRuleID]; ok && r.LengthDeriv != nil &&
-					r.LengthDeriv.DiscriminatorField == nil &&
-					r.LengthDeriv.DefaultMeasure == lengthMeasureFollowingOctetsInElement {
-					for j := i + 2; j < len(steps); j++ {
-						if steps[j].Kind != layoutStepEnd {
-							blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s following-octets measure spans later layout steps", step.Field))
-							break
-						}
-					}
-				}
-			}
-			i++
 		case layoutStepOneofVariant:
-			blockers = append(blockers, fmt.Sprintf("ONE_OF_VARIANT %s has no preceding LENGTH_FIELD", step.Field))
+			if !localBoundary || !tail || !layoutSequenceEndsAtStep(steps, i) {
+				blockers = append(blockers, fmt.Sprintf("ONE_OF_VARIANT %s needs a preceding following/constant length boundary and a terminal position", step.Field))
+			}
 		case layoutStepRepeatedElement:
 			f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
 			if !ok || !f.Desc.IsList() {
@@ -330,6 +354,9 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 				continue
 			}
 			blockers = append(blockers, p2d2bLayoutRuleBlockers(s, layoutRule, visiting, "element "+layoutRule.ID+": ")...)
+			if s.layoutRuleMayConsumeRemaining(layoutRule, map[string]bool{}) {
+				blockers = append(blockers, fmt.Sprintf("REPEATED_ELEMENT %s element layout may consume the remaining octets", step.Field))
+			}
 		case layoutStepConditionalBlock:
 			condition, err := s.resolveRule(step.ConditionRuleID, ruleKindConditional)
 			if err != nil {
@@ -337,7 +364,7 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 			} else if err := s.checkRuleExecutable(condition); err != nil {
 				blockers = append(blockers, fmt.Sprintf("CONDITIONAL_BLOCK %s condition rule is not executable: %v", step.ID, err))
 			}
-			nested := p2d2bEncodeBlockersTail(s, md, step.Steps, visiting, tail && layoutSequenceEndsAtStep(steps, i))
+			nested := p2d2bEncodeBlockersTail(s, md, step.Steps, visiting, tail && layoutSequenceEndsAtStep(steps, i), localBoundary)
 			blockers = append(blockers, p2d2bPrefixBlockers(nested, "nested block: ")...)
 		case layoutStepDiscriminator:
 			blockers = append(blockers, "DISCRIMINATOR_OCTET is not implemented")
@@ -444,24 +471,58 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 	t.Logf("encode-capable block keys: %v", sortedKeys(capableBlockKeys))
 	// Expected values are updated after each capability phase; the counts are
 	// fixed here so a capability change cannot silently alter the matrix.
-	if capableLayouts != 7 {
-		t.Errorf("layouts whose complete step sequence is encodable = %d, want 7", capableLayouts)
+	if capableLayouts != 22 {
+		t.Errorf("layouts whose complete step sequence is encodable = %d, want 22", capableLayouts)
 	}
-	if capableBlocks != 36 {
-		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 36", capableBlocks)
+	if capableBlocks != 49 {
+		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 49", capableBlocks)
 	}
 	wantLayouts := []string{
+		"R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT",
+		"R-5GMM-EXT-CAG-ENTRY-ELEMENT",
+		"R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LAYOUT",
+		"R-5GMM-EXTENDED-REJECTED-NSSAI-PARTIAL-LIST-LAYOUT",
+		"R-5GMM-MAPPED-NSSAI-CONTENT-LAYOUT",
+		"R-5GMM-NSAG-SNSSAI-ELEMENT",
+		"R-5GMM-ODACD-SNSSAI-VALUE-LAYOUT",
+		"R-5GMM-PAYLOAD-CONTAINER-LAYOUT",
+		"R-5GMM-REJECTED-NSSAI-ENTRY-LAYOUT",
+		"R-5GMM-SOR-PLMN-LIST-LAYOUT",
+		"R-5GMM-SOR-SNPN-SI-LAYOUT",
 		"R-ETHERNET-CONNECTION-INFORMATION-LAYOUT",
 		"R-MBS-SECURITY-KEYS-SET-LAYOUT",
+		"R-MBS-TMGI-SESSION-ID-LAYOUT",
 		"R-5GMM-PAGING-RESTRICTION-LAYOUT",
 		"R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT",
 		"R-5GMM-TNAN-INFORMATION-LAYOUT",
 		"R-IPHC-CONFIGURATION-LAYOUT",
+		"R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT",
+		"R-RECEIVED-MBS-INFORMATION-LAYOUT",
 		"R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT",
+		"R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT",
 	}
 	for _, id := range wantLayouts {
 		if !capableLayoutIDs[id] {
 			t.Errorf("layout %s is not encode-capable", id)
+		}
+	}
+	wireTestedBlocks := []string{
+		"R-5GMM-TNAN-INFORMATION-LAYOUT#tngf-id-block",
+		"R-5GMM-TNAN-INFORMATION-LAYOUT#ssid-block",
+		"R-IPHC-CONFIGURATION-LAYOUT#additional-parameters",
+		"R-5GMM-PAYLOAD-CONTAINER-LAYOUT#payload-content-block",
+		"R-5GMM-PAYLOAD-CONTAINER-LAYOUT#event-notification-block",
+		"R-5GMM-PAYLOAD-CONTAINER-LAYOUT#multiple-payloads-block",
+		"R-ETHERNET-CONNECTION-INFORMATION-LAYOUT#vlan-tag-id-block",
+		"R-MBS-SECURITY-KEYS-SET-LAYOUT#mtk",
+		"R-5GMM-PAGING-RESTRICTION-LAYOUT#masks-block",
+		"R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT#tac-list-block",
+		"R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT#recurrence",
+		"R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT#recurrence-end-time",
+	}
+	for _, key := range wireTestedBlocks {
+		if !capableBlockKeys[key] {
+			t.Errorf("wire/direct-layout-tested block %s is not classified encode-capable", key)
 		}
 	}
 }

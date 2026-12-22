@@ -44,7 +44,8 @@ jobs:
           bash scripts/gen-phase2d2b-fixture.sh "$fixtures/phase2d2b.descriptor.pb"
           bash scripts/gen-phase2d3a-fixture.sh "$fixtures/phase2d3a.descriptor.pb"
           bash scripts/gen-phase2d3b-fixture.sh "$fixtures/phase2d3b.descriptor.pb"
-          for name in example framing container wire phase2d1 phase2d2a phase2d2a_blocks phase2d2b phase2d3a phase2d3b; do
+          bash scripts/gen-phase2d3c-fixture.sh "$fixtures/phase2d3c.descriptor.pb"
+          for name in example framing container wire phase2d1 phase2d2a phase2d2a_blocks phase2d2b phase2d3a phase2d3b phase2d3c; do
             if ! cmp -s "$fixtures/$name.descriptor.pb" "testdata/schema/$name.descriptor.pb"; then
               echo "::error::testdata/schema/$name.descriptor.pb is stale; regenerate it with the pinned protoc and commit the result"
               exit 1
@@ -93,6 +94,9 @@ jobs:
             TestPhase2D3AFormalMessageFieldLayouts
             TestPhase2D3AFormalPayloadContainerEventNotification
             TestPhase2D3BFormalBytesLayouts
+            TestPhase2D3CFormalSnssaiTimeValidityWindow
+            TestPhase2D3CFormalPayloadContainerMultiplePayloads
+            TestPhase2D3CFormalExtCagAdditionalInfo
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

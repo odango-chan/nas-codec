@@ -1,0 +1,1074 @@
+// Synthetic Phase 2-D.3-C length/count derivation fixture for nas-codec.
+//
+// This file is ORIGINAL, synthetic test material. It is not a 3GPP schema, it
+// does not describe a real NAS message and it makes no conformance claim.
+//
+// It exercises:
+//   - a following-octets length covering several fields and a conditional block;
+//   - a following-octets length covering a nested message, a scalar, bytes and a
+//     fixed-width slice;
+//   - a named-field length measuring bytes, a repeated element list and a
+//     scalar's octet span;
+//   - a length-derived scalar FIELD and LENGTH_FIELD with an element boundary;
+//   - a length field inside a conditional block measuring content outside it;
+//   - discriminator-selected constant and following measures;
+//   - nested lengths (outer following length containing an inner named length).
+
+syntax = "proto3";
+
+package nascodec.test.p2d3c.v1;
+
+import "nascodec/v1/nas_options.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "1.0.0"
+  specification: "Synthetic Phase 2-D.3-C length/count derivation fixture for nas-codec (non-normative)"
+  schema_identity: "nascodec.test.p2d3c.v1.phase2d3c"
+  field_number_policy: "field numbers are a stable ABI namespace"
+  iei_mapping_policy: "IEIs live only in the field option (nas).iei"
+  rules_registry_version: 5
+  rules_registry_description: "Rules used by the synthetic Phase 2-D.3-C fixture."
+
+  rules {
+    id: "R-P2D3C-GATE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A scalar field is present while the caller flag is true."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d3c.v1.P2D3CMulti" field: "gated" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d3c_gate"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-ITEMS-GATE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The items length field is present while the caller flag is true."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d3c.v1.P2D3CRepeated" field: "items_length" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d3c_items"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-MULTI-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The length covers every following field and the conditional block."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3CMulti" field: "length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-NAMED-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The scalar length field measures the bytes payload."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3CNamed" field: "length" }
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d3c.v1.P2D3CNamed" field: "payload" }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-OUTER-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The outer length covers the nested scalar, bytes, slice and child message."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3COuter" field: "length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-ID-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The scalar identifier length measures the identifier bytes."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3COuter" field: "id_length" }
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d3c.v1.P2D3COuter" field: "identifier" }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-ITEMS-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The items length inside the block measures the repeated list outside it."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3CRepeated" field: "items_length" }
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d3c.v1.P2D3CRepeated" field: "items" }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-CONST-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "Mode 1 fixes the length at two octets; other modes measure the following content."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3CConstant" field: "length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+      discriminator_field { message: "nascodec.test.p2d3c.v1.P2D3CConstant" field: "mode" }
+      cases {
+        discriminator_field: "mode"
+        when_value: 1
+        measure: NAS_LENGTH_MEASURE_CONSTANT_OCTETS
+        constant_octets: 2
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-COUNTER-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The length field measures the octet span of the scalar counter field."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3CCounter" field: "length" }
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d3c.v1.P2D3CCounter" field: "counter" }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-MULTI-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A following length then two fields and a conditional field."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CMulti"
+      steps {
+        id: "length"
+        kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        field: "length"
+        length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+        length_derivation_rule_id: "R-P2D3C-MULTI-LENGTH"
+      }
+      steps { id: "prefix" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "prefix" }
+      steps { id: "suffix" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "suffix" }
+      steps {
+        id: "gate"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D3C-GATE"
+        steps { id: "gated" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "gated" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-NAMED-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A scalar length field and a bytes field that consumes the named length."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CNamed"
+      steps { id: "length" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "length" }
+      steps {
+        id: "payload"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "payload"
+        length_from_field: "length"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-OUTER-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "An outer following length containing an inner named scalar length."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3COuter"
+      steps {
+        id: "length"
+        kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        field: "length"
+        length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+        length_derivation_rule_id: "R-P2D3C-OUTER-LENGTH"
+      }
+      steps { id: "id-length" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "id_length" }
+      steps {
+        id: "identifier"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "identifier"
+        length_from_field: "id_length"
+      }
+      steps { id: "extra" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "extra" }
+      steps { id: "child" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "child" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-REPEATED-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A length inside a conditional block measuring the repeated list after it."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CRepeated"
+      steps {
+        id: "length-block"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D3C-ITEMS-GATE"
+        steps {
+          id: "items-length"
+          kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+          field: "items_length"
+          length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+          length_derivation_rule_id: "R-P2D3C-ITEMS-LENGTH"
+        }
+      }
+      steps {
+        id: "items"
+        kind: NAS_LAYOUT_STEP_KIND_REPEATED_ELEMENT
+        field: "items"
+        element_layout_rule_id: "R-P2D3C-ITEM-LAYOUT"
+        termination: NAS_LAYOUT_TERMINATION_CONTAINER_END
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-ITEM-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "One one-octet item."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CItem"
+      steps { id: "value" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "value" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-CONSTANT-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A discriminator-driven constant or following length."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CConstant"
+      steps { id: "mode" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "mode" }
+      steps {
+        id: "length"
+        kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        field: "length"
+        length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+        length_derivation_rule_id: "R-P2D3C-CONST-LENGTH"
+      }
+      steps { id: "payload" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "payload" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-COUNTER-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A length field measuring a scalar field's octet span."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CCounter"
+      steps {
+        id: "length"
+        kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        field: "length"
+        length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+        length_derivation_rule_id: "R-P2D3C-COUNTER-LENGTH"
+      }
+      steps { id: "counter" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "counter" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-CHILD-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A one-octet child message."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CChild"
+      steps { id: "value" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "value" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-CHILD-COUNT"
+    kind: NAS_RULE_KIND_COUNT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The parent count field carries the element count of the child list."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    count {
+      count_field { message: "nascodec.test.p2d3c.v1.P2D3CCountContainer" field: "count" }
+      list_field { message: "nascodec.test.p2d3c.v1.P2D3CCountChild" field: "items" }
+      default_source: NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+      min_count: 0
+      max_count: 255
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-COUNT-CHILD-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The child length covers its repeated items."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3CCountChild" field: "length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-COUNT-ITEM-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "One one-octet counted item."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CCountItem"
+      steps { id: "value" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "value" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-COUNT-CHILD-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A following length and a container-end repeated list."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CCountChild"
+      steps {
+        id: "length"
+        kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        field: "length"
+        length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+        length_derivation_rule_id: "R-P2D3C-COUNT-CHILD-LENGTH"
+      }
+      steps {
+        id: "items"
+        kind: NAS_LAYOUT_STEP_KIND_REPEATED_ELEMENT
+        field: "items"
+        element_layout_rule_id: "R-P2D3C-COUNT-ITEM-LAYOUT"
+        termination: NAS_LAYOUT_TERMINATION_CONTAINER_END
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-COUNT-CONTAINER-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A parent count field followed by the child message whose list it counts."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CCountContainer"
+      steps { id: "count" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "count" }
+      steps { id: "child" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "child" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-BARE-MSG"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A bare conditional message field without an enclosing conditional block."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d3c.v1.P2D3CBareMessage" field: "child" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d3c_bare_msg"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-BARE-BYTES"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A bare conditional fixed-width bytes field without an enclosing conditional block."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d3c.v1.P2D3CBareBytes" field: "blob" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d3c_bare_bytes"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-BARE-MSG-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A bare conditional message FIELD step."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CBareMessage"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps { id: "child" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "child" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-BARE-BYTES-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A bare conditional fixed-width bytes FIELD step."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CBareBytes"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps { id: "blob" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "blob" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-REP-BYTES-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A repeated bytes FIELD step with octet-aligned bit coordinates."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CRepBytes"
+      steps { id: "chunks" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "chunks" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-REP-BYTES-UNALIGNED-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A repeated bytes FIELD step whose width is not octet-aligned."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CRepBytesUnaligned"
+      steps { id: "chunks" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "chunks" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-REP64-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A repeated 64-bit scalar FIELD step."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CRep64"
+      steps { id: "values" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "values" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+};
+
+enum P2D3CEpd {
+  P2D3C_EPD_UNSPECIFIED = 0;
+  P2D3C_EPD = 0x7A;
+}
+
+enum P2D3CMessageType {
+  P2D3C_MESSAGE_TYPE_UNSPECIFIED = 0;
+  P2D3C_MESSAGE_TYPE_GENERIC = 0xC1;
+}
+
+message P2D3CMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.3-C LENGTH DERIVATION MESSAGE"
+    specification: "Synthetic Phase 2-D.3-C length/count derivation fixture for nas-codec (non-normative)"
+    clause: "synthetic.p2d3c.1"
+    message_type_code: 0xC1
+    extended_protocol_discriminator: 0x7A
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 12
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  P2D3CEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D3CMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D3CMulti multi_ie = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x71
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CNamed named_ie = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    iei: 0x72
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3COuter outer_ie = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    iei: 0x73
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CRepeated repeat_ie = 8 [(nascodec.v1.nas) = {
+    encoding_order: 8
+    iei: 0x74
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CConstant constant_ie = 9 [(nascodec.v1.nas) = {
+    encoding_order: 9
+    iei: 0x75
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CCounter counter_ie = 10 [(nascodec.v1.nas) = {
+    encoding_order: 10
+    iei: 0x76
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CCountContainer count_ie = 11 [(nascodec.v1.nas) = {
+    encoding_order: 11
+    iei: 0x77
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CBareMessage bare_msg_ie = 12 [(nascodec.v1.nas) = {
+    encoding_order: 12
+    iei: 0x78
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CBareBytes bare_bytes_ie = 13 [(nascodec.v1.nas) = {
+    encoding_order: 13
+    iei: 0x79
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CRepBytes rep_bytes_ie = 14 [(nascodec.v1.nas) = {
+    encoding_order: 14
+    iei: 0x7A
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CRepBytesUnaligned rep_bytes_unaligned_ie = 15 [(nascodec.v1.nas) = {
+    encoding_order: 15
+    iei: 0x7B
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CRep64 rep64_ie = 16 [(nascodec.v1.nas) = {
+    encoding_order: 16
+    iei: 0x7C
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message P2D3CMulti {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-MULTI-LAYOUT" };
+  uint32 length = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3C-MULTI-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 prefix = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 suffix = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    bit_octet: 3
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 gated = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    bit_octet: 4
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D3C-GATE"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CNamed {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-NAMED-LAYOUT" };
+  uint32 length = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3C-NAMED-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes payload = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3COuter {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-OUTER-LAYOUT" };
+  uint32 length = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3C-OUTER-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 id_length = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3C-ID-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes identifier = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes extra = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    bit_width: 16
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3CChild child = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CRepeated {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-REPEATED-LAYOUT" };
+  uint32 items_length = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_derivation_rule_id: "R-P2D3C-ITEMS-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  repeated P2D3CItem items = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    element_layout_rule_id: "R-P2D3C-ITEM-LAYOUT"
+  }];
+}
+
+message P2D3CItem {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-ITEM-LAYOUT" };
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CConstant {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-CONSTANT-LAYOUT" };
+  uint32 mode = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 length = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3C-CONST-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes payload = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CCounter {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-COUNTER-LAYOUT" };
+  uint32 length = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3C-COUNTER-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 counter = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 16
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 65535
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CChild {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-CHILD-LAYOUT" };
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CCountItem {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-COUNT-ITEM-LAYOUT" };
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CCountChild {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-COUNT-CHILD-LAYOUT" };
+  uint32 length = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3C-COUNT-CHILD-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  repeated P2D3CCountItem items = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    element_layout_rule_id: "R-P2D3C-COUNT-ITEM-LAYOUT"
+  }];
+}
+
+message P2D3CCountContainer {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-COUNT-CONTAINER-LAYOUT" };
+  uint32 count = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    count_rule_id: "R-P2D3C-CHILD-COUNT"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3CCountChild child = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CBareMessage {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-BARE-MSG-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3CChild child = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D3C-BARE-MSG"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CBareBytes {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-BARE-BYTES-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes blob = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 16
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D3C-BARE-BYTES"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3CRepBytes {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-REP-BYTES-LAYOUT" };
+  repeated bytes chunks = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 16
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+  }];
+}
+
+message P2D3CRepBytesUnaligned {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-REP-BYTES-UNALIGNED-LAYOUT" };
+  repeated bytes chunks = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 12
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+  }];
+}
+
+message P2D3CRep64 {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-REP64-LAYOUT" };
+  repeated uint64 values = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 64
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+  }];
+}
