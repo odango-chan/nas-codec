@@ -465,11 +465,35 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 		return nil, err
 	}
 	e := &layoutEncoder{}
-	for _, f := range plan {
+	groups, err := s.valuePlanOneofGroups(md, plan)
+	if err != nil {
+		return nil, err
+	}
+	processedOneofs := make(map[protoreflect.FullName]bool)
+	variableTail := false
+	for i, f := range plan {
 		if f.Meta.DecoderOnly {
 			continue
 		}
 		fd := f.Desc
+		if oneof := fd.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
+			if processedOneofs[oneof.FullName()] {
+				continue
+			}
+			processedOneofs[oneof.FullName()] = true
+			group := groups[oneof.FullName()]
+			if group == nil {
+				return nil, newError(ErrInvalidDescriptor, "value-plan oneof %s has no field group", oneof.FullName())
+			}
+			variable, err := s.encodeValueOneof(group, md, msg, ctx, e)
+			if err != nil {
+				return nil, err
+			}
+			if variable {
+				variableTail = true
+			}
+			continue
+		}
 		if fd.IsList() {
 			list := msg.Get(fd).List()
 			if list.Len() == 0 {
@@ -503,15 +527,53 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			continue
 		}
 		if fd.Kind() == protoreflect.MessageKind {
-			return nil, &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), MessageTy: string(md.FullName()), Offset: -1,
-				Message: "non-repeated message-typed value field is not implemented outside an element layout"}
+			variable, err := s.encodeValueMessageField(f, plan, i, md, msg, ctx, e)
+			if err != nil {
+				return nil, err
+			}
+			if variable {
+				variableTail = true
+			}
+			continue
+		}
+		if fd.Kind() == protoreflect.StringKind {
+			if f.Meta.BitOctet != nil || f.Meta.BitWidth != nil {
+				return nil, &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), MessageTy: string(md.FullName()), Offset: -1,
+					Message: "string value field with bit coordinates is not supported"}
+			}
+			if !valuePlanFieldTerminal(plan, i) {
+				return nil, &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), MessageTy: string(md.FullName()), Offset: -1,
+					Message: "non-terminal string value field is not supported"}
+			}
+			if err := s.checkRuleExecutable(f.Delegation); err != nil {
+				return nil, annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+			}
+			raw, err := stringFieldBytes(fd, msg)
+			if err != nil {
+				return nil, annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+			}
+			if err := validateValueOctets(f, len(raw)); err != nil {
+				return nil, annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+			}
+			e.appendBytes(raw)
+			variableTail = true
+			continue
 		}
 		if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
 			if fd.Kind() == protoreflect.BytesKind {
+				if !valuePlanFieldTerminal(plan, i) {
+					return nil, &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), MessageTy: string(md.FullName()), Offset: -1,
+						Message: "non-terminal unframed bytes value field is not supported"}
+				}
 				if err := s.checkRuleExecutable(f.Delegation); err != nil {
 					return nil, annotate(err, func(err *Error) { err.Field = string(fd.Name()) })
 				}
-				e.appendBytes(msg.Get(fd).Bytes())
+				raw := msg.Get(fd).Bytes()
+				if err := validateValueOctets(f, len(raw)); err != nil {
+					return nil, annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+				}
+				e.appendBytes(raw)
+				variableTail = true
 				continue
 			}
 			return nil, &Error{Code: ErrUnsupportedRule, Field: string(fd.Name()), MessageTy: string(md.FullName()), Offset: -1,
@@ -561,15 +623,21 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			continue
 		}
 	}
-	valueOctets, err := s.deriveValueOctets(md, e.maxOctet())
-	if err != nil {
-		return nil, err
+	valueOctets := e.maxOctet()
+	if !variableTail {
+		valueOctets, err = s.deriveValueOctets(md, valueOctets)
+		if err != nil {
+			return nil, err
+		}
 	}
 	value, err := e.finish(valueOctets, md)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.writeFixedRegions(md, value); err != nil {
+		return nil, err
+	}
+	if err := s.validateMessageValueOctets(md, len(value)); err != nil {
 		return nil, err
 	}
 	return value, nil
@@ -786,6 +854,23 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			if !ok {
 				return false, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
+			}
+			if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() && f.Condition != nil && f.Condition.Condition != nil {
+				applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, false)
+				if err != nil {
+					return false, annotate(err, func(err *Error) { err.Field = step.Field; err.MessageTy = string(md.FullName()) })
+				}
+				if applies && !satisfied {
+					if fieldIsPresent(msg, f.Desc) {
+						return false, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: step.Field, Offset: -1,
+							MessageTy: string(md.FullName()), Message: "oneof member layout field is present although its condition is false"}
+					}
+					continue
+				}
+				if applies && satisfied && !fieldIsPresent(msg, f.Desc) {
+					return false, &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, Field: step.Field, Offset: -1,
+						MessageTy: string(md.FullName()), Message: "oneof member layout field is absent although its condition is true"}
+				}
 			}
 			terminal := tail && layoutSequenceEndsAtStep(steps, i)
 			if f.Desc.IsList() {

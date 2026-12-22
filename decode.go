@@ -2,6 +2,7 @@ package nascodec
 
 import (
 	"fmt"
+	"unicode/utf8"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -546,13 +547,44 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 	if err != nil {
 		return err
 	}
+	groups, err := s.valuePlanOneofGroups(md, plan)
+	if err != nil {
+		return err
+	}
+	if err := s.validateMessageValueOctets(md, len(data)); err != nil {
+		return err
+	}
+	processedOneofs := make(map[protoreflect.FullName]bool)
 	dec := &valueDecoder{data: data}
 	totalBits := bitCapacity(len(data))
-	for _, f := range plan {
+	for i, f := range plan {
 		if f.Meta.DecoderOnly {
 			continue
 		}
 		fd := f.Desc
+		if oneof := fd.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
+			if processedOneofs[oneof.FullName()] {
+				continue
+			}
+			processedOneofs[oneof.FullName()] = true
+			group := groups[oneof.FullName()]
+			if group == nil {
+				return newError(ErrInvalidDescriptor, "value-plan oneof %s has no field group", oneof.FullName())
+			}
+			if err := s.decodeValueOneof(group, md, msg, data, dec, ctx); err != nil {
+				return err
+			}
+			continue
+		}
+		if f.Condition != nil && f.Condition.Condition != nil {
+			applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, true)
+			if err != nil {
+				return err
+			}
+			if applies && !satisfied {
+				continue
+			}
+		}
 		if fd.IsList() {
 			if f.ElementLayout == nil || f.ElementLayout.ElementLayout == nil {
 				return &Error{Code: ErrUnsupportedRule, Offset: dec.cursor, MessageTy: string(md.FullName()), Field: string(fd.Name()),
@@ -617,15 +649,50 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			continue
 		}
 		if fd.Kind() == protoreflect.MessageKind {
-			return &Error{Code: ErrUnsupportedRule, Offset: dec.cursor, MessageTy: string(md.FullName()), Field: string(fd.Name()),
-				Message: "non-repeated message-typed value field is not implemented outside an element layout"}
+			if err := s.decodeValueMessageField(f, plan, i, md, msg, data, dec, ctx); err != nil {
+				return err
+			}
+			continue
+		}
+		if fd.Kind() == protoreflect.StringKind {
+			if f.Meta.BitOctet != nil || f.Meta.BitWidth != nil {
+				return &Error{Code: ErrUnsupportedRule, Offset: dec.cursor, MessageTy: string(md.FullName()), Field: string(fd.Name()),
+					Message: "string value field with bit coordinates is not supported"}
+			}
+			if !valuePlanFieldTerminal(plan, i) {
+				return &Error{Code: ErrUnsupportedRule, Offset: dec.cursor, MessageTy: string(md.FullName()), Field: string(fd.Name()),
+					Message: "non-terminal string value field is not supported"}
+			}
+			if err := s.checkRuleExecutable(f.Delegation); err != nil {
+				return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+			}
+			raw := data[dec.cursor:]
+			if !utf8.Valid(raw) {
+				return &Error{Code: ErrInvalidMessage, Field: string(fd.Name()), Offset: dec.cursor, MessageTy: string(md.FullName()),
+					Message: "string value is not valid UTF-8"}
+			}
+			if err := validateValueOctets(f, len(raw)); err != nil {
+				return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+			}
+			msg.Set(fd, protoreflect.ValueOfString(string(raw)))
+			dec.cursor = len(data)
+			dec.noteBitEnd(totalBits)
+			continue
 		}
 		if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
 			if fd.Kind() == protoreflect.BytesKind {
 				// Delegated enclosing-remaining bytes: the value part remainder
 				// is preserved as typed octets.
+				if !valuePlanFieldTerminal(plan, i) {
+					return &Error{Code: ErrUnsupportedRule, Offset: dec.cursor, MessageTy: string(md.FullName()), Field: string(fd.Name()),
+						Message: "non-terminal unframed bytes value field is not supported"}
+				}
 				if err := s.checkRuleExecutable(f.Delegation); err != nil {
 					return annotate(err, func(e *Error) { e.Field = string(fd.Name()) })
+				}
+				raw := data[dec.cursor:]
+				if err := validateValueOctets(f, len(raw)); err != nil {
+					return annotate(err, func(e *Error) { e.Field = string(fd.Name()); e.MessageTy = string(md.FullName()) })
 				}
 				msg.Set(fd, protoreflect.ValueOfBytes(append([]byte(nil), data[dec.cursor:]...)))
 				dec.cursor = len(data)
@@ -890,6 +957,15 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			if !ok {
 				return &Error{Code: ErrInvalidDescriptor, Offset: d.cursor, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
+			}
+			if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() && f.Condition != nil && f.Condition.Condition != nil {
+				applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, true)
+				if err != nil {
+					return annotate(err, func(err *Error) { err.Field = step.Field; err.MessageTy = string(md.FullName()) })
+				}
+				if applies && !satisfied {
+					continue
+				}
 			}
 			if f.Desc.IsList() {
 				if err := s.decodeLayoutRepeatedField(step, f, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {

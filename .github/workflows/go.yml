@@ -110,6 +110,11 @@ jobs:
             TestPhase2D3FFormalIpv4v6ConnectionLayout
             TestPhase2D3GFormalNon3gppConnectionBranchesPublicWire
             TestPhase2D3GFormalNon3gppMultiDevicePublicWire
+            TestPhase2D4ServiceLevelValueMessages
+            TestPhase2D4RemoteUeValueMessageFields
+            TestPhase2D4MobileIdentityValueOneof
+            TestPhase2D4PublicServiceLevelValues
+            TestPhase2D4RemoteUeProtocolLayout
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

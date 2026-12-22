@@ -321,6 +321,21 @@ func p2d2aFormalSLAMessage(t *testing.T, schema *Schema, types ...uint32) (*Mess
 		}
 		param.Set(lengthFD, protoreflect.ValueOfUint32(1))
 		switch typ {
+		case 0x10:
+			child := param.Mutable(pf.ByName("service_level_device_id")).Message()
+			childFD := child.Descriptor().Fields().ByName("device_id")
+			if childFD == nil {
+				t.Fatal("ServiceLevelDeviceId has no device_id field")
+			}
+			child.Set(childFD, protoreflect.ValueOfString("ABC"))
+		case 0x20:
+			child := param.Mutable(pf.ByName("service_level_aa_server_address")).Message()
+			typeFD := child.Descriptor().Fields().ByName("address_type")
+			if typeFD == nil {
+				t.Fatal("ServiceLevelAaServerAddress has no address_type field")
+			}
+			child.Set(typeFD, protoreflect.ValueOfEnum(1))
+			child.Set(child.Descriptor().Fields().ByName("ipv4_address"), protoreflect.ValueOfBytes([]byte{0x0A, 0x00, 0x00, 0x01}))
 		case 0x40:
 			child := param.Mutable(pf.ByName("service_level_aa_payload_type")).Message()
 			childFD := child.Descriptor().Fields().ByName("payload_type")
