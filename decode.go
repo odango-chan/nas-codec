@@ -804,7 +804,7 @@ func (s *Schema) decodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 		return 0, &Error{Code: ErrInvalidDescriptor, RuleID: rule.ID, Offset: -1,
 			Message: "element layout declares a different element message"}
 	}
-	d := &layoutDecoder{data: data, limit: len(data)}
+	d := &layoutDecoder{data: data, limit: len(data), pendingOneofDiscriminators: map[string]uint64{}}
 	if err := s.decodeLayoutSteps(rule.ElementLayout.Steps, md, msg, d, ctx, true); err != nil {
 		return 0, err
 	}
@@ -829,6 +829,12 @@ func (s *Schema) decodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 				Message: "named length field measures a field that was not decoded in this element"}
 		}
 	}
+	if len(d.pendingOneofDiscriminators) != 0 {
+		for field := range d.pendingOneofDiscriminators {
+			return 0, &Error{Code: ErrUnsupportedRule, Offset: consumed, MessageTy: string(md.FullName()), Field: field,
+				Message: "discriminator octet did not select a oneof variant in this element"}
+		}
+	}
 	if err := s.validateLayoutCounts(d, md, msg, ctx); err != nil {
 		return 0, err
 	}
@@ -844,13 +850,14 @@ func (s *Schema) decodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 }
 
 type layoutDecoder struct {
-	data          []byte
-	cursor        int
-	maxEnd        int
-	limit         int
-	declaredEnds  []int
-	namedLengths  map[string]int
-	pendingCounts []pendingLayoutCount
+	data                       []byte
+	cursor                     int
+	maxEnd                     int
+	limit                      int
+	declaredEnds               []int
+	namedLengths               map[string]int
+	pendingCounts              []pendingLayoutCount
+	pendingOneofDiscriminators map[string]uint64
 }
 
 // layoutStepsEndAfter reports whether only END steps follow index i. It is used
@@ -895,6 +902,11 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					return err
 				}
 				continue
+			}
+			if f.Desc.Kind() == protoreflect.BytesKind && f.Delegation != nil {
+				if err := s.checkRuleExecutable(f.Delegation); err != nil {
+					return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
 			}
 			if f.Desc.Kind() == protoreflect.BytesKind && f.Meta.BitWidth != nil {
 				if err := s.decodeLayoutFixedBytesField(step, f, md, msg, d); err != nil {
@@ -1157,12 +1169,9 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			d.cursor += int(step.Octets)
 
 		case layoutStepDiscriminator:
-			if _, ok := s.rules[step.DelegationRuleID]; ok {
-				return &Error{Code: ErrDelegationRequired, RuleID: step.DelegationRuleID, Offset: d.cursor,
-					MessageTy: string(md.FullName()), Message: "discriminator octet framing is not implemented"}
+			if err := s.decodeLayoutDiscriminator(step, md, d); err != nil {
+				return err
 			}
-			return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()),
-				Message: "discriminator-octet layout step is not implemented"}
 
 		case layoutStepDelegatedPayload:
 			return &Error{Code: ErrDelegationRequired, RuleID: step.DelegationRuleID, Offset: d.cursor,
@@ -1175,117 +1184,6 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 	}
 	return nil
 }
-
-func (s *Schema) decodeOneofVariant(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, terminal bool) error {
-	oneof := md.Oneofs().ByName(protoreflect.Name(step.Field))
-	if oneof == nil {
-		return &Error{Code: ErrInvalidDescriptor, Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: "one-of-variant step references an unknown oneof " + step.Field}
-	}
-	selected, fallback, err := s.selectOneofMember(oneof, md, msg)
-	if err != nil {
-		return err
-	}
-	if selected == nil {
-		return &Error{Code: ErrOneofSelection, Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: "no declared member matches the discriminator on the wire"}
-	}
-	if fallback {
-		// A fallback member is only legal when its delegated framing boundary
-		// is fully known; otherwise it must fail closed.
-		if err := s.checkRuleExecutable(selected.Delegation); err != nil {
-			return annotate(err, func(e *Error) { e.Field = string(selected.Desc.Name()) })
-		}
-	}
-	if selected.Desc.Kind() != protoreflect.MessageKind {
-		return &Error{Code: ErrUnsupportedFormat, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
-			Message: "oneof variant member is not a message"}
-	}
-	n, haveLength := d.consumeNamedLength(step.Field)
-	if !haveLength {
-		if !terminal || len(d.declaredEnds) == 0 {
-			return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
-				Message: "oneof variant without a preceding length boundary is not implemented"}
-		}
-		n = d.limit - d.cursor
-		if n < 0 {
-			return &Error{Code: ErrInvalidLength, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
-				Message: "element boundary ends before the oneof variant"}
-		}
-	}
-	if n < 0 {
-		return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: "oneof variant length is negative"}
-	}
-	if d.cursor+n > d.limit {
-		return &Error{Code: ErrInvalidLength, Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: fmt.Sprintf("declared variant length %d exceeds the available octets", n)}
-	}
-	sub := d.data[d.cursor : d.cursor+n]
-	member := dynamicpb.NewMessage(selected.Desc.Message())
-	if wm, ok := s.wireMeta[selected.Desc.Message().FullName()]; ok && wm.LayoutRuleID != "" {
-		rule := s.rules[wm.LayoutRuleID]
-		consumed, err := s.decodeLayout(rule, selected.Desc.Message(), member, sub, ctx)
-		if err != nil {
-			return err
-		}
-		if consumed != n {
-			return &Error{Code: ErrInvalidLength, Offset: d.cursor, MessageTy: string(md.FullName()),
-				Message: "oneof variant value does not fill its declared length"}
-		}
-	} else {
-		if err := s.decodeValueFields(selected.Desc.Message(), member, sub, ctx); err != nil {
-			return err
-		}
-	}
-	msg.Set(selected.Desc, protoreflect.ValueOfMessage(member))
-	d.cursor += n
-	if end := d.cursor * 8; end > d.maxEnd*8 {
-		d.maxEnd = d.cursor
-	}
-	return nil
-}
-
-// selectOneofMember selects the member of oneof that the discriminator carried by
-// a sibling field points at. A member without a discriminator value is a
-// forward-compatibility fallback and is only accepted when a delegated-structure
-// rule with a known boundary frames it.
-func (s *Schema) selectOneofMember(oneof protoreflect.OneofDescriptor, md protoreflect.MessageDescriptor, msg protoreflect.Message) (*Field, bool, error) {
-	var fallback *Field
-	for i := 0; i < oneof.Fields().Len(); i++ {
-		mfd := oneof.Fields().Get(i)
-		f, ok := s.fieldByNameOf(md, mfd.Name())
-		if !ok {
-			return nil, false, &Error{Code: ErrInvalidDescriptor, MessageTy: string(md.FullName()),
-				Message: "oneof member has no field metadata: " + string(mfd.Name())}
-		}
-		if f.Meta.Discriminator == nil {
-			if f.Meta.DelegationRuleID != "" {
-				fallback = f
-			}
-			continue
-		}
-		if f.Meta.DiscriminatorSourceKind != 0 && f.Meta.DiscriminatorSourceKind != discriminatorSourceSiblingField {
-			return nil, false, &Error{Code: ErrUnsupportedRule, MessageTy: string(md.FullName()), Field: string(fm(mfd)),
-				Message: "only sibling-field oneof discriminators are implemented"}
-		}
-		srcName := protoreflect.Name(f.Meta.DiscriminatorSourceField)
-		srcFD := md.Fields().ByName(srcName)
-		if srcFD == nil {
-			return nil, false, &Error{Code: ErrInvalidDescriptor, MessageTy: string(md.FullName()),
-				Message: "oneof discriminator source field does not exist: " + f.Meta.DiscriminatorSourceField}
-		}
-		if fieldIsPresent(msg, srcFD) && fieldNumeric(msg, srcFD) == int64(*f.Meta.Discriminator) {
-			return f, false, nil
-		}
-	}
-	if fallback != nil {
-		return fallback, true, nil
-	}
-	return nil, false, nil
-}
-
-func fm(fd protoreflect.FieldDescriptor) string { return string(fd.Name()) }
 
 func (s *Schema) decodeRepeatedElement(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, terminal bool) error {
 	f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))

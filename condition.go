@@ -321,7 +321,11 @@ func (s *Schema) evaluateOperand(op *ConditionOperand, msg protoreflect.Message,
 		if err != nil {
 			return false, err
 		}
-		want, err := s.operandMatchesFieldValue(op, fd, value, present)
+		// A proto3 implicit-presence scalar always carries its value (default
+		// zero). Treat that value as readable for a FIELD_VALUE comparison;
+		// explicit presence is still required through present.
+		valuePresent := present || implicitScalarValueAvailable(fd)
+		want, err := s.operandMatchesFieldValue(op, fd, value, valuePresent)
 		if err != nil {
 			return false, err
 		}
@@ -567,6 +571,24 @@ func fieldIsPresent(msg protoreflect.Message, fd protoreflect.FieldDescriptor) b
 		return msg.Has(fd)
 	}
 	return implicitScalarNonZero(msg.Get(fd), fd)
+}
+
+// implicitScalarValueAvailable reports whether a field is a proto3
+// implicit-presence scalar whose value can be compared even when it is the
+// default zero. Message, group, bytes, string, list and map fields do not
+// qualify; explicit-presence fields still use their presence state.
+func implicitScalarValueAvailable(fd protoreflect.FieldDescriptor) bool {
+	if fd == nil || fd.IsList() || fd.IsMap() {
+		return false
+	}
+	if fd.HasPresence() || fd.Kind() == protoreflect.MessageKind || fd.Kind() == protoreflect.GroupKind {
+		return false
+	}
+	switch fd.Kind() {
+	case protoreflect.BytesKind, protoreflect.StringKind:
+		return false
+	}
+	return true
 }
 
 // countSourceFieldAvailable reports whether a count/source field can be read.

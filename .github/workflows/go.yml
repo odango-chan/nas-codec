@@ -96,7 +96,12 @@ jobs:
             TestPhase2D3BFormalBytesLayouts
             TestPhase2D3CFormalSnssaiTimeValidityWindow
             TestPhase2D3CFormalPayloadContainerMultiplePayloads
+            TestPhase2D3CFormalPayloadContainerMultiplePayloadsZeroOptionalIE
             TestPhase2D3CFormalExtCagAdditionalInfo
+            TestPhase2D3EFormalPacketFilterComponentDiscriminatorOctet
+            TestPhase2D3EFormalSorContainerConditionalOneofs
+            TestPhase2D3EFormalSuciImsiBytesOneof
+            TestPhase2D3EFormalTaiListPartialOneof
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

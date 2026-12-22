@@ -289,23 +289,6 @@ func (e *layoutEncoder) reserveBitRange(octet, msb, width int) {
 	e.noteOctetEnd(end)
 }
 
-// hasBoundaryForOneof reports whether the current element has a declared length
-// boundary that a one-of variant can use. A named pending length matches only
-// the variant field it measures.
-func (e *layoutEncoder) hasBoundaryForOneof(field string) bool {
-	for _, p := range e.pendingLengths {
-		switch p.kind {
-		case pendingLengthFollowing, pendingLengthConstant:
-			return true
-		case pendingLengthNamed:
-			if p.measuredField == field {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func (e *layoutEncoder) hasNamedPending(field string) bool {
 	for _, p := range e.pendingLengths {
 		if p.kind == pendingLengthNamed && p.measuredField == field {

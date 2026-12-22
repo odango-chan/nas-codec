@@ -87,6 +87,151 @@ func p2d2bLengthRuleBlockers(rule *Rule, fieldName string) ([]string, bool) {
 	return blockers, boundary
 }
 
+func p2d2bValueMessageBlockers(s *Schema, md protoreflect.MessageDescriptor, prefix string) []string {
+	var blockers []string
+	if err := s.checkIEExecutable(md); err != nil {
+		return []string{prefix + fmt.Sprintf("value message is not executable: %v", err)}
+	}
+	plan, err := s.fieldPlan(md)
+	if err != nil {
+		return []string{prefix + fmt.Sprintf("value message field plan: %v", err)}
+	}
+	for _, f := range plan {
+		if f.Meta.DecoderOnly {
+			continue
+		}
+		name := string(f.Desc.Name())
+		if f.LengthDeriv != nil {
+			blockers = append(blockers, prefix+fmt.Sprintf("value field %s uses a length-derived scalar outside a layout", name))
+		}
+		if f.Desc.IsList() {
+			if f.ElementLayout == nil || f.ElementLayout.ElementLayout == nil {
+				blockers = append(blockers, prefix+fmt.Sprintf("repeated value field %s has no element layout", name))
+				continue
+			}
+			blockers = append(blockers, p2d2bLayoutRuleBlockers(s, f.ElementLayout, map[string]bool{}, prefix+fmt.Sprintf("repeated value field %s: ", name))...)
+			continue
+		}
+		if f.Desc.Kind() == protoreflect.MessageKind {
+			blockers = append(blockers, prefix+fmt.Sprintf("non-repeated message value field %s is not supported by the value-field path", name))
+			continue
+		}
+		switch f.Desc.Kind() {
+		case protoreflect.BytesKind:
+			if f.Delegation != nil {
+				if err := s.checkRuleExecutable(f.Delegation); err != nil {
+					blockers = append(blockers, prefix+fmt.Sprintf("value field %s delegated rule is not executable: %v", name, err))
+				}
+			}
+			if f.Meta.BitOctet != nil && f.Meta.BitWidth == nil {
+				blockers = append(blockers, prefix+fmt.Sprintf("value field %s declares bit_octet without bit_width", name))
+			}
+		case protoreflect.EnumKind, protoreflect.BoolKind,
+			protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
+			protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind,
+			protoreflect.Uint32Kind, protoreflect.Fixed32Kind, protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+				blockers = append(blockers, prefix+fmt.Sprintf("value field %s scalar has no bit coordinates", name))
+			}
+		default:
+			blockers = append(blockers, prefix+fmt.Sprintf("value field %s kind %s is not supported by the value-field path", name, f.Desc.Kind()))
+		}
+	}
+	return blockers
+}
+
+func p2d2bOneofVariantBlockers(s *Schema, md protoreflect.MessageDescriptor, step LayoutStep, steps []LayoutStep, index int, tail, hasDiscriminator bool, visiting map[string]bool) []string {
+	oneof := md.Oneofs().ByName(protoreflect.Name(step.Field))
+	if oneof == nil {
+		return []string{fmt.Sprintf("ONE_OF_VARIANT %s references an unknown oneof", step.Field)}
+	}
+	terminal := tail && layoutSequenceEndsAtStep(steps, index)
+	var blockers []string
+	for i := 0; i < oneof.Fields().Len(); i++ {
+		mfd := oneof.Fields().Get(i)
+		f, ok := s.fieldByNameOf(md, mfd.Name())
+		if !ok {
+			blockers = append(blockers, fmt.Sprintf("ONE_OF_VARIANT %s member %s has no field metadata", step.Field, mfd.Name()))
+			continue
+		}
+		selectable := false
+		if f.Meta.Discriminator != nil {
+			if f.Meta.DiscriminatorSourceField != "" {
+				if md.Fields().ByName(protoreflect.Name(f.Meta.DiscriminatorSourceField)) == nil {
+					blockers = append(blockers, fmt.Sprintf("oneof member %s discriminator source field %s is missing", mfd.Name(), f.Meta.DiscriminatorSourceField))
+				} else {
+					selectable = true
+				}
+			} else if hasDiscriminator {
+				selectable = true
+			}
+		}
+		if f.Condition != nil && f.Condition.Condition != nil {
+			if err := s.checkRuleExecutable(f.Condition); err != nil {
+				blockers = append(blockers, fmt.Sprintf("oneof member %s condition rule is not executable: %v", mfd.Name(), err))
+			} else {
+				selectable = true
+			}
+		}
+		if f.Meta.Discriminator == nil && (f.Condition == nil || f.Condition.Condition == nil) && f.Meta.DelegationRuleID != "" {
+			if err := s.checkRuleExecutable(f.Delegation); err != nil {
+				blockers = append(blockers, fmt.Sprintf("oneof member %s delegated rule is not executable: %v", mfd.Name(), err))
+			} else {
+				selectable = true
+			}
+		}
+		if !selectable {
+			blockers = append(blockers, fmt.Sprintf("oneof member %s has no discriminator, condition or delegated selection mechanism", mfd.Name()))
+		}
+		switch f.Desc.Kind() {
+		case protoreflect.MessageKind:
+			ruleID := f.Meta.ElementLayoutRuleID
+			if ruleID == "" {
+				ruleID = s.messageValueLayoutRuleID(f.Desc.Message())
+			}
+			if ruleID != "" {
+				rule, ok := s.rules[ruleID]
+				if !ok {
+					blockers = append(blockers, fmt.Sprintf("oneof member %s layout %s is missing", mfd.Name(), ruleID))
+				} else {
+					blockers = append(blockers, p2d2bLayoutRuleBlockers(s, rule, visiting, fmt.Sprintf("oneof member %s layout %s: ", mfd.Name(), ruleID))...)
+					if s.layoutRuleMayConsumeRemaining(rule, map[string]bool{}) && !terminal {
+						blockers = append(blockers, fmt.Sprintf("oneof member %s message layout may consume remaining octets and the oneof step is not terminal", mfd.Name()))
+					}
+				}
+			} else {
+				blockers = append(blockers, p2d2bValueMessageBlockers(s, f.Desc.Message(), fmt.Sprintf("oneof member %s: ", mfd.Name()))...)
+				if _, fixed := s.fixedMessageValueOctets(f.Desc.Message()); !fixed && !terminal {
+					blockers = append(blockers, fmt.Sprintf("oneof member %s has no layout and no fixed value size; it must be terminal", mfd.Name()))
+				}
+			}
+		case protoreflect.BytesKind:
+			if f.Meta.BitWidth != nil {
+				if _, _, _, err := fixedBytesLayoutShape(f); err != nil {
+					blockers = append(blockers, fmt.Sprintf("oneof member %s fixed bytes shape is unsupported: %v", mfd.Name(), err))
+				}
+			} else if f.Meta.BitOctet != nil {
+				blockers = append(blockers, fmt.Sprintf("oneof member %s declares bit_octet without bit_width", mfd.Name()))
+			} else if !terminal {
+				blockers = append(blockers, fmt.Sprintf("oneof member %s unframed bytes is not terminal", mfd.Name()))
+			}
+		case protoreflect.EnumKind, protoreflect.BoolKind,
+			protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
+			protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind,
+			protoreflect.Uint32Kind, protoreflect.Fixed32Kind, protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+				blockers = append(blockers, fmt.Sprintf("oneof member %s scalar has no bit coordinates", mfd.Name()))
+			}
+			if f.LengthDeriv != nil {
+				blockers = append(blockers, fmt.Sprintf("oneof member %s length-derived scalar is not supported", mfd.Name()))
+			}
+		default:
+			blockers = append(blockers, fmt.Sprintf("oneof member %s kind %s is not supported", mfd.Name(), f.Desc.Kind()))
+		}
+	}
+	return blockers
+}
+
 func p2d2bLayoutRuleBlockers(s *Schema, rule *Rule, visiting map[string]bool, prefix string) []string {
 	if rule == nil || rule.ElementLayout == nil {
 		return []string{prefix + "element layout rule has no payload"}
@@ -237,6 +382,7 @@ func p2d2bRepeatedFieldStepBlockers(s *Schema, step LayoutStep, f *Field, md pro
 func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps []LayoutStep, visiting map[string]bool, tail, elementBoundary bool) []string {
 	var blockers []string
 	localBoundary := elementBoundary
+	localDiscriminator := false
 	for i := 0; i < len(steps); i++ {
 		step := steps[i]
 		switch step.Kind {
@@ -318,9 +464,8 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 				blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s has no derivation rule", step.Field))
 			}
 		case layoutStepOneofVariant:
-			if !localBoundary || !tail || !layoutSequenceEndsAtStep(steps, i) {
-				blockers = append(blockers, fmt.Sprintf("ONE_OF_VARIANT %s needs a preceding following/constant length boundary and a terminal position", step.Field))
-			}
+			blockers = append(blockers, p2d2bOneofVariantBlockers(s, md, step, steps, i, tail, localDiscriminator, visiting)...)
+			localDiscriminator = false
 		case layoutStepRepeatedElement:
 			f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
 			if !ok || !f.Desc.IsList() {
@@ -367,7 +512,11 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 			nested := p2d2bEncodeBlockersTail(s, md, step.Steps, visiting, tail && layoutSequenceEndsAtStep(steps, i), localBoundary)
 			blockers = append(blockers, p2d2bPrefixBlockers(nested, "nested block: ")...)
 		case layoutStepDiscriminator:
-			blockers = append(blockers, "DISCRIMINATOR_OCTET is not implemented")
+			if step.Octets == 0 {
+				blockers = append(blockers, "DISCRIMINATOR_OCTET width is zero")
+			} else {
+				localDiscriminator = true
+			}
 		case layoutStepDelegatedPayload:
 			blockers = append(blockers, "DELEGATED_PAYLOAD is not implemented")
 		default:
@@ -471,13 +620,14 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 	t.Logf("encode-capable block keys: %v", sortedKeys(capableBlockKeys))
 	// Expected values are updated after each capability phase; the counts are
 	// fixed here so a capability change cannot silently alter the matrix.
-	if capableLayouts != 22 {
-		t.Errorf("layouts whose complete step sequence is encodable = %d, want 22", capableLayouts)
+	if capableLayouts != 23 {
+		t.Errorf("layouts whose complete step sequence is encodable = %d, want 23", capableLayouts)
 	}
-	if capableBlocks != 49 {
-		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 49", capableBlocks)
+	if capableBlocks != 51 {
+		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 51", capableBlocks)
 	}
 	wantLayouts := []string{
+		"R-5GMM-CIPHERING-DATA-SET-LAYOUT",
 		"R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT",
 		"R-5GMM-EXT-CAG-ENTRY-ELEMENT",
 		"R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LAYOUT",

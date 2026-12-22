@@ -802,6 +802,11 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				}
 				continue
 			}
+			if f.Desc.Kind() == protoreflect.BytesKind && f.Delegation != nil {
+				if err := s.checkRuleExecutable(f.Delegation); err != nil {
+					return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
+			}
 			if f.Desc.Kind() == protoreflect.BytesKind {
 				if f.Meta.BitWidth != nil {
 					if err := s.encodeLayoutFixedBytesField(step, f, md, msg, e, ctx); err != nil {
@@ -914,16 +919,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			e.registerLayoutPendingLength(pending)
 
 		case layoutStepOneofVariant:
-			if !e.hasBoundaryForOneof(step.Field) {
-				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
-					Message: "one-of-variant without a preceding length boundary is not implemented"}
-			}
-			value, err := s.encodeOneofVariant(step, md, msg, ctx)
-			if err != nil {
+			if err := s.encodeOneofVariant(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
 				return false, err
 			}
-			e.appendBytes(value)
-			e.captureLayoutField(step.Field, len(value))
 
 		case layoutStepRepeatedElement:
 			if err := s.encodeRepeatedElement(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
@@ -961,8 +959,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			e.appendBytes(make([]byte, step.Octets))
 
 		case layoutStepDiscriminator:
-			return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
-				Message: "discriminator-octet layout step is not implemented"}
+			if err := s.encodeLayoutDiscriminator(step, md, msg, e, ctx); err != nil {
+				return false, err
+			}
 
 		case layoutStepDelegatedPayload:
 			return false, &Error{Code: ErrDelegationRequired, RuleID: step.DelegationRuleID, Offset: -1, MessageTy: string(md.FullName()),
@@ -992,85 +991,6 @@ func (s *Schema) validateSkippedConditionalBlock(rule *Rule, step LayoutStep, md
 			return &Error{Code: ErrConditionViolation, RuleID: rule.ID, Field: string(fd.Name()),
 				MessageTy: string(md.FullName()), Offset: -1,
 				Message: "field is present inside a conditional block whose condition is false for Encode"}
-		}
-	}
-	return nil
-}
-
-// encodeOneofVariant encodes the selected member of a oneof variant step. The
-// returned bytes are the member value; the caller writes the length framing.
-func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
-	oneof := md.Oneofs().ByName(protoreflect.Name(step.Field))
-	if oneof == nil {
-		return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
-			Message: "one-of-variant step references an unknown oneof " + step.Field}
-	}
-	selectedField := msg.WhichOneof(oneof)
-	if selectedField == nil {
-		return nil, &Error{Code: ErrMissingMandatory, Offset: -1, MessageTy: string(md.FullName()),
-			Message: "oneof value has no selected member"}
-	}
-	selectedName := selectedField.Name()
-	f, ok := s.fieldByNameOf(md, selectedName)
-	if !ok {
-		return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
-			Message: "selected oneof member has no field metadata"}
-	}
-	if f.Desc.Kind() != protoreflect.MessageKind {
-		return nil, &Error{Code: ErrUnsupportedFormat, Offset: -1, MessageTy: string(md.FullName()),
-			Message: "oneof variant member is not a message"}
-	}
-	// Validate the discriminator pairing.
-	if f.Meta.Discriminator != nil {
-		srcFD := md.Fields().ByName(protoreflect.Name(f.Meta.DiscriminatorSourceField))
-		if srcFD == nil {
-			return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
-				Message: "oneof discriminator source field does not exist"}
-		}
-		if !fieldIsPresent(msg, srcFD) || fieldNumeric(msg, srcFD) != int64(*f.Meta.Discriminator) {
-			return nil, &Error{Code: ErrOneofSelection, Offset: -1, MessageTy: string(md.FullName()),
-				Message: fmt.Sprintf("selected oneof member %s does not match its discriminator", selectedName)}
-		}
-	} else {
-		// Forward-compatibility fallback: no typed member may match.
-		if err := s.checkFallbackUnambiguous(oneof, md, msg); err != nil {
-			return nil, err
-		}
-		if err := s.checkRuleExecutable(f.Delegation); err != nil {
-			return nil, annotate(err, func(err *Error) { err.Field = string(selectedName) })
-		}
-	}
-	member := msg.Get(f.Desc).Message()
-	return s.encodeMessageValue(f.Desc.Message(), member, ctx)
-}
-
-func (s *Schema) checkFallbackUnambiguous(oneof protoreflect.OneofDescriptor, md protoreflect.MessageDescriptor, msg protoreflect.Message) error {
-	var sourceField *protoreflect.FieldDescriptor
-	for i := 0; i < oneof.Fields().Len(); i++ {
-		mfd := oneof.Fields().Get(i)
-		f, ok := s.fieldByNameOf(md, mfd.Name())
-		if !ok || f.Meta.Discriminator == nil {
-			continue
-		}
-		src := md.Fields().ByName(protoreflect.Name(f.Meta.DiscriminatorSourceField))
-		if src != nil {
-			sourceField = &src
-		}
-		break
-	}
-	if sourceField == nil {
-		return nil
-	}
-	disc := fieldNumeric(msg, *sourceField)
-	for i := 0; i < oneof.Fields().Len(); i++ {
-		mfd := oneof.Fields().Get(i)
-		f, ok := s.fieldByNameOf(md, mfd.Name())
-		if !ok || f.Meta.Discriminator == nil {
-			continue
-		}
-		if int64(*f.Meta.Discriminator) == disc {
-			return &Error{Code: ErrOneofSelection, Offset: -1, MessageTy: string(md.FullName()),
-				Message: "fallback oneof member selected while a typed member matches the discriminator"}
 		}
 	}
 	return nil
