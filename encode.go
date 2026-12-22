@@ -791,16 +791,18 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				continue
 			}
 			if f.Desc.Kind() == protoreflect.BytesKind {
-				if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
-					e.appendBytes(msg.Get(f.Desc).Bytes())
+				if f.Meta.BitWidth != nil {
+					if err := s.encodeLayoutFixedBytesField(step, f, md, msg, e, ctx); err != nil {
+						return false, err
+					}
 					continue
 				}
-				// A bytes field with bit coordinates cannot be written through
-				// the scalar path: reading it as an integer would silently
-				// encode zero. Fail explicitly until this independent field
-				// form is implemented.
-				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
-					Message: "layout field step for a bytes field with bit coordinates is not implemented by this engine build"}
+				if f.Meta.BitOctet != nil {
+					return false, &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+						Message: "bytes field declares bit_octet without bit_width"}
+				}
+				e.appendBytes(msg.Get(f.Desc).Bytes())
+				continue
 			}
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
 				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),

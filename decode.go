@@ -892,6 +892,16 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				}
 				continue
 			}
+			if f.Desc.Kind() == protoreflect.BytesKind && f.Meta.BitWidth != nil {
+				if err := s.decodeLayoutFixedBytesField(step, f, md, msg, d); err != nil {
+					return err
+				}
+				continue
+			}
+			if f.Desc.Kind() == protoreflect.BytesKind && f.Meta.BitOctet != nil && f.Meta.BitWidth == nil {
+				return &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+					Message: "bytes field declares bit_octet without bit_width"}
+			}
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
 				if f.Desc.Kind() == protoreflect.BytesKind {
 					if d.pendingLength != nil {

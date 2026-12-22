@@ -221,8 +221,19 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 				continue
 			}
 			if f.Desc.Kind() == protoreflect.BytesKind {
-				if f.Meta.BitOctet != nil && f.Meta.BitWidth != nil {
-					blockers = append(blockers, fmt.Sprintf("FIELD %s is bytes with bit coordinates", step.Field))
+				if f.Meta.BitWidth != nil {
+					width := int(*f.Meta.BitWidth)
+					msb := 8
+					if f.Meta.BitMSB != nil {
+						msb = int(*f.Meta.BitMSB)
+					}
+					if width <= 0 || width%8 != 0 || msb != 8 {
+						blockers = append(blockers, fmt.Sprintf("FIELD %s is bytes with non-octet-aligned bit coordinates", step.Field))
+					}
+					continue
+				}
+				if f.Meta.BitOctet != nil {
+					blockers = append(blockers, fmt.Sprintf("FIELD %s declares bit_octet without bit_width", step.Field))
 				}
 				continue
 			}
@@ -270,6 +281,18 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 				}
 			default:
 				blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s is followed by %s", step.Field, p2d2bStepKindName(next.Kind)))
+			}
+			if step.LengthDerivationRuleID != "" && i+2 < len(steps) {
+				if r, ok := s.rules[step.LengthDerivationRuleID]; ok && r.LengthDeriv != nil &&
+					r.LengthDeriv.DiscriminatorField == nil &&
+					r.LengthDeriv.DefaultMeasure == lengthMeasureFollowingOctetsInElement {
+					for j := i + 2; j < len(steps); j++ {
+						if steps[j].Kind != layoutStepEnd {
+							blockers = append(blockers, fmt.Sprintf("LENGTH_FIELD %s following-octets measure spans later layout steps", step.Field))
+							break
+						}
+					}
+				}
 			}
 			i++
 		case layoutStepOneofVariant:
@@ -421,13 +444,15 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 	t.Logf("encode-capable block keys: %v", sortedKeys(capableBlockKeys))
 	// Expected values are updated after each capability phase; the counts are
 	// fixed here so a capability change cannot silently alter the matrix.
-	if capableLayouts != 5 {
-		t.Errorf("layouts whose complete step sequence is encodable = %d, want 5", capableLayouts)
+	if capableLayouts != 7 {
+		t.Errorf("layouts whose complete step sequence is encodable = %d, want 7", capableLayouts)
 	}
-	if capableBlocks != 30 {
-		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 30", capableBlocks)
+	if capableBlocks != 36 {
+		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 36", capableBlocks)
 	}
 	wantLayouts := []string{
+		"R-ETHERNET-CONNECTION-INFORMATION-LAYOUT",
+		"R-MBS-SECURITY-KEYS-SET-LAYOUT",
 		"R-5GMM-PAGING-RESTRICTION-LAYOUT",
 		"R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT",
 		"R-5GMM-TNAN-INFORMATION-LAYOUT",
