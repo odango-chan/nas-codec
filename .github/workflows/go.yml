@@ -117,6 +117,9 @@ jobs:
             TestPhase2D4RemoteUeProtocolLayout
             TestPhase2D4ValuePlanLengthFields
             TestPhase2D4PublicRemoteUeReport
+            TestPhase2D4ConditionalBitFieldPresence
+            TestPhase2D4TruncatedLengthField
+            TestPhase2D4PublicRemoteUeReportPrukHplmn
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

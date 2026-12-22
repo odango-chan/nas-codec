@@ -34,12 +34,12 @@ func (s *Schema) valuePlanOneofGroups(md protoreflect.MessageDescriptor, plan []
 		if err != nil {
 			return nil, err
 		}
-		if f.Meta.EncodingOrder != nil {
-			for _, m := range members {
-				if m.Meta.EncodingOrder != nil && *m.Meta.EncodingOrder != *f.Meta.EncodingOrder {
-					return nil, &Error{Code: ErrUnsupportedRule, Field: string(oneof.Name()), Offset: -1, MessageTy: string(md.FullName()),
-						Message: "value-plan oneof members declare different encoding orders"}
-				}
+		order := f.Meta.EncodingOrder
+		for _, m := range members {
+			memberOrder := m.Meta.EncodingOrder
+			if (order == nil) != (memberOrder == nil) || (order != nil && *order != *memberOrder) {
+				return nil, &Error{Code: ErrUnsupportedRule, Field: string(oneof.Name()), Offset: -1, MessageTy: string(md.FullName()),
+					Message: "value-plan oneof members declare different encoding orders"}
 			}
 		}
 		terminal := true
@@ -122,6 +122,72 @@ func (s *Schema) validateMessageValueOctets(md protoreflect.MessageDescriptor, n
 	if im.ValueMaxOctets != nil && n > int(*im.ValueMaxOctets) {
 		return &Error{Code: ErrInvalidLength, MessageTy: string(md.FullName()), Offset: -1,
 			Message: fmt.Sprintf("value part is %d octets, maximum is %d", n, *im.ValueMaxOctets)}
+	}
+	return nil
+}
+
+func (s *Schema) checkSkippedConditionalBits(md protoreflect.MessageDescriptor, msg protoreflect.Message, plan []*Field, data []byte, totalBits int, skipped []*Field) error {
+	if totalBits <= 0 {
+		return nil
+	}
+	covered := make([]bool, totalBits)
+	cover := func(start, end int) {
+		if start < 0 {
+			start = 0
+		}
+		if end > totalBits {
+			end = totalBits
+		}
+		for i := start; i < end; i++ {
+			covered[i] = true
+		}
+	}
+	if wm, ok := s.wireMeta[md.FullName()]; ok {
+		for _, region := range wm.FixedBitRegions {
+			start := bitOffset(int(region.BitOctet), int(region.BitMSB))
+			if start >= totalBits {
+				continue
+			}
+			cover(start, start+int(region.BitWidth))
+		}
+	}
+	skippedSet := make(map[*Field]bool, len(skipped))
+	for _, f := range skipped {
+		skippedSet[f] = true
+	}
+	for _, f := range plan {
+		if f.Meta.DecoderOnly || skippedSet[f] || f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+			continue
+		}
+		if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
+			selected := msg.WhichOneof(oneof)
+			if selected == nil || selected.FullName() != f.Desc.FullName() {
+				continue
+			}
+		}
+		msb := 8
+		if f.Meta.BitMSB != nil {
+			msb = int(*f.Meta.BitMSB)
+		}
+		start := bitOffset(int(*f.Meta.BitOctet), msb)
+		cover(start, start+int(*f.Meta.BitWidth))
+	}
+	for _, f := range skipped {
+		msb := 8
+		if f.Meta.BitMSB != nil {
+			msb = int(*f.Meta.BitMSB)
+		}
+		start := bitOffset(int(*f.Meta.BitOctet), msb)
+		width := int(*f.Meta.BitWidth)
+		for bit := start; bit < start+width && bit < totalBits; bit++ {
+			if bit < 0 || covered[bit] {
+				continue
+			}
+			if data[bit/8]&(1<<uint(7-bit%8)) != 0 {
+				return &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: bit / 8, MessageTy: string(md.FullName()),
+					Message: "conditional field carries non-zero bits although its condition is false"}
+			}
+		}
 	}
 	return nil
 }

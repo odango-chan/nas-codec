@@ -557,6 +557,7 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 	processedOneofs := make(map[protoreflect.FullName]bool)
 	dec := &valueDecoder{data: data}
 	var valueLengthChecks []valueLengthCheck
+	var skippedConditional []*Field
 	totalBits := bitCapacity(len(data))
 	for i, f := range plan {
 		if f.Meta.DecoderOnly {
@@ -583,7 +584,10 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				return err
 			}
 			if applies && !satisfied {
-				continue
+				if f.Meta.BitOctet != nil && f.Meta.BitWidth != nil {
+					skippedConditional = append(skippedConditional, f)
+					continue
+				}
 			}
 		}
 		if fd.IsList() {
@@ -711,7 +715,7 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 		width := int(*f.Meta.BitWidth)
 		startBit := bitOffset(octet, msb)
 		if startBit >= totalBits {
-			if f.Meta.Presence == presenceMandatory {
+			if f.Meta.Presence == presenceMandatory || f.LengthDeriv != nil {
 				return &Error{Code: ErrMissingMandatory, Offset: dec.cursor, MessageTy: string(md.FullName()), Field: string(fd.Name()),
 					Message: "mandatory value field starts beyond the available value octets"}
 			}
@@ -772,6 +776,11 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 
 	if err := s.validateFixedRegions(md, data, &dec.endBit); err != nil {
 		return err
+	}
+	if len(skippedConditional) > 0 {
+		if err := s.checkSkippedConditionalBits(md, msg, plan, data, totalBits, skippedConditional); err != nil {
+			return err
+		}
 	}
 	if dec.endBit < totalBits {
 		return &Error{Code: ErrTrailingOctets, Offset: dec.endBit / 8, MessageTy: string(md.FullName()),
