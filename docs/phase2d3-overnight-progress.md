@@ -193,9 +193,38 @@
 - Final report: `docs/phase2d3-overnight-report.md`; implementation HEAD
   `1c43649d41a651bcfa161e6aabe7f4172b261bca`; CI run `51111375978` succeeded.
 
+## Round 2 — sequential derived count fields
+
+- Feature commit `57ef7cc03695f4dbd38637f26019cf5a70789941`; review-fix and
+  implementation HEAD `ca76a5505b19615813ea30e272adf5d805b019e7`; CI run
+  `51121195273` succeeded.
+- Added generic sequential count-derived scalar FIELD support (no `bit_octet`,
+  whole-octet width 1..8, octet-aligned MSB). Encode derives the count from the
+  repeated list and validates count bounds, scalar range, width capacity and
+  that the count rule names this step's field; Decode reads the sequential
+  value and validates it after the element.
+- Public wire: `PduSessionModificationRequest` non-3GPP device IPv4
+  `2e0101c97c000f010d02aabb03c00002010101020304`; Decode and re-Encode verified.
+- Capability model: **23/35** complete conditional-block layouts and **51/64**
+  child sequences. The new complete layout is
+  `R-IPV4-CONNECTION-INFORMATION-LAYOUT`; the IPv4 port-range block and the
+  IPv4v6/IPv6 port-range blocks are newly capable. The earlier D.5 overclaims
+  for the IPv4v6/IPv6 address-or-prefix and CIPHERING containers remain
+  withdrawn.
+- Independent review `reviewer-d3c-round2`: no HIGH/MEDIUM; five LOW items
+  (width capacity, count-rule field identity, conditional presence of a derived
+  field, public undercount failure, conservative ancestor-source inventory)
+  were fixed or documented. It confirmed the five promotions.
+- Promoted rules: `R-COUNT-NON-3GPP-IPV4-PORT-RANGES`,
+  `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-LENGTH-NON-3GPP-DEVICE`,
+  `R-LENGTH-NON-3GPP-DEVICE-ID` and
+  `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`. Rule totals:
+  `SUPPORTED 405 / PARTIAL 407 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
+- Round-2 report: `docs/phase2d3c-round2-sequential-counts.md`.
+
 ### Tests executed
 
-Local, `GOWORK=off`:
+Latest full run (including Round 2), `GOWORK=off`:
 
 - `go build ./...` - PASS
 - `go vet ./...` - PASS
@@ -207,12 +236,12 @@ Local, `GOWORK=off`:
 ### Unresolved / next
 
 1. Update the Draft PR #12 body with the final report and commit/CI links.
-2. Residual D.3-C/D.5 blockers: CAG trailing-octet tolerance,
-   cross-message count decode-deferral, length-width `NONE` / shared
-   discriminator octet, layout-level `DELEGATED_PAYLOAD` (no formal instance),
-   value-structure one-ofs/message/string/length fields outside layouts, and
-   the 65,536-element cap test fixture. TAI-list containers with multiple
-   open-ended partial-list elements remain outside the fully-encodable model.
+2. Residual/next high-yield work: type 1 `LENGTH_WIDTH NONE` / shared
+   discriminator octet; value-structure one-ofs and non-layout
+   message/string/length-derived scalar fields; placement/trailer-after-block
+   support; non-terminal unframed bytes; CAG trailing-octet tolerance;
+   cross-message count decode ordering; the 65,536-element cap fixture; and
+   TAI-list containers with multiple open-ended partial-list elements.
 
 ## Recovery
 

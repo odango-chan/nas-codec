@@ -251,3 +251,13 @@ Local, `GOWORK=off`:
    [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md).
 2. Real NAS corpus regression.
 3. Final independent review, PR update and final report.
+
+## Round 2 — sequential derived count fields
+
+A later round added generic sequential count-derived scalar FIELD support (no
+`bit_octet`, whole-octet width) and a public `PduSessionModificationRequest`
+non-3GPP device IPv4 wire path. It promotes five rules and raises the current
+model to 23/35 complete conditional-block layouts and 51/64 child sequences;
+rule totals are `SUPPORTED 405 / PARTIAL 407 / UNSUPPORTED 18 /
+SCHEMA_INCOMPLETE 3`. See
+[phase2d3c-round2-sequential-counts.md](phase2d3c-round2-sequential-counts.md).

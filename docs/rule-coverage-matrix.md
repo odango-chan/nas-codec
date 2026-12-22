@@ -1,6 +1,6 @@
 # Rule coverage matrix — CA full 5GS NAS schema 2.2.0, registry v5
 
-This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, and the Phase 2-D.3-A message/repeated layout FIELD work are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
+This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, the Phase 2-D.3-A/B/C message/repeated, bytes and length/count work, the Phase 2-D.4 self-referential decode work, the Phase 2-D.5 one-of/discriminator work and the Round 2 sequential count work are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
 - Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
@@ -297,6 +297,38 @@ Rule-level status counts after this update:
   formal layout verification but no new public NAS wire path. Rule totals stay
   `SUPPORTED 400 / PARTIAL 412 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
 
+## Round 2 — sequential derived count fields
+
+- Count-derived scalar FIELD steps with no `bit_octet` now execute when their
+  declared width is a whole number of octets (1..8) and their MSB is
+  octet-aligned. Encode derives the count from the repeated list; Decode reads
+  the sequential value and validates it after the element is complete. Other
+  widths fail closed.
+- The public `PduSessionModificationRequest` wire exercises
+  `Non3gppDeviceInformation`, `Non3gppDevice`, `Ipv4ConnectionInformation`, the
+  two IPv4 conditional blocks, the derived port-range count and the port-range
+  list. Fixed public wire:
+  `2e0101c97c000f010d02aabb03c00002010101020304`.
+- Promoted rules: `R-COUNT-NON-3GPP-IPV4-PORT-RANGES`,
+  `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-LENGTH-NON-3GPP-DEVICE`,
+  `R-LENGTH-NON-3GPP-DEVICE-ID` and
+  `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`.
+- `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT` and `R-NON-3GPP-DEVICE-LAYOUT` remain
+  Partial: their IPv4 branch is public-wire verified, but the IPv6/IPv4v6
+  connection branches still rely on the non-terminal open-ended IPv6
+  address/prefix one-of.
+- Rule totals: `SUPPORTED 405 / PARTIAL 407 / UNSUPPORTED 18 /
+  SCHEMA_INCOMPLETE 3`.
+- Capability inventory: **23/35** complete conditional-block layouts and
+  **51/64** conditional-block child sequences. The newly complete layout is
+  `R-IPV4-CONNECTION-INFORMATION-LAYOUT`; the IPv4 port-range block and the
+  IPv4v6/IPv6 port-range blocks are newly capable. The earlier D.5 overclaims
+  for the IPv4v6/IPv6 address-or-prefix blocks and the CIPHERING container
+  remain withdrawn.
+- Formal public-wire-verified conditional blocks: the D.2-B baseline counted
+  four; PayloadContainer event-notification and multiple-payloads were added in
+  D.3, and the two IPv4 connection blocks in this round, for **8/64**.
+
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
@@ -313,7 +345,7 @@ Rule-level status counts after this update:
 
 Audit counts from the same metadata:
 
-- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented; after the Phase 2-D.5 one-of/discriminator work, 51 block child sequences and 23 complete layout sequences are encode-capable, while the remaining layouts are blocked by other layout steps. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline, [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for Phase 2-D.3-A, [phase2d3b-bytes-bit-coordinates.md](phase2d3b-bytes-bit-coordinates.md) for Phase 2-D.3-B, [phase2d3c-length-count-derivation.md](phase2d3c-length-count-derivation.md) for Phase 2-D.3-C, [phase2d3d-iphc-self-reference.md](phase2d3d-iphc-self-reference.md) for Phase 2-D.4 and [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md) for Phase 2-D.5.
+- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented. The D.5 review corrected the D.5 one-of/discriminator model to 47 block child sequences and 22 complete layouts; the Round 2 sequential-count work raises the current model to 51 block child sequences and 23 complete layouts. The newly complete layout is `R-IPV4-CONNECTION-INFORMATION-LAYOUT`; the earlier D.5 claims for the IPv4v6/IPv6 address-or-prefix blocks and the CIPHERING container remain withdrawn. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline, [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for Phase 2-D.3-A, [phase2d3b-bytes-bit-coordinates.md](phase2d3b-bytes-bit-coordinates.md) for Phase 2-D.3-B, [phase2d3c-length-count-derivation.md](phase2d3c-length-count-derivation.md) for Phase 2-D.3-C, [phase2d3d-iphc-self-reference.md](phase2d3d-iphc-self-reference.md) for Phase 2-D.4, [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md) for Phase 2-D.5 and [phase2d3c-round2-sequential-counts.md](phase2d3c-round2-sequential-counts.md) for Round 2.
 - Layout rules containing a DISCRIMINATOR_OCTET step: 1 (executed in both directions after Phase 2-D.5); containing NEXT_MARKER termination: 1 (executed); containing DELEGATED_PAYLOAD: 0.
 - Length-derivation rules with a LENGTH_WIDTH dependency: 3.
 - Fields declaring length_width_rule_id: 3.
@@ -627,7 +659,7 @@ Audit counts from the same metadata:
 | `R-COUNT-MBS-SECURITY-KEYS-SETS` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-COUNT-N3QAI-PARAMETERS` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-COUNT-N3QAI-QFIS` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
-| `R-COUNT-NON-3GPP-IPV4-PORT-RANGES` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
+| `R-COUNT-NON-3GPP-IPV4-PORT-RANGES` | COUNT | EXECUTABLE | Supported: public non-3GPP IPv4 wire derives the port-range count and validates it after Decode; direct layout cases cover 0, 1 and 2 ranges | yes | — |
 | `R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-COUNT-NON-3GPP-IPV6-PORT-RANGES` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
@@ -774,9 +806,9 @@ Audit counts from the same metadata:
 | `R-FEATURE-AUTHORIZATION-INDICATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-IPHC-ADDITIONAL-PARAMETERS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-IPHC-CONFIGURATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: both branches and the terminal self-referential block are wire round-tripped | yes | — |
-| `R-IPV4-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
-| `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
-| `R-IPV6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-IPV4-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: public wire with address and port-range count/list; direct layout cases cover address-only, port-range-only, zero and two ranges | yes | — |
+| `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: port-range and address blocks now execute, but the non-terminal open-ended IPv6 address/prefix one-of still blocks the complete layout | yes | Add a generic bounded rule for the IPv6 address/prefix one-of. |
+| `R-IPV6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: port-range block now executes, but the non-terminal open-ended IPv6 address/prefix one-of still blocks the complete layout | yes | Add a generic bounded rule for the IPv6 address/prefix one-of. |
 | `R-LENGTH-AUN3-KEY-CONTENT` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ECS-COUNTRY-WIDE-VALIDITY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ECS-ECSP-IDENTIFIER` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -791,8 +823,8 @@ Audit counts from the same metadata:
 | `R-LENGTH-MAPPED-EPS-CONTEXT` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-MBS-TAI-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-N3QAI-PARAMETER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-NON-3GPP-DEVICE` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-NON-3GPP-DEVICE-ID` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
+| `R-LENGTH-NON-3GPP-DEVICE` | LENGTH_DERIVATION | EXECUTABLE | Supported: following-octets entry length is derived and re-encoded in the public non-3GPP device IPv4 wire | yes | — |
+| `R-LENGTH-NON-3GPP-DEVICE-ID` | LENGTH_DERIVATION | EXECUTABLE | Supported: named identifier length is derived and re-encoded in the public non-3GPP device IPv4 wire | yes | — |
 | `R-LENGTH-NR-CGI-LIST-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ON-DEMAND-NSSAI-INFORMATION` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-PACKET-FILTER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -857,12 +889,12 @@ Audit counts from the same metadata:
 | `R-NON-3GPP-DELAY-BUDGET-QFI-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-NON-3GPP-DELAY-BUDGET-QFI-LIST` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-NON-3GPP-DEVICE-ETHERNET-CONNECTION` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: IPv4 branch public-wire verified; IPv6/IPv4v6 device branches remain blocked by the open-ended IPv6 address/prefix one-of | yes | Complete the IPv6/IPv4v6 connection branches. |
 | `R-NON-3GPP-DEVICE-IPV4-CONNECTION` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-NON-3GPP-DEVICE-IPV4V6-CONNECTION` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-NON-3GPP-DEVICE-IPV6-CONNECTION` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-NON-3GPP-DEVICE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-NON-3GPP-DEVICE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: IPv4 branch public-wire verified; IPv4v6/IPv6 connection branches remain blocked by the open-ended IPv6 address/prefix one-of | yes | Complete the IPv6/IPv4v6 connection branches. |
+| `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: 2-octet low and high limits are verified in the public non-3GPP IPv4 port-range list | yes | — |
 | `R-NOTIFICATIONRESP-PDU-SESSION-STATUS` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-NR-CGI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-NR-CGI-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |

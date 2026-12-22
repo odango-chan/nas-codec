@@ -137,6 +137,11 @@ TAI-list partial one-of test still covers a single partial-list branch, but the
 CIPHERING container's repeated open-ended partial-list elements are not
 considered completely delimited.
 
+The later Round 2 sequential-count work raises the model to 23/35 layouts and
+51/64 blocks; the newly complete layout is
+`R-IPV4-CONNECTION-INFORMATION-LAYOUT`. See
+[phase2d3c-round2-sequential-counts.md](phase2d3c-round2-sequential-counts.md).
+
 ## Coverage and promotion status
 
 No formal rule is promoted to SUPPORTED in Phase 2-D.5. The new capabilities

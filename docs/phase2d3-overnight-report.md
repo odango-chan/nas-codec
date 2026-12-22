@@ -8,8 +8,8 @@
 - Branch: `feat/phase2d3-generic-codec-overnight-20261222`
 - Cumulative Draft PR: <https://github.com/odango-chan/nas-codec/pull/12>,
   based on `feat/phase2d2b-conditional-block-encode-20261222`
-- Implementation HEAD (code and CI): `1c43649d41a651bcfa161e6aabe7f4172b261bca`
-- CI for that HEAD: [run 51111375978](https://github.com/odango-chan/nas-codec/actions/runs/51111375978)
+- Implementation HEAD (code and CI): `ca76a5505b19615813ea30e272adf5d805b019e7`
+- CI for that HEAD: [run 51121195273](https://github.com/odango-chan/nas-codec/actions/runs/51121195273)
   — success (Go test job).
 - Formal schema: `odango-chan/ca-schemas` commit
   `707d8132b5e28478589402410ceaae26f230e263`, schema `2.2.0`, registry v5
@@ -37,12 +37,14 @@ that was included in the passing CI run.
 | `7c16b13` | Phase 2-D.5 generic one-of members and discriminator octets |
 | `1d360a1` | D.5 report, progress and coverage matrix |
 | `1c43649` | D.4/D.5 review fixes: zero-valued discriminator source, source-kind handling, capability corrections and one-of symmetry |
+| `57ef7cc` | Round 2: sequential derived count fields and non-3GPP IPv4 public wire path |
+| `ca76a55` | Round 2 review fixes: width capacity, count-rule field identity and negative tests |
 
 Documentation commits after the implementation HEAD record this report and the
 updated capability counts.
 
-Diff against the PR #11 head at the implementation HEAD: 38 files changed,
-9,661 insertions, 592 deletions (production code, tests, synthetic fixtures and
+Diff against the PR #11 head at the implementation HEAD: 39 files changed,
+10,571 insertions, 593 deletions (production code, tests, synthetic fixtures and
 the pre-report documentation).
 
 ## 3. Implementation summary
@@ -119,25 +121,81 @@ the pre-report documentation).
 - Layout bytes fields check delegated-rule executability; known-boundary
   delegated bytes are preserved, unknown/INCOMPLETE boundaries fail closed.
 
+### 3.6 Round 2 — sequential derived count fields
+
+- Count-derived scalar FIELD steps with no `bit_octet` now execute when the
+  declared width is a whole number of octets (1..8) and the MSB is
+  octet-aligned. Other widths or non-aligned MSBs fail closed.
+- Encode resolves the count rule from the step or field metadata, derives the
+  count from the repeated list, enforces count bounds, scalar range, octet
+  capacity and that the count rule names this step's field, writes the value at
+  the current cursor and captures the field length. Decode reads the sequential
+  value, sets the scalar, registers a post-element count check and advances the
+  cursor and `maxEnd`.
+- The public `PduSessionModificationRequest` non-3GPP device IPv4 wire is
+  verified at `2e0101c97c000f010d02aabb03c00002010101020304`, including the
+  non-3GPP device entry and identifier lengths, the IPv4 indicator/address, the
+  derived port-range count and the port-range element.
+- Tests include address plus one range, address-only, port-range-only, two
+  ranges, a zero-range port block, over-count `TRUNCATED`, count-rule mismatch,
+  public under-count `TRUNCATED`, public omitted-derived-field
+  `MISSING_MANDATORY`, and a width-capacity unit test.
+- The capability model now reports **23/35** complete conditional-block layouts
+  and **51/64** child sequences. The newly complete layout is
+  `R-IPV4-CONNECTION-INFORMATION-LAYOUT`; the IPv4 port-range block and the
+  IPv4v6/IPv6 port-range blocks are newly capable. The IPv4v6/IPv6 complete
+  layouts remain blocked by the non-terminal open-ended IPv6 address/prefix
+  one-of.
+- The public wire and direct tests confirm five rule promotions:
+  `R-COUNT-NON-3GPP-IPV4-PORT-RANGES`,
+  `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-LENGTH-NON-3GPP-DEVICE`,
+  `R-LENGTH-NON-3GPP-DEVICE-ID` and
+  `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`.
+
 ## 4. Coverage and formal capability changes
 
-Final rule counts:
+### Phase completion status
 
-| Status | Count | Notes |
-|---|---:|---|
-| SUPPORTED | 400 | Baseline PR #11 head: 387 |
-| PARTIAL | 412 | Baseline PR #11 head: 425 |
-| UNSUPPORTED | 18 | unchanged |
-| SCHEMA_INCOMPLETE | 3 | unchanged |
-| TOTAL | 833 | |
+| Phase | Status | Implemented capability | Actual verification | Remaining issues |
+|---|---|---|---|---|
+| 2-D.3-A | PASS | Message/repeated layout FIELD, nested boundaries, conditions, count/depth guards | Formal tests; PayloadContainer event-notification public wire; direct layouts | Open-ended non-terminal children fail closed |
+| 2-D.3-B | PASS | Octet-aligned fixed bytes at absolute/sequential coordinates | Synthetic and formal tests; Ethernet direct layout | Non-octet-aligned bytes fail closed |
+| 2-D.3-C | PARTIAL | Multi-step following/named/constant/dynamic lengths; count derivation and validation; sequential count fields under Round 2 | PayloadContainer multiple-payloads public wire; Round 2 non-3GPP IPv4 public wire; formal direct tests | Cross-message length references; other count sources; CAG tolerance; cross-message count ordering; cap fixture; non-terminal unframed bytes |
+| 2-D.4 | PASS | Terminal self-referential conditional Decode ordering | IPHC both branches public Encode/Decode/re-Encode | Non-terminal self-referential blocks fail closed |
+| 2-D.5 | PARTIAL | Generic one-of members, discriminator octets, source kinds and ancestor resolution | Direct formal one-of tests; IPv4 non-3GPP public path exercises ancestor-source resolution | Type 1 `NONE`/shared octet; non-terminal open-ended members; value-structure one-ofs; TAI-list containers; layout-level `DELEGATED_PAYLOAD` |
+| Round 2 | PASS | Sequential count-derived scalar fields; public non-3GPP IPv4 path | Fixed public wire plus direct cases; 23/35 and 51/64 model | IPv4v6/IPv6 addresses remain blocked by the open-ended one-of; original residuals remain |
+
+Rule coverage changes:
+
+| Status | PR #11 head | Final | Delta |
+|---|---:|---:|---:|
+| SUPPORTED | 387 | 405 | +18 |
+| PARTIAL | 425 | 407 | -18 |
+| UNSUPPORTED | 18 | 18 | 0 |
+| SCHEMA_INCOMPLETE | 3 | 3 | 0 |
+| TOTAL | 833 | 833 | 0 |
+
+The 18 supported additions are the 13 rules promoted in D.3-A/B, D.3-C and
+D.4, plus the five Round 2 promotions.
 
 Static encode-capability model for the 35 conditional-block layouts and 64
 conditional blocks:
 
-| Metric | PR #11 head | End of D.3-C | End of D.5 (review-corrected) |
-|---|---:|---:|---:|
-| Conditional block child sequences encodable | 20/64 | 49/64 | 47/64 |
-| Complete conditional-block layouts encodable | 3/35 | 22/35 | 22/35 |
+| Metric | PR #11 head | End of D.3-C | End of D.5 (review-corrected) | Round 2 final |
+|---|---:|---:|---:|---:|
+| Conditional block child sequences encodable | 20/64 | 49/64 | 47/64 | 51/64 |
+| Complete conditional-block layouts encodable | 3/35 | 22/35 | 22/35 | 23/35 |
+| Formal wire-tested conditional blocks (D.2-B metric) | 4/64 | 6/64 | 6/64 | 8/64 |
+| Formal message types with public wire evidence | 20/58 | 20/58 | 20/58 | 20/58 |
+
+The message-count row is measured from the repository's public wire vectors and
+formal tests (17 real-vector message types plus `DlNasTransport`,
+`PduSessionModificationCommand` and `ServiceLevelAuthenticationCommand` from
+formal public-roundtrip tests). The overnight work and Round 2 added new public
+paths within these message types; they did not add a new verified message type.
+The formal wire-tested block count starts at the D.2-B baseline 4/64 and adds
+the PayloadContainer event-notification and multiple-payloads blocks (D.3) and
+the two IPv4 connection blocks (Round 2).
 
 Promoted rules:
 
@@ -156,12 +214,20 @@ Promoted rules:
 - D.4: `R-IPHC-CONFIGURATION-LAYOUT`.
 - D.5: no promotions; the new capabilities have direct formal layout
   verification but no new public NAS wire path.
+- Round 2: `R-COUNT-NON-3GPP-IPV4-PORT-RANGES`,
+  `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-LENGTH-NON-3GPP-DEVICE`,
+  `R-LENGTH-NON-3GPP-DEVICE-ID` and
+  `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`.
 
-The corrected D.5 model withdraws the earlier 51/64 and 23/35 counts and the
-CIPHERING/IPv4v6/IPv6 capability claims. Block capability is now evaluated in
-the enclosing tail context, and a one-of variant is treated as consuming when
-any member can consume remaining octets. The direct TAI-list partial one-of test
-still covers a single branch, not the full container.
+The D.5 review corrected its earlier 51/64 and 23/35 counts to 47/64 and 22/35
+because block capability is evaluated in the enclosing tail context and a
+one-of variant is treated as consuming when any member can. The earlier D.5
+claims for the IPv4v6/IPv6 address-or-prefix blocks and the CIPHERING container
+remain withdrawn. Round 2 reaches 51/64 and 23/35 through sequential count
+fields with a different block set: the newly complete layout is
+`R-IPV4-CONNECTION-INFORMATION-LAYOUT`, and the newly capable blocks are its
+IPv4 port-range block and the IPv4v6/IPv6 port-range blocks. The direct TAI-list
+partial one-of test still covers a single branch, not the full container.
 
 ## 5. Formal verification surface
 
@@ -171,6 +237,8 @@ Public wire evidence added in this work:
 - PayloadContainer multiple payloads, including the zero-optional-IE case
   (D.3-C).
 - IPHC both branches via `PduSessionModificationCommand` (D.4).
+- `PduSessionModificationRequest` non-3GPP device IPv4 (Round 2):
+  `2e0101c97c000f010d02aabb03c00002010101020304`.
 
 Direct formal layout evidence added in this work:
 
@@ -182,6 +250,9 @@ Direct formal layout evidence added in this work:
   condition-selected bytes, and TAI-list partial one-of (D.5). Review follow-up
   added the LP-WUSPS zero-valued sibling discriminator and a Non3gppDevice
   ancestor-source discriminator roundtrip.
+- Round 2 adds the IPv4 connection layout with address-only, port-range-only,
+  zero, one and two ranges, sequential count mismatch and rule-field identity
+  cases.
 
 The formal inventory and per-rule evidence are in
 [rule-coverage-matrix.md](rule-coverage-matrix.md).
@@ -222,6 +293,11 @@ Interpretation:
   `MISSING_MANDATORY` (`PduSessionEstablishmentReject`, where the current schema
   requires `back_off_timer_value`).
 - No old non-match became a match.
+- The corpus was rerun after the Round 2 changes with the same descriptor and
+  empty context. The 408-record counts are unchanged; the v0.4
+  `PduSessionModificationRequest` samples do not contain the non-3GPP device
+  information IE (`0x7C`), so the new path is not exercised by this corpus.
+  Round 2 introduced no new corpus success or failure.
 - `MISSING_CONTEXT` decode errors rose from 82 to 176, while
   `UNSUPPORTED_RULE` decode errors fell from 71 to 7. The newer schema requires
   caller-supplied context flags that the v0.4 samples do not carry; context is
@@ -283,8 +359,34 @@ special-casing and no defect in the D.4 self-referential fallback or the
   `LengthFromField` on the same terms as Decode.
 
 The reviewer's baseline runs passed both without and with the formal descriptor.
-The follow-up code and tests were committed after that review and are included
-in the implementation HEAD recorded above.
+The follow-up code and tests were committed in `1c43649` and are included in the
+final implementation HEAD recorded above.
+
+### Round 2 review
+
+`reviewer-d3c-round2` reviewed `138a8c2..57ef7cc`, independently verified the
+fixed public wire bytes and context map, and ran the targeted formal tests. It
+found no HIGH or MEDIUM issue and confirmed the 23/35 and 51/64 model delta and
+the five proposed promotions. It raised five LOW items:
+
+- Sequential count width capacity is now checked by `sequentialCountFitsWidth`
+  and covered by `TestSequentialCountFieldWidthOverflow`.
+- The count rule must name the step's own count field; this is enforced by
+  `validateSequentialCountRuleField` and a formal negative subtest.
+- A derived count field still obeys its conditional-presence rule: Encode with
+  the field omitted fails with `MISSING_MANDATORY`. The public test now asserts
+  this behavior.
+- A public wire with an understated count fails with `TRUNCATED`; the public
+  test now asserts it. A raw element decode may return a shorter consumed length
+  under the element-boundary contract.
+- The static inventory does not resolve ancestor-source one-of discriminators
+  and still under-reports `R-NON-3GPP-DEVICE-LAYOUT`; runtime resolves the
+  ancestor and the public IPv4 path passes. This is documented as a model
+  limitation.
+
+The review-fix commit is `ca76a55`; the full local suite and CI run
+51121195273 pass. The five rule promotions are included in the final coverage
+counts.
 
 ## 8. Remaining work and residual risks
 
@@ -312,6 +414,36 @@ in the implementation HEAD recorded above.
 10. TAI-list containers with multiple open-ended partial-list elements are not
     counted as completely encodable. The direct TAI-list partial one-of test
     covers a single branch.
+11. Non-terminal open-ended one-of members without a named length remain
+    fail-closed. This blocks the IPv4v6/IPv6 address-or-prefix branches and the
+    complete IPv4v6/IPv6 connection layouts.
+12. Sequential count widths that are not a whole number of octets, or that use
+    a non-octet-aligned MSB, fail closed. No formal rule currently uses such a
+    shape.
+13. The static inventory does not resolve ancestor-source one-of
+    discriminators, so it can under-report such layouts. Runtime execution
+    resolves the ancestor through the live scope stack; this is verified by the
+    public `Non3gppDevice` path.
+
+Derived count fields still require the ProtoBuf field to be present when its
+conditional-presence rule applies; the wire value is derived regardless of the
+caller's placeholder. The Round 2 tests cover both a conflicting value and an
+omitted field.
+
+Next development priorities, in estimated impact order:
+
+1. Add a generic bounded rule for the non-terminal open-ended IPv6
+   address/prefix one-of, unblocking the IPv4v6/IPv6 layouts.
+2. Extend value-structure (non-layout) messages with one-of, message, string
+   and length-derived scalar handling; this is the broadest remaining public
+   message-path gap.
+3. Implement type 1 `LENGTH_WIDTH NONE` / shared discriminator-octet semantics
+   for the Service-level-AA type 1 parameter.
+4. Implement placement/trailer-after-block support, starting with the QoS rule
+   packet-filter list and its fixed trailer fields.
+5. Close the remaining D.3-C residuals: CAG trailing-octet tolerance,
+   cross-message count ordering, the 65,536-element fixture and non-terminal
+   unframed bytes.
 
 ## 9. Verification commands
 
@@ -324,8 +456,8 @@ Local, `GOWORK=off`:
 - `go test -count=1 -race ./...` (without formal descriptor) — PASS
 - `go test -count=1 -race ./...` (with pinned formal descriptor) — PASS
 
-GitHub Actions: [run 51111375978](https://github.com/odango-chan/nas-codec/actions/runs/51111375978)
-— success on `1c43649` (fixture regeneration, required formal tests without
+GitHub Actions: [run 51121195273](https://github.com/odango-chan/nas-codec/actions/runs/51121195273)
+— success on `ca76a55` (fixture regeneration, required formal tests without
 skips, full tests and race tests).
 
 Phase reports:
@@ -335,4 +467,5 @@ Phase reports:
 - [Phase 2-D.3-C](phase2d3c-length-count-derivation.md)
 - [Phase 2-D.4](phase2d3d-iphc-self-reference.md)
 - [Phase 2-D.5](phase2d3e-oneof-discriminator.md)
+- [Round 2](phase2d3c-round2-sequential-counts.md)
 - [Overnight progress](phase2d3-overnight-progress.md)
