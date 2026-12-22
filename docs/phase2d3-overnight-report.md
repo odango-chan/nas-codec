@@ -8,8 +8,8 @@
 - Branch: `feat/phase2d3-generic-codec-overnight-20261222`
 - Cumulative Draft PR: <https://github.com/odango-chan/nas-codec/pull/12>,
   based on `feat/phase2d2b-conditional-block-encode-20261222`
-- Implementation HEAD (code and CI): `3c238fcc5b9fdd69f57f5ee32d1d38788ad5f55f`
-- CI for that HEAD: [run 51133499441](https://github.com/odango-chan/nas-codec/actions/runs/51133499441)
+- Implementation HEAD (code and CI): `0ed9bc8591883f2de7a1ac83cd71f19e990c2785`
+- CI for that HEAD: [run 51150938862](https://github.com/odango-chan/nas-codec/actions/runs/51150938862)
   — success (Go test job).
 - Formal schema: `odango-chan/ca-schemas` commit
   `707d8132b5e28478589402410ceaae26f230e263`, schema `2.2.0`, registry v5
@@ -41,12 +41,15 @@ that was included in the passing CI run.
 | `ca76a55` | Round 2 review fixes: width capacity, count-rule field identity and negative tests |
 | `6da9c87` | Round 3: fixed value-plan message boundaries and IPv6/IPv4v6 connection paths |
 | `3c238fc` | Round 3 review fixes: fixed-region guard, stronger synthetic fail-closed child, extra IPv6/IPv4v6 edge coverage |
+| `dff834d` | Round 4A: value-plan one-ofs, non-repeated message fields, strings/bytes and conditional element-layout one-of fields |
+| `e9eb501` | Round 4B: value-plan following/constant length derivation, cursor advance, named-length-bounded nested layouts and public RemoteUeReport |
+| `0ed9bc8` | Round 4 review fixes: condition-false bit coverage, mandatory length-field presence, mixed encoding-order guard and PRUK/HPLMN public RemoteUeReport |
 
 Documentation commits after the implementation HEAD record this report and the
 updated capability counts.
 
-Diff against the PR #11 head at the implementation HEAD: 42 files changed,
-11,954 insertions, 604 deletions (production code, tests, synthetic fixtures and
+Diff against the PR #11 head at the implementation HEAD: 48 files changed,
+14,331 insertions, 620 deletions (production code, tests, synthetic fixtures and
 the pre-report documentation).
 
 ## 3. Implementation summary
@@ -196,6 +199,43 @@ the pre-report documentation).
   `R-NON-3GPP-DEVICE-LAYOUT` and
   `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT`.
 
+### 3.8 Round 4 — value structures, derived lengths and the Remote UE path
+
+- Value-plan (non-layout) messages now execute real one-of groups (message,
+  bytes and scalar members) selected by `WhichOneof`, declared discriminators
+  and conditions. Non-repeated message fields, terminal unframed UTF-8 strings
+  and bytes, child IE octet bounds and message-value octet validation are
+  covered. Conditional one-of member FIELD steps execute in element layouts,
+  which unblocked `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT`.
+- Value-plan decoding is condition-aware for bit-coordinate fields. A skipped
+  condition-false field is accepted only when bits not covered by another
+  decoded field or a fixed region are zero; the Round 4 review fix returns
+  `CONDITION_VIOLATION` for orphaned non-zero bits. Conditional fields without
+  bit coordinates are not silently skipped.
+- Value-plan length-derived scalars execute for following-octets and constant
+  measures on explicit octet-aligned bit coordinates of at most eight octets.
+  Encode reserves the length field, sizes the value, derives and range-checks
+  the length. Decode requires the length field to be read and validates the
+  declared end. Value-plan named-field/length-width/non-octet measures remain
+  fail-closed. A value-plan bytes-cursor advance and a named-length-bounded
+  nested-layout encode relaxation complete the Remote UE chain.
+- The two OxiRush real samples
+  (`2e0101d80003100131`/`2e0101d90003100131`, `nas-5gs.tsv:92/93`) are now
+  strict-round-trip vectors. The existing
+  `free5gc-registration-request-range` reject vector changes from `VALUE_RANGE`
+  to `TRAILING_OCTETS` because the condition-aware decoder now skips the
+  unselected identity bits; it remains a rejected input.
+- Formal public `RemoteUeReport` wires cover one NAI context with HPLMN absent
+  (`2e0101da760010010e0103616263090a00000101020304`) and one 64-bit PRUK context
+  with HPLMN present
+  (`2e0101da760018011609080102030405060708090a00000101020304010203`). They
+  exercise the context-list count, context length, named remote UE ID length,
+  NAI/PRUK variants and both states of the HPLMN conditional block.
+- Direct tests cover the value-plan one-of/message/string paths, the protocol
+  layout, the four following-length value structures (MbsTaiList, NrCgiList,
+  EcsFqdnAddress, EcsSupportedPlmnInformation), empty/truncated length-field
+  rejection and condition-false bit-field rejection.
+
 ## 4. Coverage and formal capability changes
 
 ### Phase completion status
@@ -209,39 +249,46 @@ the pre-report documentation).
 | 2-D.5 | PARTIAL | Generic one-of members, discriminator octets, source kinds and ancestor resolution | Direct formal one-of tests; IPv4 non-3GPP public path exercises ancestor-source resolution; Round 3 adds the IPv6 address/prefix path | Type 1 `NONE`/shared octet; value-structure one-ofs; other truly open-ended non-terminal members; TAI-list containers; layout-level `DELEGATED_PAYLOAD` |
 | Round 2 | PASS | Sequential count-derived scalar fields; public non-3GPP IPv4 path | Fixed public wire plus direct cases; 23/35 and 51/64 model at the end of Round 2 | The IPv4v6/IPv6 address branches were blocked at the end of Round 2 and were resolved in Round 3; original D.3-C residuals remain |
 | Round 3 | PASS | Fixed value-plan message boundaries; IPv6/IPv4v6/Ethernet connection paths; all non-3GPP branches and repeated device list public-wire verified | Direct IPv6/IPv4v6 layouts plus public IPv6/IPv4v6/Ethernet/two-device wires; 25/35 and 53/64 model | Other fixed value-plan messages still lack targeted public-wire evidence; original residuals remain |
+| Round 4 | PASS | Value-plan one-ofs, message fields, terminal strings/bytes, condition-aware decode, conditional one-of FIELD steps, value-plan following/constant lengths and named-length-bounded nested layouts; Remote UE chain public-wire path | Two OxiRush real vectors; two public RemoteUeReport wires (NAI/HPLMN-absent and PRUK/HPLMN-present); direct value-plan, protocol and length tests; 25/35 and 53/64 static model, 16/64 public blocks, 22/58 messages | Unknown/untyped one-of fallback, value-plan named/width/non-octet lengths, IMEI remote UE variant and other address branches, TAI-list containers, placement and original D.3-C residuals remain |
 
 Rule coverage changes:
 
 | Status | PR #11 head | Final | Delta |
 |---|---:|---:|---:|
-| SUPPORTED | 387 | 413 | +26 |
-| PARTIAL | 425 | 399 | -26 |
+| SUPPORTED | 387 | 424 | +37 |
+| PARTIAL | 425 | 388 | -37 |
 | UNSUPPORTED | 18 | 18 | 0 |
 | SCHEMA_INCOMPLETE | 3 | 3 | 0 |
 | TOTAL | 833 | 833 | 0 |
 
-The 26 supported additions are the 13 rules promoted in D.3-A/B, D.3-C and
-D.4, the five Round 2 promotions and the eight Round 3 promotions.
+The 37 supported additions are the 13 rules promoted in D.3-A/B, D.3-C and
+D.4, the five Round 2 promotions, the eight Round 3 promotions and the eleven
+Round 4 promotions.
 
 Static encode-capability model for the 35 conditional-block layouts and 64
 conditional blocks:
 
-| Metric | PR #11 head | End of D.3-C | End of D.5 (review-corrected) | Round 2 final | Round 3 final |
-|---|---:|---:|---:|---:|---:|
-| Conditional block child sequences encodable | 20/64 | 49/64 | 47/64 | 51/64 | 53/64 |
-| Complete conditional-block layouts encodable | 3/35 | 22/35 | 22/35 | 23/35 | 25/35 |
-| Formal wire-tested conditional blocks (D.2-B metric) | 4/64 | 6/64 | 6/64 | 8/64 | 15/64 |
-| Formal message types with public wire evidence | 20/58 | 20/58 | 20/58 | 20/58 | 20/58 |
+| Metric | PR #11 head | End of D.3-C | End of D.5 (review-corrected) | Round 2 final | Round 3 final | Round 4 final |
+|---|---:|---:|---:|---:|---:|---:|
+| Conditional block child sequences encodable | 20/64 | 49/64 | 47/64 | 51/64 | 53/64 | 53/64 |
+| Complete conditional-block layouts encodable | 3/35 | 22/35 | 22/35 | 23/35 | 25/35 | 25/35 |
+| Formal wire-tested conditional blocks (D.2-B metric) | 4/64 | 6/64 | 6/64 | 8/64 | 15/64 | 16/64 |
+| Formal message types with public wire evidence | 20/58 | 20/58 | 20/58 | 20/58 | 20/58 | 22/58 |
 
 The message-count row is measured from the repository's public wire vectors and
-formal tests (17 real-vector message types plus `DlNasTransport`,
-`PduSessionModificationCommand` and `ServiceLevelAuthenticationCommand` from
-formal public-roundtrip tests). The overnight work, Round 2 and Round 3 added
-new public paths within these message types; they did not add a new verified
-message type. The formal wire-tested block count starts at the D.2-B baseline
-4/64 and adds the PayloadContainer event-notification and multiple-payloads
-blocks (D.3), the two IPv4 connection blocks (Round 2), and the IPv6, IPv4v6
-and Ethernet blocks (Round 3), for 15/64.
+formal tests. Round 4 has **19 real-vector message types** (16 free5GC/UERANSIM
+types in `phase2c.json`, `PduSessionModificationRequest` in `phase2d1.json`, and
+the two OxiRush Service-level-AA types) plus formal-only `DlNasTransport`,
+`PduSessionModificationCommand` and `RemoteUeReport`, for **22/58**.
+`ServiceLevelAuthenticationCommand` moved from formal-only to real-vector in
+Round 4. The formal wire-tested block count starts at the D.2-B baseline 4/64
+and adds the PayloadContainer event-notification and multiple-payloads blocks
+(D.3), the two IPv4 connection blocks (Round 2), the IPv6, IPv4v6 and Ethernet
+blocks (Round 3), and `R-REMOTE-UE-CONTEXT-LAYOUT#hplmn-id` (Round 4, both
+HPLMN-present and HPLMN-absent public states), for 16/64. The static model remains
+at 25/35 complete layouts and 53/64 child sequences; it does not credit the
+publicly exercised `R-REMOTE-UE-CONTEXT-LAYOUT` because its nested Remote UE ID
+layout is named-length-bounded rather than statically fixed.
 
 Promoted rules:
 
@@ -272,6 +319,13 @@ Promoted rules:
   `R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES`,
   `R-NON-3GPP-DEVICE-LAYOUT` and
   `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT`.
+- Round 4: `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`,
+  `R-REMOTE-UE-CONTEXT-LAYOUT`, `R-REMOTE-UE-ID-LAYOUT`,
+  `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT`,
+  `R-COUNT-REMOTE-UE-CONTEXTS`, `R-LENGTH-REMOTE-UE-CONTEXT`,
+  `R-LENGTH-REMOTE-UE-ID`, `R-LENGTH-MBS-TAI-LIST`,
+  `R-LENGTH-NR-CGI-LIST-CONTENTS`, `R-LENGTH-ECS-FQDN` and
+  `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION`.
 
 The D.5 review corrected its earlier 51/64 and 23/35 counts to 47/64 and 22/35
 because block capability is evaluated in the enclosing tail context and a
@@ -288,7 +342,11 @@ layouts are `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` and
 address-or-prefix blocks with actual fixed-boundary support and public-wire
 evidence, while the CIPHERING container claim remains withdrawn. The direct
 TAI-list partial one-of test still covers a single branch, not the full
-container.
+container. Round 4 leaves the static model at 53/64 and 25/35; the public
+RemoteUeReport wires execute the complete `R-REMOTE-UE-CONTEXT-LAYOUT`,
+including both states of its `hplmn-id` block, but the model keeps its
+conservative count because the nested Remote UE ID layout is named-length-bounded.
+Formal public-wire-verified conditional blocks are now 16/64.
 
 ## 5. Formal verification surface
 
@@ -306,9 +364,18 @@ Public wire evidence added in this work:
   IPv4/IPv6 prefix plus both port ranges (Round 3).
 - `PduSessionModificationRequest` non-3GPP Ethernet with and without VLAN tag,
   plus a two-device Ethernet `Non3gppDeviceInformation` (Round 3).
+- OxiRush real samples for `ServiceLevelAuthenticationCommand`
+  (`2e0101d80003100131`) and `ServiceLevelAuthenticationComplete`
+  (`2e0101d90003100131`) (Round 4).
+- Public formal `RemoteUeReport` wires with NAI/HPLMN-absent
+  (`2e0101da760010010e0103616263090a00000101020304`) and PRUK/HPLMN-present
+  (`2e0101da760018011609080102030405060708090a00000101020304010203`) contexts
+  (Round 4).
 
 The Round 3 public wires are recorded byte-for-byte in
-[phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md).
+[phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md); the
+Round 4 wires and tests are recorded in
+[phase2d3-round4-value-structure.md](phase2d3-round4-value-structure.md).
 
 Direct formal layout evidence added in this work:
 
@@ -327,6 +394,10 @@ Direct formal layout evidence added in this work:
   prefix length 0 and 64, zero/one/two port ranges, absent IPv4 address and
   absent IPv6 form. The synthetic fail-closed child fixture now carries a
   variable bytes field.
+- Round 4 adds value-plan one-of/message/string/derived-length tests, the direct
+  `RemoteUeProtocolAndAddressInformation` layout, following-length value-plan
+  tests for MbsTaiList, NrCgiList, EcsFqdnAddress and EcsSupportedPlmnInformation,
+  condition-false bit coverage and empty length-field rejection tests.
 
 The formal inventory and per-rule evidence are in
 [rule-coverage-matrix.md](rule-coverage-matrix.md).
@@ -355,18 +426,21 @@ Current result with the pinned formal descriptor and empty context:
 
 | Slice | Records | MATCH | DECODE | ENCODE | DIFF |
 |---|---:|---:|---:|---:|---:|
-| All records | 408 | 46 | 312 | 50 | 0 |
-| Unique inputs | 299 | 20 | 237 | 42 | 0 |
-| Non-CHECK records | 391 | 46 | 295 | 50 | 0 |
-| Non-CHECK unique | 283 | 20 | 221 | 42 | 0 |
+| All records | 408 | 48 | 304 | 56 | 0 |
+| Unique inputs | 299 | 22 | 230 | 47 | 0 |
+| Non-CHECK records | 391 | 48 | 287 | 56 | 0 |
+| Non-CHECK unique | 283 | 22 | 214 | 47 | 0 |
 
 Interpretation:
 
-- All 46 current matches were already matches. The lost old matches are 38
-  Decode `MISSING_CONTEXT`, 21 Encode `MISSING_CONTEXT`, and 1 Decode
+- The 48 current matches are the 46 prior matches plus the two OxiRush
+  Service-level-AA samples. No previously matching sample was lost. The matches
+  lost relative to the historical v0.4 baseline remain 38 Decode
+  `MISSING_CONTEXT`, 21 Encode `MISSING_CONTEXT`, and 1 Decode
   `MISSING_MANDATORY` (`PduSessionEstablishmentReject`, where the current schema
   requires `back_off_timer_value`).
-- No old non-match became a match.
+- The two OxiRush samples are the only old non-matches that became matches in
+  Round 4.
 - The corpus was rerun after the Round 2 changes with the same descriptor and
   empty context. The 408-record counts are unchanged; the v0.4
   `PduSessionModificationRequest` samples do not contain the non-3GPP device
@@ -378,11 +452,21 @@ Interpretation:
   The v0.4 samples still do not contain IE `0x7C`, so the Round 3 public
   branches are not exercised by this corpus. Round 3 introduced no new corpus
   success or failure.
-- `MISSING_CONTEXT` decode errors rose from 82 to 176, while
-  `UNSUPPORTED_RULE` decode errors fell from 71 to 7. The newer schema requires
-  caller-supplied context flags that the v0.4 samples do not carry; context is
-  intentionally never inferred. The affected samples fail before the new
-  one-of/discriminator and wire features can be exercised.
+- The corpus was rerun after Round 4A, Round 4B and the Round 4 review fixes.
+  Every run produces 48 MATCH / 304 DECODE / 56 ENCODE / 0 DIFF for the 408
+  records and 22 / 230 / 47 / 0 for the 299 unique inputs. Sixty-eight records
+  changed error classification: most moved from `VALUE_RANGE` to
+  `MISSING_CONTEXT` or `MISSING_MANDATORY` as condition-false identity fields
+  are now correctly skipped; six became `ENCODE:MISSING_CONTEXT`, two became
+  `DECODE:FIXED_BITS`, one became `DECODE:TRUNCATED`, and the two OxiRush
+  samples became matches. No previously matching sample was lost and DIFF
+  remains 0. The formal `RemoteUeReport` wires are not v0.4 samples.
+- At the end of the earlier context-complete transition, `MISSING_CONTEXT`
+  decode errors had risen from 82 to 176 and `UNSUPPORTED_RULE` decode errors
+  had fallen from 71 to 7. Those are historical counts; Round 4 moves further
+  records from `VALUE_RANGE` to `MISSING_CONTEXT`/`MISSING_MANDATORY`. The newer
+  schema requires caller-supplied context flags that the v0.4 samples do not
+  carry; context is intentionally never inferred.
 - The v0.4 result is therefore not a byte-for-byte conformance baseline for the
   newer schema. The context-complete replay needs either a corpus that carries
   its caller contexts or a documented context source mapping; neither is
@@ -500,6 +584,48 @@ The review-fix commit is `3c238fc`; the full local suite and CI run
 51133499441 pass. The eight promotions are included in the final coverage
 counts.
 
+### Round 4 review
+
+`reviewer-round4a` reviewed `dff834d` and returned **GO** with no HIGH finding.
+It raised one MEDIUM: a condition-false bit-coordinate value field was skipped
+without checking for non-zero bits, allowing a malformed
+`ExtendedVlanPcpDeiComponent` value (`1f`) to decode. It also raised LOW items
+for conditional no-bit-coordinate fields, the encode-side condition skip and
+the mixed nil/non-nil one-of encoding-order guard. It independently verified the
+two OxiRush vectors, the `free5gc-registration-request-range` expectation change,
+and the 21/58 message count at `dff834d`. It recommended no promotion from
+`dff834d` alone because the RemoteUe protocol layout lacked a public wire path.
+
+`reviewer-round4b` reviewed `e9eb501` and returned **GO** with no HIGH finding.
+It raised one MEDIUM: a value-plan length-derived field with unspecified
+presence could be skipped when it started beyond the available data, so an
+empty MbsTaiList value decoded without a length check. It confirmed the
+`RemoteUeReport` wire and the 22/58 message count, and recommended the 11
+promotions with the caveat that public coverage is NAI/TCP/IPv4/HPLMN-absent
+only at that commit. Its LOW items covered the fail-closed value-plan
+named/length-width/non-octet measures and limited value-plan length test
+coverage.
+
+`reviewer-round4fix` reviewed `0ed9bc8` and returned **GO** with no HIGH or
+MEDIUM findings. It confirmed the condition-false bit coverage fix, the
+mandatory length-field fix, the valid FiveGsMobileIdentity overlap cases, the
+ExtendedVlan valid/invalid wires, the MbsTaiList empty and partial-length
+behaviour, the all-36 formal one-of encoding-order scan, and the PRUK/HPLMN wire
+layout. It also confirmed 22/58 and independently reran the v0.4 corpus to
+48 MATCH / 304 DECODE / 56 ENCODE / 0 DIFF (unique 22 / 230 / 47 / 0). The 11
+promotions were approved with the caveat that public RemoteUeReport coverage is
+NAI/PRUK and TCP/IPv4 with HPLMN present/absent, not every declared Remote UE
+identity or address variant.
+
+The remaining Round 4 LOW items are documented in section 8:
+`checkSkippedConditionalBits` does not include conditional scalar-bit one-of
+members (all such formal members are layout-driven), condition-false fields
+without bit coordinates fall through to normal decoding (public Decode/Encode
+still runs the condition walk), and value-plan named/dynamic/non-octet length
+measures remain fail-closed. The review-fix commit is `0ed9bc8`; CI run
+51150938862 passes. The eleven Round 4 promotions are included in the final
+coverage counts.
+
 ## 8. Remaining work and residual risks
 
 1. Type 1 `LENGTH_WIDTH` `NONE` / shared discriminator octet semantics
@@ -507,9 +633,14 @@ counts.
    length-width check rather than guessing the shared octet.
 2. Layout-level `DELEGATED_PAYLOAD` steps. The formal schema has no instance of
    this step kind; field-level known-boundary delegation is executable.
-3. Value-structure messages without an element layout that contain one-ofs,
-   non-repeated message fields, string fields or length-derived scalars. These
-   block some enclosing public message paths for the new D.5 one-of features.
+3. Value-plan named-field, length-width and non-octet-aligned length measures
+   remain fail-closed. Conditional non-repeated message fields without bit
+   coordinates and the encode-side condition skip for non-terminal unframed
+   bytes remain asymmetries; no formal public path was found for these LOW
+   items. Value-plan length evidence covers MbsTaiList, NrCgiList,
+   EcsFqdnAddress and EcsSupportedPlmnInformation; EcsSupportedPlmnsList,
+   RtpPayloadInformationList and MappedEpsBearerContext remain Partial for lack
+   of targeted evidence.
 4. CAG superfluous-trailing-octet tolerance is not implemented; the generic
    following-length check requires an exact end.
 5. Cross-message count validation can run before an ancestor list is decoded
@@ -534,15 +665,21 @@ counts.
     a non-octet-aligned MSB, fail closed. No formal rule currently uses such a
     shape.
 13. The static inventory does not resolve ancestor-source one-of
-    discriminators, so it can under-report such layouts. Runtime execution
-    resolves the ancestor through the live scope stack; this is verified by the
-    public `Non3gppDevice` path.
+   discriminators and does not credit named-length-bounded nested layouts, so
+   it can under-report such layouts. Runtime execution resolves the ancestor
+   through the live scope stack and executes the RemoteUeReport context layout;
+   this is verified by the public `Non3gppDevice` and `RemoteUeReport` paths.
 14. Fixed value-plan inference now covers 32 qualifying nested value-plan
-    messages; only the IPv6/IPv4v6/Ethernet non-3GPP public paths have targeted
-    public-wire evidence. A broader audit of the other fixed messages and any
-    newly executable rules or public paths remains. Regions that begin at or
-    beyond the field extent are conservatively treated as optional extension
-    octets; no current formal message has such a region.
+   messages; only the IPv6/IPv4v6/Ethernet non-3GPP public paths have targeted
+   public-wire evidence. Round 4 adds direct value-plan message and length
+   tests, but not public wires for those 32 messages. A broader audit of the
+   other fixed messages and any newly executable rules or public paths remains.
+   Regions that begin at or beyond the field extent are conservatively treated
+   as optional extension octets; no current formal message has such a region.
+15. The unselectable `unknown` one-of fallback member in the ServiceLevel-AA,
+   QoS flow and N3QAI parameter layouts remains Partial; the OxiRush vectors
+   cover only known parameter type 0x10. A contract decision is required before
+   accepting unknown or untyped parameter bytes.
 
 Derived count fields still require the ProtoBuf field to be present when its
 conditional-presence rule applies; the wire value is derived regardless of the
@@ -551,15 +688,17 @@ omitted field.
 
 Next development priorities, in estimated impact order:
 
-1. Extend value-structure (non-layout) messages with one-of, message, string
-   and length-derived scalar handling; this is the broadest remaining public
-   message-path gap.
-2. Implement type 1 `LENGTH_WIDTH NONE` / shared discriminator-octet semantics
-   for the Service-level-AA type 1 parameter.
-3. Implement placement/trailer-after-block support, starting with the QoS rule
+1. Implement TAI-list container semantics for multiple open-ended partial-list
+   elements; this is the next broad blocker for CIPHERING/LADN/NSAG layouts.
+2. Implement placement/trailer-after-block support, starting with the QoS rule
    packet-filter list and its fixed trailer fields.
-4. Audit the other 31 fixed value-plan messages (32 qualifying total) for
-   newly executable rules and public-wire paths, and strengthen their evidence.
+3. Implement type 1 `LENGTH_WIDTH NONE` / shared discriminator-octet semantics
+   and decide the unknown/untyped one-of fallback contract for ServiceLevel-AA
+   and QoS/N3QAI parameters.
+4. Audit the 32 fixed value-plan messages, extend value-plan length evidence to
+   EcsSupportedPlmnsList, RtpPayloadInformationList and MappedEpsBearerContext,
+   and add public vectors for the remaining Remote UE identity/address and
+   ServiceLevel-AA parameter variants.
 5. Close the remaining D.3-C residuals: CAG trailing-octet tolerance,
    cross-message count ordering, the 65,536-element fixture and non-terminal
    unframed bytes.
@@ -575,9 +714,11 @@ Local, `GOWORK=off`:
 - `go test -count=1 -race ./...` (without formal descriptor) — PASS
 - `go test -count=1 -race ./...` (with pinned formal descriptor) — PASS
 
-GitHub Actions: [run 51133499441](https://github.com/odango-chan/nas-codec/actions/runs/51133499441)
-— success on `3c238fc` (fixture regeneration, required formal tests, full
-tests and race tests). The earlier Round 2 run
+GitHub Actions: [run 51150938862](https://github.com/odango-chan/nas-codec/actions/runs/51150938862)
+— success on `0ed9bc8` (fixture regeneration, required formal tests, full
+tests and race tests). The earlier Round 3 run
+[51133499441](https://github.com/odango-chan/nas-codec/actions/runs/51133499441)
+passed on `3c238fc`, and the Round 2 run
 [51121195273](https://github.com/odango-chan/nas-codec/actions/runs/51121195273)
 passed on `ca76a55`.
 
@@ -590,4 +731,5 @@ Phase reports:
 - [Phase 2-D.5](phase2d3e-oneof-discriminator.md)
 - [Round 2](phase2d3c-round2-sequential-counts.md)
 - [Round 3](phase2d3-round3-fixed-value-plan.md)
+- [Round 4](phase2d3-round4-value-structure.md)
 - [Overnight progress](phase2d3-overnight-progress.md)

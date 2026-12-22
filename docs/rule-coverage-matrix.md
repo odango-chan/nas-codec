@@ -1,6 +1,6 @@
 # Rule coverage matrix — CA full 5GS NAS schema 2.2.0, registry v5
 
-This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, the Phase 2-D.3-A/B/C message/repeated, bytes and length/count work, the Phase 2-D.4 self-referential decode work, the Phase 2-D.5 one-of/discriminator work, the Round 2 sequential count work and the Round 3 fixed value-plan boundaries are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
+This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, the Phase 2-D.3-A/B/C message/repeated, bytes and length/count work, the Phase 2-D.4 self-referential decode work, the Phase 2-D.5 one-of/discriminator work, the Round 2 sequential count work, the Round 3 fixed value-plan boundaries and the Round 4 value-structure and derived-length work are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
 - Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
@@ -370,23 +370,82 @@ Rule-level status counts after this update:
   and synthetic-fixture LOW items were handled in commit `3c238fc`; see
   [phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md).
 
+## Round 4 — value structures, derived lengths and the Remote UE report path
+
+- Value-plan (non-layout) messages now support real one-of groups with
+  message/bytes/scalar members, non-repeated message fields, terminal unframed
+  UTF-8 strings and bytes, condition-aware decoding, and message-value
+  `value_min_octets`/`value_max_octets` validation. Conditional one-of member
+  FIELD steps in element layouts execute; the previously blocking value
+  structures for the Remote UE chain are covered.
+- Value-plan length-derived scalars now support following-octets and constant
+  measures on explicit, octet-aligned bit coordinates of at most eight octets.
+  Encoding reserves the length field, ignores the caller placeholder, derives
+  the value after the complete value is sized, and writes/range-checks it.
+  Decode requires the length field to be read and validates the declared end
+  against the complete value. Named-field, dynamic-width and non-octet-aligned
+  length measures remain fail-closed in value plans.
+- Condition-false bit-coordinate value fields are skipped only after checking
+  that bits not covered by another decoded field or a declared fixed region are
+  zero; uncovered non-zero bits fail with `CONDITION_VIOLATION`. The value-plan
+  bytes cursor advances after absolute bit-coordinate bytes, and nested layouts
+  with a named length may consume the remaining parent octets in Encode just as
+  they do in Decode.
+- Public evidence: the two OxiRush real samples
+  `ServiceLevelAuthenticationCommand` and `ServiceLevelAuthenticationComplete`
+  (type 0x10 device ID only), and formal public `RemoteUeReport` wires for a NAI
+  context with HPLMN absent
+  (`2e0101da760010010e0103616263090a00000101020304`) and a 64-bit PRUK context
+  with HPLMN present
+  (`2e0101da760018011609080102030405060708090a00000101020304010203`).
+  No public Service-level-AA context is claimed beyond the known 0x10 parameter.
+- Promoted rules (11): `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`,
+  `R-REMOTE-UE-CONTEXT-LAYOUT`, `R-REMOTE-UE-ID-LAYOUT`,
+  `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT`,
+  `R-COUNT-REMOTE-UE-CONTEXTS`, `R-LENGTH-REMOTE-UE-CONTEXT`,
+  `R-LENGTH-REMOTE-UE-ID`, `R-LENGTH-MBS-TAI-LIST`,
+  `R-LENGTH-NR-CGI-LIST-CONTENTS`, `R-LENGTH-ECS-FQDN` and
+  `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION`.
+- Kept Partial: `R-LENGTH-ECS-SUPPORTED-PLMNS-LIST`,
+  `R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST`, `R-LENGTH-MAPPED-EPS-CONTEXT`
+  (generic support, no targeted evidence); Service-level-AA/QoS/N3QAI parameter
+  and container layouts with the unselectable `unknown` one-of member; the QoS
+  rule layouts with placement/discriminator/delegated-child blockers; value-plan
+  named/width/non-octet length measures; TAI-list containers, PLACEMENT,
+  ALTERNATE_IEI and the three SCHEMA_INCOMPLETE rules.
+- Rule totals: `SUPPORTED 424 / PARTIAL 388 / UNSUPPORTED 18 /
+  SCHEMA_INCOMPLETE 3`.
+- Capability inventory: the static conditional-block model remains **25/35**
+  complete layouts and **53/64** child sequences. The public RemoteUeReport
+  wires execute the complete `R-REMOTE-UE-CONTEXT-LAYOUT`, including both states
+  of its `hplmn-id` conditional block; formal public-wire-verified conditional
+  blocks are **16/64**. Formal message types with public wire evidence are
+  **22/58** (19 real-vector types plus formal-only `DlNasTransport`,
+  `PduSessionModificationCommand` and `RemoteUeReport`).
+- Independent reviews: `reviewer-round4a` returned GO on `dff834d` with one
+  MEDIUM (condition-false bit coverage) and LOW items; `reviewer-round4b`
+  returned GO on `e9eb501` with one MEDIUM (missing length-field validation) and
+  LOW items. Commit `0ed9bc8` closes both MEDIUMs and adds the PRUK/HPLMN public
+  case; `reviewer-round4fix` verifies that commit. See
+  [phase2d3-round4-value-structure.md](phase2d3-round4-value-structure.md).
+
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
 |---|---:|---|---|
 | CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; field references resolve in the current, ancestor and direct-child message scopes; context keys remain caller-supplied; sequence operands remain explicitly unsupported. | Add sequence operands only with an explicit sequence context API. |
-| ELEMENT_LAYOUT | 205 | 15 Supported (the prior TNAN/IPHC/PayloadContainer/event-indicator set, `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`, and the Round 3 `R-IPV6-CONNECTION-INFORMATION-LAYOUT`, `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT`, `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-LAYOUT` and `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT`) + 189 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, sequential count-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT (message/bytes/scalar members selected by discriminator, condition or delegated fallback; fixed value-plan members are bounded and terminal members may use the element value limit), DISCRIMINATOR_OCTET, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive, including terminal self-referential Decode ordering), FIXED_OCTETS, END. Not executed: DELEGATED_PAYLOAD, one-of variants sharing the discriminator octet (type 1 ServiceLevelAA), truly open-ended non-terminal members without a named length (the IPv6 address/prefix member is now fixed by value-plan inference), placement-positioned fields, and value-structure one-ofs outside an element layout. | Complete the remaining layout and value-structure interpreter steps. |
+| ELEMENT_LAYOUT | 205 | 19 Supported (the prior TNAN/IPHC/PayloadContainer/event-indicator set, `R-IPV4-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`, the Round 3 `R-IPV6-CONNECTION-INFORMATION-LAYOUT`, `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT`, `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT`, `R-NON-3GPP-DEVICE-LAYOUT` and `R-NON-3GPP-DEVICE-INFORMATION-LAYOUT`, and the Round 4 `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`, `R-REMOTE-UE-CONTEXT-LAYOUT`, `R-REMOTE-UE-ID-LAYOUT` and `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT`) + 185 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned fixed bytes, length-derived scalar fields, sequential count-derived scalar fields, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (following-octets, named-field and discriminator-selected constant measures, dynamic width, oneof/bytes/message/steps after the length field), ONE_OF_VARIANT (message/bytes/scalar members selected by discriminator, condition or delegated fallback; fixed value-plan members are bounded and terminal members may use the element value limit), DISCRIMINATOR_OCTET, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive, including terminal self-referential Decode ordering), FIXED_OCTETS, END. Not executed: DELEGATED_PAYLOAD, one-of variants sharing the discriminator octet (type 1 ServiceLevelAA), unknown/untyped one-of fallback members such as the ServiceLevelAA `unknown` member, truly open-ended non-terminal members without a named length, placement-positioned fields, and named-field/dynamic-width/non-octet length measures inside value-plan messages. | Complete TAI-list containers, the residual unknown one-of fallback, named-field value-plan lengths and placement. |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
 | LENGTH_WIDTH | 3 | 2 Supported (the EPCO protocol-option and container width rules) + 1 Partial (Service-level-AA parameter width: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` shared-discriminator case fails explicitly with `UNSUPPORTED_RULE`). | Implement the type 1 shared-discriminator value semantics. |
 | ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
-| COUNT | 28 | 7 Supported (the PayloadContainer event, entry and optional-IE counts, `R-COUNT-NON-3GPP-IPV4-PORT-RANGES`, and the Round 3 `R-COUNT-NON-3GPP-IPV6-PORT-RANGES`, `R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES` and `R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES`, all wire-verified) + 21 Partial. Constant, same-message and live-scope cross-message list-field ENCODED_ELEMENT_COUNT execute; count fields are validated after the element is decoded so a count may precede its list. | Implement other count sources only when a formal rule requires them. |
-| LENGTH_DERIVATION | 82 | 7 Supported (TNAN ID lengths, event-indicator length and PayloadContainer entry/optional-IE lengths plus `R-LENGTH-NON-3GPP-DEVICE` and `R-LENGTH-NON-3GPP-DEVICE-ID`, all wire-verified) + 75 Partial. Following-octets, named-field and discriminator-selected constant measures execute; named measurement covers bytes, message, repeated-list and scalar octet spans; length nesting, dynamic LENGTH_WIDTH and includes-length-field-itself are handled. Cross-message length references remain unsupported. | Round 2: cross-message length references. |
+| COUNT | 28 | 8 Supported (the PayloadContainer event, entry and optional-IE counts, `R-COUNT-NON-3GPP-IPV4-PORT-RANGES`, the Round 3 `R-COUNT-NON-3GPP-IPV6-PORT-RANGES`, `R-COUNT-NON-3GPP-IPV4V6-IPV4-PORT-RANGES` and `R-COUNT-NON-3GPP-IPV4V6-IPV6-PORT-RANGES`, and the Round 4 `R-COUNT-REMOTE-UE-CONTEXTS`, all wire-verified) + 20 Partial. Constant, same-message and live-scope cross-message list-field ENCODED_ELEMENT_COUNT execute; count fields are validated after the element is decoded so a count may precede its list. | Implement other count sources only when a formal rule requires them. |
+| LENGTH_DERIVATION | 82 | 13 Supported (TNAN ID lengths, event-indicator length and PayloadContainer entry/optional-IE lengths, `R-LENGTH-NON-3GPP-DEVICE` and `R-LENGTH-NON-3GPP-DEVICE-ID`, and the Round 4 `R-LENGTH-REMOTE-UE-CONTEXT`, `R-LENGTH-REMOTE-UE-ID`, `R-LENGTH-MBS-TAI-LIST`, `R-LENGTH-NR-CGI-LIST-CONTENTS`, `R-LENGTH-ECS-FQDN` and `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION`, all wire-verified) + 69 Partial. Following-octets, named-field and discriminator-selected constant measures execute; named measurement covers bytes, message, repeated-list and scalar octet spans; length nesting, dynamic LENGTH_WIDTH and includes-length-field-itself are handled. Value-plan following/constant lengths on explicit octet-aligned bit coordinates execute; value-plan named/width/non-octet measures fail closed. Cross-message length references remain unsupported. | Implement cross-message length references and value-plan named/dynamic measures. |
 | CONSISTENCY | 2 | Supported: generic MUTUAL_EXCLUSION and SEQUENCE_PAIRING (one-to-one, adjacent) validators; PRESENCE_PAIRING and unknown kinds fail closed. | Implement PRESENCE_PAIRING if a formal rule declares it. |
 | DELEGATED_STRUCTURE | 115 | 113 Partial (known-boundary framing is available; unknown boundaries fail closed) + 2 INCOMPLETE (`R-5GMM-SOR-GAD-SHAPE-DESCRIPTION`, `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT`). | Resolve the two declared schema gaps externally; keep INCOMPLETE rules fail-closed. |
 
 Audit counts from the same metadata:
 
-- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented. The D.5 review corrected the model to 47 block child sequences and 22 complete layouts; Round 2 raised it to 51 and 23; Round 3 raises it to 53 block child sequences and 25 complete layouts. The newly complete layouts are `R-IPV4-CONNECTION-INFORMATION-LAYOUT` (Round 2), `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` and `R-IPV6-CONNECTION-INFORMATION-LAYOUT` (Round 3); the new capable blocks are the two `ipv6-address-or-prefix-block` steps. The earlier D.5 claims for the IPv4v6/IPv6 address-or-prefix blocks and the CIPHERING container were withdrawn when the model was corrected; Round 3 re-establishes the two IPv6 address-or-prefix blocks through fixed value-plan boundaries and public-wire evidence, while the CIPHERING container claim remains withdrawn. Formal public-wire-verified conditional blocks: 15/64. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline, [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for Phase 2-D.3-A, [phase2d3b-bytes-bit-coordinates.md](phase2d3b-bytes-bit-coordinates.md) for Phase 2-D.3-B, [phase2d3c-length-count-derivation.md](phase2d3c-length-count-derivation.md) for Phase 2-D.3-C, [phase2d3d-iphc-self-reference.md](phase2d3d-iphc-self-reference.md) for Phase 2-D.4, [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md) for Phase 2-D.5, [phase2d3c-round2-sequential-counts.md](phase2d3c-round2-sequential-counts.md) for Round 2 and [phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md) for Round 3.
+- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented. The D.5 review corrected the model to 47 block child sequences and 22 complete layouts; Round 2 raised it to 51 and 23; Round 3 raises it to 53 block child sequences and 25 complete layouts. The newly complete layouts are `R-IPV4-CONNECTION-INFORMATION-LAYOUT` (Round 2), `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` and `R-IPV6-CONNECTION-INFORMATION-LAYOUT` (Round 3); the new capable blocks are the two `ipv6-address-or-prefix-block` steps. The earlier D.5 claims for the IPv4v6/IPv6 address-or-prefix blocks and the CIPHERING container were withdrawn when the model was corrected; Round 3 re-establishes the two IPv6 address-or-prefix blocks through fixed value-plan boundaries and public-wire evidence, while the CIPHERING container claim remains withdrawn. Round 4 leaves the static model at 53 block child sequences and 25 complete layouts; the public RemoteUeReport wires execute the complete `R-REMOTE-UE-CONTEXT-LAYOUT` including both states of its `hplmn-id` block, and formal public-wire-verified conditional blocks are **16/64**. The static model remains conservative about named-length-bounded nested layouts. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline, [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for Phase 2-D.3-A, [phase2d3b-bytes-bit-coordinates.md](phase2d3b-bytes-bit-coordinates.md) for Phase 2-D.3-B, [phase2d3c-length-count-derivation.md](phase2d3c-length-count-derivation.md) for Phase 2-D.3-C, [phase2d3d-iphc-self-reference.md](phase2d3d-iphc-self-reference.md) for Phase 2-D.4, [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md) for Phase 2-D.5, [phase2d3c-round2-sequential-counts.md](phase2d3c-round2-sequential-counts.md) for Round 2, [phase2d3-round3-fixed-value-plan.md](phase2d3-round3-fixed-value-plan.md) for Round 3 and [phase2d3-round4-value-structure.md](phase2d3-round4-value-structure.md) for Round 4.
 - Layout rules containing a DISCRIMINATOR_OCTET step: 1 (executed in both directions after Phase 2-D.5); containing NEXT_MARKER termination: 1 (executed); containing DELEGATED_PAYLOAD: 0.
 - Length-derivation rules with a LENGTH_WIDTH dependency: 3.
 - Fields declaring length_width_rule_id: 3.
@@ -706,7 +765,7 @@ Audit counts from the same metadata:
 | `R-COUNT-NON-3GPP-IPV6-PORT-RANGES` | COUNT | EXECUTABLE | Supported: public IPv6 address+port wire derives the IPv6 port-range count and validates it after Decode; direct layout cases cover zero and one range. | yes | — |
 | `R-COUNT-QOS-FLOW-PARAMETERS` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-COUNT-QOSRULE-PACKET-FILTERS` | COUNT | EXECUTABLE | Partial: discriminator cases (constant and live-scope cross-message list field) execute, but the containing QosRule layout still fails closed | yes | QosRule placement, discriminator and oneof capabilities. |
-| `R-COUNT-REMOTE-UE-CONTEXTS` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
+| `R-COUNT-REMOTE-UE-CONTEXTS` | COUNT | EXECUTABLE | Supported: public RemoteUeReport wires derive the one-context count and validate it after Decode. | yes | — |
 | `R-COUNT-RTP-MMII-ENTRIES` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-COUNT-RTP-PAYLOAD-TYPES` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-COUNT-SNSSAI-LOCATION-VALIDITY-NR-CGIS` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
@@ -853,20 +912,20 @@ Audit counts from the same metadata:
 | `R-LENGTH-AUN3-KEY-CONTENT` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ECS-COUNTRY-WIDE-VALIDITY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ECS-ECSP-IDENTIFIER` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-ECS-FQDN` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
+| `R-LENGTH-ECS-FQDN` | LENGTH_DERIVATION | EXECUTABLE | Supported: formal value-plan round-trip derives the following-octets FQDN length before the bytes field. | yes | — |
 | `R-LENGTH-ECS-GEOGRAPHICAL-VALIDITY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
+| `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION` | LENGTH_DERIVATION | EXECUTABLE | Supported: formal value-plan round-trips derive and validate the 24-bit following-octets length; mismatched lengths are rejected. | yes | — |
 | `R-LENGTH-ECS-SUPPORTED-PLMNS-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ECS-TRACKING-AREA-VALIDITY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-EMBEDDED-SNSSAI` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-EPCO-ADDITIONAL-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures; LENGTH_WIDTH dependency executes | yes | — |
 | `R-LENGTH-EPS-PARAMETER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-MAPPED-EPS-CONTEXT` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-MBS-TAI-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
+| `R-LENGTH-MBS-TAI-LIST` | LENGTH_DERIVATION | EXECUTABLE | Supported: formal value-plan round-trips derive the following-octets length before the bytes field; empty and wrong-length fields are rejected. | yes | — |
 | `R-LENGTH-N3QAI-PARAMETER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-NON-3GPP-DEVICE` | LENGTH_DERIVATION | EXECUTABLE | Supported: following-octets entry length is derived and re-encoded in the public non-3GPP device IPv4 wire | yes | — |
 | `R-LENGTH-NON-3GPP-DEVICE-ID` | LENGTH_DERIVATION | EXECUTABLE | Supported: named identifier length is derived and re-encoded in the public non-3GPP device IPv4 wire | yes | — |
-| `R-LENGTH-NR-CGI-LIST-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
+| `R-LENGTH-NR-CGI-LIST-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Supported: formal value-plan round-trip derives the following-octets length before a repeated NR CGI list. | yes | — |
 | `R-LENGTH-ON-DEMAND-NSSAI-INFORMATION` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-PACKET-FILTER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-PARTIAL-NSSAI-TAI-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -874,8 +933,8 @@ Audit counts from the same metadata:
 | `R-LENGTH-PROTOCOL-DESCRIPTION` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-QOS-FLOW-PARAMETER-CONTENTS` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-QOSRULE` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-REMOTE-UE-CONTEXT` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-LENGTH-REMOTE-UE-ID` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
+| `R-LENGTH-REMOTE-UE-CONTEXT` | LENGTH_DERIVATION | EXECUTABLE | Supported: public RemoteUeReport wires derive the following-octets context length and validate it on Decode. | yes | — |
+| `R-LENGTH-REMOTE-UE-ID` | LENGTH_DERIVATION | EXECUTABLE | Supported: public RemoteUeReport wires derive the named-field remote UE ID length and validate it on Decode. | yes | — |
 | `R-LENGTH-RTP-MMII-ENTRY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-RTP-MMII-MID-TAG` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-RTP-PAYLOAD-INFORMATION-LIST` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -1153,12 +1212,12 @@ Audit counts from the same metadata:
 | `R-RELAYKEYACC-EAP-MESSAGE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-RELAYKEYREJ-EAP-MESSAGE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-REMOTE-UE-ADDRESS-INFORMATION-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-REMOTE-UE-CONTEXT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
-| `R-REMOTE-UE-CONTEXT-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-REMOTE-UE-CONTEXT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: public NAI and PRUK/HPLMN RemoteUeReport wires cover the following context length, named ID length, HPLMN-absent and HPLMN-present block states and nested ID/protocol layouts. | yes | — |
+| `R-REMOTE-UE-CONTEXT-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: public RemoteUeReport wires derive the context count and round-trip a one-context list; named-length context elements execute. | yes | — |
 | `R-REMOTE-UE-HPLMN-ID-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-REMOTE-UE-ID-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-REMOTE-UE-ID-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: public wires select the NAI and 64-bit PRUK variants; the one-of selection and terminal NAI member execute through the generic layout interpreter. | yes | — |
 | `R-REMOTE-UE-ID-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: public RemoteUeReport wires cover the IPv4/TCP port-range branch; conditional one-of member FIELD steps execute. | yes | — |
 | `R-REMOTEUEREPORT-REMOTE-UE-CONTEXT-CONNECTED` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-REMOTEUEREPORT-REMOTE-UE-CONTEXT-DISCONNECTED` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-RTP-HEADER-EXTENSION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |

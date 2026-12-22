@@ -22,8 +22,9 @@ to the contract does not require message-specific Go code.
 - Phase 2-D.1 LENGTH_WIDTH / cross-message report: [phase2d1-length-width-crossref.md](docs/phase2d1-length-width-crossref.md)
 - Phase 2-D.2-A conditional presence / consistency report: [phase2d2a-conditional-presence-consistency.md](docs/phase2d2a-conditional-presence-consistency.md)
 - Phase 2-D.2-B conditional-block encode report: [phase2d2b-conditional-block-encode.md](docs/phase2d2b-conditional-block-encode.md)
-- Phase 2-D.3 cumulative report: [phase2d3-overnight-report.md](docs/phase2d3-overnight-report.md) (includes Round 2 and Round 3)
+- Phase 2-D.3 cumulative report: [phase2d3-overnight-report.md](docs/phase2d3-overnight-report.md) (includes Round 2, Round 3 and Round 4)
 - Round 3 fixed value-plan report: [phase2d3-round3-fixed-value-plan.md](docs/phase2d3-round3-fixed-value-plan.md)
+- Round 4 value-structure report: [phase2d3-round4-value-structure.md](docs/phase2d3-round4-value-structure.md)
 - Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
 - Round 1 report: [full-schema-round1-report.md](docs/full-schema-round1-report.md)
 - Round 1.1 report: [full-schema-round1-1-report.md](docs/full-schema-round1-1-report.md)
@@ -274,6 +275,12 @@ Supported:
   optional/conditional IEI occurrences represented by ProtoBuf list fields.
 - Value structures driven by bit coordinates, including fields spanning several
   octets, fixed/spare bit-region validation and value ranges.
+- Non-layout value structures: real one-of groups (message, bytes and scalar
+  members), non-repeated message fields, terminal unframed UTF-8 strings and
+  bytes, and value-plan following/constant length-derived scalar fields on
+  explicit octet-aligned bit coordinates. Decode is condition-aware for
+  bit-coordinate fields; condition-false bits must be zero unless covered by
+  another decoded field or a fixed region.
 - Repeated lists with an element layout rule and an optional encoded count field
   (`ENCODED_ELEMENT_COUNT`).
 - Top-level repeated optional/conditional IE occurrences: each list element is
@@ -285,6 +292,8 @@ Supported:
   on Decode and Encode (recursive, including nested blocks), and an explicit end
   step. A conditional block that is false emits no bytes; a present field that
   the skipped block would have encoded fails closed instead of being dropped.
+  Conditional one-of member FIELD steps and named-length-bounded nested message
+  layouts execute.
 - Rule kinds: `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`,
   `LENGTH_WIDTH` (default width, discriminator cases and direction cases),
   `CONSISTENCY` (`MUTUAL_EXCLUSION` and one-to-one adjacent `SEQUENCE_PAIRING`)
@@ -321,9 +330,8 @@ Not supported (fails closed with an explicit error):
   `MUTUAL_EXCLUSION` and `SEQUENCE_PAIRING` (including `PRESENCE_PAIRING`),
   `SEQUENCE_PAIRING` with a false `one_to_one`/`adjacent` flag, and unknown
   kinds.
-- Layout steps `DISCRIMINATOR_OCTET` and `DELEGATED_PAYLOAD`; a layout FIELD
-  step for a `bytes` field with bit coordinates fails explicitly rather than
-  writing zeros.
+- Layout step `DELEGATED_PAYLOAD`. Octet-aligned layout `bytes` fields with bit
+  coordinates execute; non-octet-aligned forms fail explicitly.
 - The type 1 `NONE` length-width case whose value shares the discriminator octet
   is recognized but fails explicitly with `UNSUPPORTED_RULE`.
 - Condition operands `SEQUENCE_PREDECESSOR` / `SEQUENCE_SUCCESSOR`.
@@ -331,7 +339,8 @@ Not supported (fails closed with an explicit error):
   non-IEI occurrences. Cross-message COUNT and LENGTH_DERIVATION references
   remain explicitly unsupported.
 - IEI-bearing LV/LV-E occurrences (LV/LV-E remain supported for the mandatory
-  no-IEI imperative part); string-typed value fields.
+  no-IEI imperative part); string-typed value fields other than terminal
+  unframed UTF-8 strings.
 - Dispatch of a non-dispatchable message (for example the security-protected
   wrapper) or any message-type inference for it.
 - A default descriptor digest, a default schema version, or any built-in NAS

@@ -20,17 +20,17 @@
 
 ## Current checkpoint
 
-- Latest scope: **Round 3 — fixed value-plan boundaries and IPv6/IPv4v6/Ethernet
-  connection paths**. Implementation HEAD `3c238fc`; CI run `51133499441`
-  succeeded.
-- Rule totals: `SUPPORTED 413 / PARTIAL 399 / UNSUPPORTED 18 /
+- Latest scope: **Round 4 — value structures, derived lengths and the Remote UE
+  report path**. Implementation HEAD `0ed9bc8`; CI run `51150938862` succeeded.
+- Rule totals: `SUPPORTED 424 / PARTIAL 388 / UNSUPPORTED 18 /
   SCHEMA_INCOMPLETE 3`.
 - Capability model: **25/35** complete conditional-block layouts, **53/64**
-  block child sequences and **15/64** formal public-wire-tested conditional
-  blocks.
+  block child sequences, **16/64** formal public-wire-tested conditional blocks
+  and **22/58** formal message types with public wire evidence (19 real-vector
+  plus 3 formal-only).
 - The cumulative Draft PR #12 is up to date; it remains Draft and has not been
   merged, tagged or published.
-- Next work is listed in the Round 3 section below and in section 8 of
+- Next work is listed in the Round 4 section below and in section 8 of
   `docs/phase2d3-overnight-report.md`.
 
 ### Completed
@@ -269,9 +269,59 @@
   `SUPPORTED 413 / PARTIAL 399 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
 - Round-3 report: `docs/phase2d3-round3-fixed-value-plan.md`.
 
+## Round 4 — value structures, derived lengths and the Remote UE report path
+
+- Feature commits `dff834d7cabb3d837650275d7618ae9a46a56557` (Round 4A) and
+  `e9eb5017d733a9a5c9b2d6a376373b23a8b20c66` (Round 4B); review-fix and
+  implementation HEAD `0ed9bc8591883f2de7a1ac83cd71f19e990c2785`; CI run
+  `51150938862` succeeded.
+- Value-plan messages now execute real one-of groups (message/bytes/scalar
+  members), non-repeated message fields, terminal unframed UTF-8 strings and
+  bytes, condition-aware decoding and message-value octet validation.
+  Conditional one-of member FIELD steps execute in element layouts.
+- Value-plan following/constant length-derived scalars execute on explicit
+  octet-aligned bit coordinates of at most eight octets. The length field is
+  mandatory on decode; empty/truncated values fail. A bytes-cursor advance and
+  a named-length-bounded nested-layout encode relaxation complete the Remote UE
+  chain. Named/width/non-octet value-plan lengths remain fail-closed.
+- Public evidence: OxiRush real samples for `ServiceLevelAuthenticationCommand`
+  (`2e0101d80003100131`) and `ServiceLevelAuthenticationComplete`
+  (`2e0101d90003100131`, `nas-5gs.tsv:92/93`); formal `RemoteUeReport` wires for
+  NAI/HPLMN-absent
+  (`2e0101da760010010e0103616263090a00000101020304`) and PRUK/HPLMN-present
+  (`2e0101da760018011609080102030405060708090a00000101020304010203`). The
+  existing `free5gc-registration-request-range` reject vector changes from
+  `VALUE_RANGE` to `TRAILING_OCTETS` and remains rejected.
+- Capability/counts: static model remains **25/35** complete layouts and
+  **53/64** child sequences; public-wire-tested conditional blocks **16/64**;
+  formal message types with public evidence **22/58** (19 real-vector + 3
+  formal-only). Corpus: 408 records produce 48 MATCH / 304 DECODE / 56 ENCODE /
+  0 DIFF; unique 22 / 230 / 47 / 0. The two OxiRush samples are the new matches;
+  no previously matching sample was lost.
+- Independent reviews: `reviewer-round4a` reviewed `dff834d` (GO; one MEDIUM
+  condition-false bit-field coverage plus LOWs; 21/58 at that commit);
+  `reviewer-round4b` reviewed `e9eb501` (GO; one MEDIUM missing length-field
+  validation plus LOWs; confirmed 22/58 and recommended 11 promotions).
+  Commit `0ed9bc8` closes both MEDIUMs, hardens the mixed encoding-order guard
+  and adds the PRUK/HPLMN public case. `reviewer-round4fix` returned GO on
+  `0ed9bc8` with no HIGH or MEDIUM findings, confirmed 22/58 and the corpus
+  results, and approved the 11 promotions with the Remote UE branch-coverage
+  caveat. Remaining LOW items (conditional scalar-bit one-of members,
+  no-bit-coordinate conditional fall-through, value-plan named/width/non-octet
+  lengths) are documented in the Round 4 report.
+- Promoted rules (11): `R-REMOTE-UE-CONTEXT-LIST-LAYOUT`,
+  `R-REMOTE-UE-CONTEXT-LAYOUT`, `R-REMOTE-UE-ID-LAYOUT`,
+  `R-REMOTE-UE-PROTOCOL-AND-ADDRESS-INFORMATION-LAYOUT`,
+  `R-COUNT-REMOTE-UE-CONTEXTS`, `R-LENGTH-REMOTE-UE-CONTEXT`,
+  `R-LENGTH-REMOTE-UE-ID`, `R-LENGTH-MBS-TAI-LIST`,
+  `R-LENGTH-NR-CGI-LIST-CONTENTS`, `R-LENGTH-ECS-FQDN` and
+  `R-LENGTH-ECS-SUPPORTED-PLMN-INFORMATION`. Rule totals:
+  `SUPPORTED 424 / PARTIAL 388 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
+- Round-4 report: `docs/phase2d3-round4-value-structure.md`.
+
 ### Tests executed
 
-Latest full run (including Round 3), `GOWORK=off`:
+Latest full run (including Round 4), `GOWORK=off`:
 
 - `go build ./...` - PASS
 - `go vet ./...` - PASS
@@ -283,15 +333,17 @@ Latest full run (including Round 3), `GOWORK=off`:
 ### Unresolved / next
 
 1. Continue with the next high-yield formal feature; the Draft PR #12 body is
-   up to date with the Round 3 results and report links.
-2. Residual/next high-yield work: value-structure one-ofs and non-layout
-   message/string/length-derived scalar fields; type 1 `LENGTH_WIDTH NONE` /
-   shared discriminator octet; placement/trailer-after-block support; audit the
-   other 31 fixed value-plan messages (32 qualifying total) for newly executable
-   rules and public-wire paths; non-terminal unframed bytes; CAG trailing-octet
-   tolerance; cross-message count decode ordering; the 65,536-element cap
-   fixture; and TAI-list containers with multiple open-ended partial-list
-   elements.
+   up to date with the Round 4 results and report links.
+2. Residual/next high-yield work: TAI-list containers with multiple open-ended
+   partial-list elements (the next broad CIPHERING/LADN/NSAG blocker);
+   placement/trailer-after-block support for the QoS rule packet-filter list;
+   type 1 `LENGTH_WIDTH NONE` / shared discriminator octet and the unknown
+   one-of fallback contract; value-plan named/width/non-octet lengths;
+   additional value-plan length evidence for EcsSupportedPlmnsList,
+   RtpPayloadInformationList and MappedEpsBearerContext; public vectors for
+   remaining Remote UE identity/address and ServiceLevel-AA parameter variants;
+   non-terminal unframed bytes; CAG trailing-octet tolerance; cross-message
+   count decode ordering; and the 65,536-element cap fixture.
 
 ## Recovery
 

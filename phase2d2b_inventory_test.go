@@ -701,6 +701,7 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 		"R-IPV4V6-CONNECTION-INFORMATION-LAYOUT#ipv6-port-range-block",
 		"R-IPV6-CONNECTION-INFORMATION-LAYOUT#ipv6-address-or-prefix-block",
 		"R-IPV6-CONNECTION-INFORMATION-LAYOUT#ipv6-port-range-block",
+		"R-REMOTE-UE-CONTEXT-LAYOUT#hplmn-id",
 	}
 	for _, key := range wireTestedBlocks {
 		if !capableBlockKeys[key] {
