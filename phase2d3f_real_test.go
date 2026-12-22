@@ -76,6 +76,25 @@ func TestPhase2D3FFormalIpv4v6ConnectionLayout(t *testing.T) {
 			ipv6Ranges:      [][2]uint32{{0x0506, 0x0708}},
 			want:            "35" + ipv4Hex + "01" + "0102" + "0304" + ipv6Hex + "40" + "01" + "0506" + "0708",
 		},
+		{
+			name:            "IPv4 address absent and IPv6 address present",
+			ipv4Presence:    2,
+			ipv4PortPresent: false,
+			ipv6Presence:    1,
+			ipv6PortPresent: false,
+			ipv6Prefix:      false,
+			want:            "0a" + ipv6Hex,
+		},
+		{
+			name:            "IPv4 address with two port ranges and IPv6 absent",
+			ipv4Presence:    1,
+			ipv4PortPresent: true,
+			ipv6Presence:    0,
+			ipv6PortPresent: false,
+			ipv6Prefix:      false,
+			ipv4Ranges:      [][2]uint32{{0x0102, 0x0304}, {0x0506, 0x0708}},
+			want:            "05" + ipv4Hex + "02" + "0102" + "0304" + "0506" + "0708",
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -84,14 +103,18 @@ func TestPhase2D3FFormalIpv4v6ConnectionLayout(t *testing.T) {
 			p2d2bSetBool(t, msg, "ipv4_port_range_present", tc.ipv4PortPresent)
 			p2d2bSetEnum(t, msg, "ipv6_address_or_prefix_presence", tc.ipv6Presence)
 			p2d2bSetBool(t, msg, "ipv6_port_range_present", tc.ipv6PortPresent)
-			p2d2bSetBytes(t, msg, "ipv4_address", ipv4)
-			if tc.ipv6Prefix {
-				prefix := dynamicpb.NewMessage(prefixMD)
-				p2d2bSetBytes(t, prefix, "ipv6_address", ipv6)
-				p2d2bSetUint(t, prefix, "prefix_length", tc.prefixLength)
-				msg.Set(md.Fields().ByName("ipv6_prefix"), protoreflect.ValueOfMessage(prefix))
-			} else {
-				msg.Set(md.Fields().ByName("ipv6_address"), protoreflect.ValueOfBytes(append([]byte(nil), ipv6...)))
+			if tc.ipv4Presence == 1 {
+				p2d2bSetBytes(t, msg, "ipv4_address", ipv4)
+			}
+			if tc.ipv6Presence != 0 {
+				if tc.ipv6Prefix {
+					prefix := dynamicpb.NewMessage(prefixMD)
+					p2d2bSetBytes(t, prefix, "ipv6_address", ipv6)
+					p2d2bSetUint(t, prefix, "prefix_length", tc.prefixLength)
+					msg.Set(md.Fields().ByName("ipv6_prefix"), protoreflect.ValueOfMessage(prefix))
+				} else {
+					msg.Set(md.Fields().ByName("ipv6_address"), protoreflect.ValueOfBytes(append([]byte(nil), ipv6...)))
+				}
 			}
 			if tc.ipv4PortPresent {
 				p2d2bSetUint(t, msg, "number_of_ipv4_port_ranges", 0x7F)
@@ -135,27 +158,37 @@ func TestPhase2D3FFormalIpv4v6ConnectionLayout(t *testing.T) {
 			if got := decoded.Get(md.Fields().ByName("ipv6_address_or_prefix_presence")).Enum(); got != protoreflect.EnumNumber(tc.ipv6Presence) {
 				t.Errorf("ipv6_address_or_prefix_presence = %v, want %v", got, tc.ipv6Presence)
 			}
-			if got := decoded.Get(md.Fields().ByName("ipv4_address")).Bytes(); !bytes.Equal(got, ipv4) {
-				t.Errorf("ipv4_address = %x, want %x", got, ipv4)
-			}
-			selected := decoded.WhichOneof(md.Oneofs().ByName("ipv6_address_or_prefix"))
-			wantMember := "ipv6_address"
-			if tc.ipv6Prefix {
-				wantMember = "ipv6_prefix"
-			}
-			if selected == nil || string(selected.Name()) != wantMember {
-				t.Fatalf("ipv6_address_or_prefix selected %v, want %s", selected, wantMember)
-			}
-			if tc.ipv6Prefix {
-				prefixDec := decoded.Get(md.Fields().ByName("ipv6_prefix")).Message()
-				if got := prefixDec.Get(prefixMD.Fields().ByName("ipv6_address")).Bytes(); !bytes.Equal(got, ipv6) {
-					t.Errorf("decoded IPv6 prefix address = %x, want %x", got, ipv6)
+			if tc.ipv4Presence == 1 {
+				if got := decoded.Get(md.Fields().ByName("ipv4_address")).Bytes(); !bytes.Equal(got, ipv4) {
+					t.Errorf("ipv4_address = %x, want %x", got, ipv4)
 				}
-				if got := prefixDec.Get(prefixMD.Fields().ByName("prefix_length")).Uint(); got != uint64(tc.prefixLength) {
-					t.Errorf("decoded IPv6 prefix length = %d, want %d", got, tc.prefixLength)
+			} else if decoded.Has(md.Fields().ByName("ipv4_address")) {
+				t.Error("ipv4_address is present although IPv4 address presence is not included")
+			}
+			if tc.ipv6Presence == 0 {
+				if decoded.WhichOneof(md.Oneofs().ByName("ipv6_address_or_prefix")) != nil {
+					t.Error("IPv6 address/prefix oneof is selected although IPv6 presence is zero")
 				}
-			} else if got := decoded.Get(md.Fields().ByName("ipv6_address")).Bytes(); !bytes.Equal(got, ipv6) {
-				t.Errorf("ipv6_address = %x, want %x", got, ipv6)
+			} else {
+				selected := decoded.WhichOneof(md.Oneofs().ByName("ipv6_address_or_prefix"))
+				wantMember := "ipv6_address"
+				if tc.ipv6Prefix {
+					wantMember = "ipv6_prefix"
+				}
+				if selected == nil || string(selected.Name()) != wantMember {
+					t.Fatalf("ipv6_address_or_prefix selected %v, want %s", selected, wantMember)
+				}
+				if tc.ipv6Prefix {
+					prefixDec := decoded.Get(md.Fields().ByName("ipv6_prefix")).Message()
+					if got := prefixDec.Get(prefixMD.Fields().ByName("ipv6_address")).Bytes(); !bytes.Equal(got, ipv6) {
+						t.Errorf("decoded IPv6 prefix address = %x, want %x", got, ipv6)
+					}
+					if got := prefixDec.Get(prefixMD.Fields().ByName("prefix_length")).Uint(); got != uint64(tc.prefixLength) {
+						t.Errorf("decoded IPv6 prefix length = %d, want %d", got, tc.prefixLength)
+					}
+				} else if got := decoded.Get(md.Fields().ByName("ipv6_address")).Bytes(); !bytes.Equal(got, ipv6) {
+					t.Errorf("ipv6_address = %x, want %x", got, ipv6)
+				}
 			}
 			if tc.ipv4PortPresent {
 				if got := decoded.Get(md.Fields().ByName("number_of_ipv4_port_ranges")).Uint(); got != uint64(len(tc.ipv4Ranges)) {

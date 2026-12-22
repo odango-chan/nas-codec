@@ -323,6 +323,13 @@ func TestPhase2D3EFormalIpv6ConnectionAddressAndPrefix(t *testing.T) {
 			prefix:        false,
 			want:          "00" + addrHex,
 		},
+		{
+			name:          "IPv6 address with zero port ranges",
+			prefixPresent: false,
+			portPresent:   true,
+			prefix:        false,
+			want:          "02" + addrHex + "00",
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1077,6 +1077,11 @@ message P2D2BUnsupportedChild {
     value_max: 255
     repetition: NAS_IE_REPETITION_NOT_REPEATED
   }];
+  bytes variable = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    value_source: "wire"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
 }
 
 message P2D2BUnsupportedGate {

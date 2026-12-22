@@ -128,9 +128,17 @@ func (s *Schema) fixedValuePlanOctets(md protoreflect.MessageDescriptor) (int, b
 			maxBits = end
 		}
 	}
+	fieldBits := maxBits
 	if wm, ok := s.wireMeta[md.FullName()]; ok {
 		for _, region := range wm.FixedBitRegions {
-			end := bitOffset(int(region.BitOctet), int(region.BitMSB)) + int(region.BitWidth)
+			start := bitOffset(int(region.BitOctet), int(region.BitMSB))
+			// A fixed region starting at or beyond the field extent is an
+			// optional extension octet in the encoder/decoder contract; it
+			// must not enlarge an inferred fixed value size.
+			if start >= fieldBits {
+				continue
+			}
+			end := start + int(region.BitWidth)
 			if end > maxBits {
 				maxBits = end
 			}
