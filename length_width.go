@@ -148,6 +148,39 @@ func checkLengthWidthDiscriminatorField(ruleID string, fd protoreflect.FieldDesc
 		Message: fmt.Sprintf("length-width discriminator has unsupported scalar kind %s", fd.Kind())}
 }
 
+// layoutLengthWidthMayBeNone reports whether the length-width rule applicable
+// to a layout length field can select NONE. It is used to fail closed when a
+// sharing oneof exists but its type 1 metadata shape cannot be resolved.
+func (s *Schema) layoutLengthWidthMayBeNone(f *Field, deriv *Rule) (bool, error) {
+	widthRule := f.LengthWidth
+	if deriv != nil && deriv.LengthDeriv != nil && deriv.LengthDeriv.LengthWidthRuleID != "" {
+		rule, err := s.resolveRule(deriv.LengthDeriv.LengthWidthRuleID, ruleKindLengthWidth)
+		if err != nil {
+			return false, err
+		}
+		if widthRule != nil && widthRule.ID != rule.ID {
+			return false, &Error{Code: ErrInvalidDescriptor, RuleID: rule.ID, Field: string(f.Desc.Name()), Offset: -1,
+				Message: fmt.Sprintf("field declares length-width rule %q but its length-derivation rule declares %q", widthRule.ID, rule.ID)}
+		}
+		widthRule = rule
+	}
+	if widthRule == nil || widthRule.LengthWidth == nil {
+		return false, nil
+	}
+	if err := s.checkRuleExecutable(widthRule); err != nil {
+		return false, err
+	}
+	if widthRule.LengthWidth.DefaultWidth == lengthIndicatorNone {
+		return true, nil
+	}
+	for _, c := range widthRule.LengthWidth.Cases {
+		if c.Width == lengthIndicatorNone {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // checkLengthWidthRule validates the structured rule payload. It is used both
 // at Load and defensively before execution, because a rule is executable only
 // when every case has a declared, decidable shape.

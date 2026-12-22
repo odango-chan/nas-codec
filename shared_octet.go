@@ -24,6 +24,14 @@ type sharedOctetSpec struct {
 	members       map[uint32]int
 }
 
+func sharedOneofStepAfterLength(steps []LayoutStep, index int) bool {
+	return index+1 < len(steps) && steps[index+1].Kind == layoutStepOneofVariant && steps[index+1].SharesDiscriminatorOctet
+}
+
+func sharedOneofSpecUsable(spec *sharedOctetSpec) bool {
+	return spec != nil && spec.discriminator != nil && len(spec.members) > 0
+}
+
 // sharedMessageValueBits returns the declared half-octet value width of one
 // embedded type 1 IE. The formal schema marks the value field with value_bits.
 func (s *Schema) sharedMessageValueBits(md protoreflect.MessageDescriptor) (int, bool) {

@@ -149,3 +149,52 @@ func TestPhase2D6ServiceLevelAaMalformedSharedOctet(t *testing.T) {
 		t.Fatalf("malformed shared discriminator octet = %v, want UNSUPPORTED_RULE", err)
 	}
 }
+
+func TestPhase2D6UnsupportedSharedShapeFailsClosed(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	childMD, err := schema.resolveMessage("ca.protocol.nas.v1.ServiceLevelAaPendingIndication")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, ok := schema.fieldsByMessage[childMD.FullName()]
+	if !ok {
+		t.Fatal("ServiceLevelAaPendingIndication field plan is missing")
+	}
+	var valueField *Field
+	for _, f := range plan {
+		if f.Desc.Name() == "service_level_aa_procedure_to_be_performed" {
+			valueField = f
+			break
+		}
+	}
+	if valueField == nil || valueField.Meta.ValueBits == nil {
+		t.Fatal("ServiceLevelAaPendingIndication value_bits metadata is missing")
+	}
+	oldValueBits := valueField.Meta.ValueBits
+	valueField.Meta.ValueBits = nil
+	defer func() { valueField.Meta.ValueBits = oldValueBits }()
+	_, err = schema.Decode(mustHex(t, "2e0000d80006a11003414243"), DecodeOptions{})
+	if !IsCode(err, ErrUnsupportedRule) {
+		t.Fatalf("unsupported shared octet shape = %v, want UNSUPPORTED_RULE", err)
+	}
+}
+
+func TestPhase2D6ServiceLevelAaLengthPresence(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	_, msg := p2d2aFormalSLAMessage(t, schema, 0x0A, 0x10)
+	containerFD := msg.Descriptor().Fields().ByName("service_level_aa_container")
+	container := msg.Get(containerFD).Message()
+	params := container.Get(container.Descriptor().Fields().ByName("parameters")).List()
+	first := params.Get(0).Message()
+	first.Set(first.Descriptor().Fields().ByName("length"), protoreflect.ValueOfUint32(1))
+	_, err := schema.Encode(msg.Interface(), EncodeOptions{})
+	if !IsCode(err, ErrConditionViolation) {
+		t.Fatalf("type 1 parameter with a length field = %v, want CONDITION_VIOLATION", err)
+	}
+}

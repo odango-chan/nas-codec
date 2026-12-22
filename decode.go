@@ -1174,11 +1174,21 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			if specErr != nil {
 				return annotate(specErr, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 			}
+			if sharedOneofStepAfterLength(steps, i) && !sharedOneofSpecUsable(spec) {
+				mayNone, err := s.layoutLengthWidthMayBeNone(f, deriv)
+				if err != nil {
+					return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
+				if mayNone {
+					return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
+						Message: "shares_discriminator_octet layout shape is not supported for type 1 length-width NONE"}
+				}
+			}
 			var sharedState *sharedOneofState
 			normalized := false
 			var width32 int32
 			var err error
-			if spec != nil {
+			if sharedOneofSpecUsable(spec) {
 				width32, sharedState, normalized, err = s.trySharedLengthWidthDecode(spec, f, deriv, msg, ctx, step.LengthWidth)
 				if err != nil {
 					return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
@@ -1191,7 +1201,7 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				}
 			}
 			if width32 == lengthIndicatorNone {
-				if !normalized || sharedState == nil || spec == nil {
+				if !normalized || sharedState == nil || !sharedOneofSpecUsable(spec) {
 					return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
 						Message: "length-width NONE requires a shared-discriminator type 1 octet"}
 				}

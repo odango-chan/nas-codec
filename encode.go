@@ -1011,16 +1011,30 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				}
 				deriv = r
 			}
+			var sharedSpec *sharedOctetSpec
+			if sharedOneofStepAfterLength(steps, i) {
+				var specErr error
+				sharedSpec, specErr = s.sharedOneofSpecAfterLength(steps, i, md)
+				if specErr != nil {
+					return false, annotate(specErr, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
+				if !sharedOneofSpecUsable(sharedSpec) {
+					mayNone, err := s.layoutLengthWidthMayBeNone(f, deriv)
+					if err != nil {
+						return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+					}
+					if mayNone {
+						return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+							Message: "shares_discriminator_octet layout shape is not supported for type 1 length-width NONE"}
+					}
+				}
+			}
 			width32, _, err := s.lengthWidthForLayoutField(f, deriv, msg, ctx, step.LengthWidth, nil)
 			if err != nil {
 				return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 			}
 			if width32 == lengthIndicatorNone {
-				spec, specErr := s.sharedOneofSpecAfterLength(steps, i, md)
-				if specErr != nil {
-					return false, annotate(specErr, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
-				}
-				state, stateErr := s.sharedStateForEncode(spec, msg)
+				state, stateErr := s.sharedStateForEncode(sharedSpec, msg)
 				if stateErr != nil {
 					return false, annotate(stateErr, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 				}
@@ -1031,7 +1045,7 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				if e.sharedOneofs == nil {
 					e.sharedOneofs = map[string]sharedOneofState{}
 				}
-				e.sharedOneofs[spec.oneofField] = *state
+				e.sharedOneofs[sharedSpec.oneofField] = *state
 				continue
 			}
 			if deriv == nil {

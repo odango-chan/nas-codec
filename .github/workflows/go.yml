@@ -131,6 +131,8 @@ jobs:
             TestPhase2D6ServiceLevelAaPendingIndicationFalse
             TestPhase2D6ServiceLevelAaMultiplePendingIndications
             TestPhase2D6ServiceLevelAaMalformedSharedOctet
+            TestPhase2D6UnsupportedSharedShapeFailsClosed
+            TestPhase2D6ServiceLevelAaLengthPresence
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"
