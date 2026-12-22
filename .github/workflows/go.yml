@@ -120,6 +120,13 @@ jobs:
             TestPhase2D4ConditionalBitFieldPresence
             TestPhase2D4TruncatedLengthField
             TestPhase2D4PublicRemoteUeReportPrukHplmn
+            TestPhase2D5SyntheticAlternateIEI
+            TestPhase2D5SyntheticAlternateIEILoadChecks
+            TestPhase2D5AlternateRuleMetadataValidation
+            TestPhase2D5RegistrationRejectAlternateIEI
+            TestPhase2D5MappedEPSAlternateIEI
+            TestPhase2D5ServiceRejectAlternateIEI
+            TestPhase2D5DeregistrationRequestAlternateIEI
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

@@ -18,6 +18,7 @@ var supportedRuleKinds = map[int32]bool{
 	ruleKindLengthWidth:        true,
 	ruleKindDelegatedStructure: true,
 	ruleKindConsistency:        true,
+	ruleKindAlternateIEI:       true,
 }
 
 func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageMeta) (*MessageType, error) {
@@ -186,6 +187,23 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			}
 			if err := validateAlternateIEIs(f, width); err != nil {
 				return nil, err
+			}
+			for _, alt := range f.Meta.AlternateIEIs {
+				if err := s.validateAlternateIEIRule(mm, f, alt, width); err != nil {
+					return nil, err
+				}
+				switch width {
+				case 8:
+					if iei8[alt.IEI] {
+						return nil, newError(ErrInvalidDescriptor, "alternate 8-bit IEI 0x%02X of field %s collides with an accepted IEI in %s", alt.IEI, f.Desc.FullName(), md.FullName())
+					}
+					iei8[alt.IEI] = true
+				case 4:
+					if iei4[alt.IEI] {
+						return nil, newError(ErrInvalidDescriptor, "alternate 4-bit IEI 0x%X of field %s collides with an accepted IEI in %s", alt.IEI, f.Desc.FullName(), md.FullName())
+					}
+					iei4[alt.IEI] = true
+				}
 			}
 			mt.ieFields = append(mt.ieFields, f)
 		default:

@@ -90,8 +90,9 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 				Message: fmt.Sprintf("IEI 0x%02X is not declared for %s", b, mt.Meta.Name)}
 		}
 		if alt != nil {
-			return nil, &Error{Code: ErrUnsupportedRule, Offset: offset, RuleID: alt.ConditionRuleID, RuleKind: "alternate-iei",
-				Message: "alternate IEI framing is declared but the alternate-iei rule is not implemented by this engine build"}
+			if err := s.acceptAlternateIEI(mt, f, alt, offset); err != nil {
+				return nil, err
+			}
 		}
 		if !f.Desc.IsList() && seen[f.Desc.Name()] {
 			return nil, &Error{Code: ErrDuplicateIE, Offset: offset, Field: string(f.Desc.Name()),
