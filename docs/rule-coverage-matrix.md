@@ -123,12 +123,41 @@ Rule-level status counts after this update:
   `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH` and
   `R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT`. No other rule is promoted.
 
+## Phase 2-D.3-B semantic update
+
+- **Byte-typed layout FIELD steps with bit coordinates** now execute for the
+  octet-aligned forms declared by the formal schema:
+  - an absolute slice with `bit_octet` and `bit_width`;
+  - a sequential fixed-width slice with `bit_width` and no `bit_octet`.
+  The caller-supplied bytes must have exactly the declared width. The engine
+  rejects shorter or longer values instead of truncating, zero-padding or
+  extending them. Surrounding scalar values and fixed/spare bit regions keep
+  their own bits and octets.
+- A non-octet-aligned start (`bit_msb` other than 8) or a width that is not a
+  whole number of octets fails with `UNSUPPORTED_RULE`; the contract does not
+  define a byte-slice encoding for those forms.
+- Bytes FIELD steps work inside conditional blocks and nested message layouts
+  through the same interpreter. The new synthetic fixture
+  `testdata/schema/phase2d3b.proto` covers absolute/sequential slices, spare
+  bits, surrounding fields, conditional and nested contexts, wrong lengths,
+  missing/empty values, truncated input and fixed-bit mismatches.
+- **Formal inventory after this update:** 36 of 64 conditional-block child
+  sequences and 7 of 35 layouts have a complete encode-capable step sequence.
+  The newly complete layouts are
+  `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT` and
+  `R-MBS-SECURITY-KEYS-SET-LAYOUT` (verified by direct layout execution).
+  `R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT` remains blocked because its
+  following-octets length rule spans more than the directly following value
+  step; that multi-step length semantics belongs to Phase 2-D.3-C. No new
+  formal rule is promoted to Supported in this phase because no new public
+  formal wire path was added.
+
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
 |---|---:|---|---|
 | CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; field references resolve in the current, ancestor and direct-child message scopes; context keys remain caller-supplied; sequence operands remain explicitly unsupported. | Add sequence operands only with an explicit sequence context API. |
-| ELEMENT_LAYOUT | 205 | 3 Supported (TNAN, PayloadContainer event layout and event-indicator layout) + 201 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (rule-derived width and oneof/bytes/message value steps), ONE_OF_VARIANT, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, bytes FIELD steps with bit coordinates, and LENGTH_FIELD followed by a scalar/repeated/block step. | Complete the remaining layout interpreter steps. |
+| ELEMENT_LAYOUT | 205 | 3 Supported (TNAN, PayloadContainer event layout and event-indicator layout) + 201 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, octet-aligned bytes with fixed bit width, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (rule-derived width and oneof/bytes/message value steps), ONE_OF_VARIANT, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, and LENGTH_FIELD followed by a scalar/repeated/block step. | Complete the remaining layout interpreter steps. |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
 | LENGTH_WIDTH | 3 | Partial: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` (shared discriminator octet) case fails explicitly with `UNSUPPORTED_RULE`. | Implement the type 1 shared-discriminator value semantics. |
 | ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
@@ -139,7 +168,7 @@ Rule-level status counts after this update:
 
 Audit counts from the same metadata:
 
-- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented; after the Phase 2-D.3-A message/repeated FIELD work, 30 block child sequences and 5 complete layout sequences are encode-capable, while the remaining layouts are blocked by other layout steps. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline and [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for the Phase 2-D.3-A update.
+- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented; after the Phase 2-D.3-B bytes work, 36 block child sequences and 7 complete layout sequences are encode-capable, while the remaining layouts are blocked by other layout steps. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline, [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for the Phase 2-D.3-A update and [phase2d3b-bytes-bit-coordinates.md](phase2d3b-bytes-bit-coordinates.md) for the Phase 2-D.3-B update.
 - Layout rules containing a DISCRIMINATOR_OCTET step: 1; containing NEXT_MARKER termination: 1 (now executed); containing DELEGATED_PAYLOAD: 0.
 - Length-derivation rules with a LENGTH_WIDTH dependency: 3.
 - Fields declaring length_width_rule_id: 3.
@@ -596,7 +625,7 @@ Audit counts from the same metadata:
 | `R-EPCO-CONTAINER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Supported: default and one/two-octet discriminator/direction cases | yes | — |
 | `R-EPCO-PROTOCOL-OPTION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Supported: default one-octet width | yes | — |
-| `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence executes, including the fixed MAC byte slice; no public wire path yet | yes | Reach a public wire path. |
 | `R-FEATURE-AUTHORIZATION-INDICATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-IPHC-ADDITIONAL-PARAMETERS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-IPHC-CONFIGURATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; Decode of the self-referential presence block is blocked | yes | Decode ordering for conditions that reference fields inside the block. |
@@ -649,7 +678,7 @@ Audit counts from the same metadata:
 | `R-MBS-NR-CGI-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MBS-SECURITY-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-MBS-SECURITY-CONTAINER-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-MBS-SECURITY-KEYS-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-MBS-SECURITY-KEYS-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence executes, including all fixed byte slices; no public wire path yet | yes | Reach a public wire path. |
 | `R-MBS-SECURITY-KEYS-SET-MTK-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MBS-SESSION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-MBS-TAI-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |

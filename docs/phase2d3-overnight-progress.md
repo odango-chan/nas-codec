@@ -8,6 +8,8 @@
 - Branch: `feat/phase2d3-generic-codec-overnight-20261222`
 - Worktree:
   `C:\Users\z00587616\Documents\ConnectionAgent\_phase2d3-20261222\nas-codec`
+- Cumulative Draft PR: <https://github.com/odango-chan/nas-codec/pull/12>,
+  based on PR #11's branch until PR #11 is merged
 - Formal schema: `odango-chan/ca-schemas` commit
   `707d8132b5e28478589402410ceaae26f230e263`, schema `2.2.0`, registry v5
 - Formal DescriptorSet SHA-256:
@@ -18,15 +20,15 @@
 
 ## Current checkpoint
 
-- Stage: **Phase 2-D.3-A (Message / Repeated FIELD)** implementation and tests
-  complete; pending commit and push at the time this file was written.
-- Last committed baseline: `034b5de` (PR #11).
-- Draft PR: not created yet; create it after the first push.
+- Phase 2-D.3-A (message / repeated layout FIELD): commit `3220242`, complete.
+- Phase 2-D.3-B (octet-aligned bytes layout FIELD): commit `9970e56`, complete.
+- Next: **Phase 2-D.3-C (Length / Count derivation)**.
+- Both phases are pushed on the branch and in Draft PR #12.
 
 ### Completed
 
-- New generic message/repeated layout FIELD interpreter in
-  `layout_nested.go`, integrated into `encode.go` and `decode.go`:
+- Phase 2-D.3-A generic message/repeated layout FIELD interpreter
+  (`layout_nested.go`, integrated in `encode.go`/`decode.go`):
   - singular message FIELD from its child element layout, contract-fixed value
     size, or declared length source;
   - repeated message FIELD from the element layout or fixed child structure;
@@ -37,33 +39,31 @@
     no-progress rejection, element-count safety cap and layout-depth guard;
   - open-ended child layouts accepted only as the terminal value; non-terminal
     open-ended children fail with `UNSUPPORTED_RULE`;
-  - recursive `LENGTH_FIELD` -> message value framing removed a shadowed value
-    bug, and named-field length rules accept a message-typed measured field
-    because the declared boundary is enforced on the child.
-- New original synthetic fixture:
-  - `testdata/schema/phase2d3a.proto`
-  - `testdata/schema/phase2d3a.descriptor.pb`
-  - `scripts/gen-phase2d3a-fixture.sh`
-  - `phase2d3a_test.go`: composite round trips, embedded length, open
-    boundaries, missing required child, truncation, count mismatch and
-    derived count/length cases.
-- New formal tests:
-  - `phase2d3a_real_test.go`:
-    `TestPhase2D3AFormalMessageFieldLayouts` (PagingRestriction and SOR
-    location validity direct layout execution) and
-    `TestPhase2D3AFormalPayloadContainerEventNotification` (public wire
-    Encode/Decode/re-Encode through `DlNasTransport`).
-- `phase2d2b_inventory_test.go` model and counts updated to the new engine
-  capability: 30 of 64 conditional blocks and 5 of 35 complete layouts.
-- `.github/workflows/go.yml` regenerates the Phase 2-D.3-A fixture and requires
-  the two new formal tests.
-- `docs/rule-coverage-matrix.md` records the Phase 2-D.3-A update:
-  `SUPPORTED 391 / PARTIAL 421 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
-  Promoted rules:
-  `R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT`,
-  `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT`,
-  `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH`,
-  `R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT`.
+  - recursive `LENGTH_FIELD` -> message value framing and named-field length
+    rules that measure a message value.
+- Phase 2-D.3-B octet-aligned bytes layout FIELD interpreter
+  (`layout_bytes.go`, integrated in `encode.go`/`decode.go`):
+  - exact absolute (`bit_octet` + `bit_width`) and sequential (`bit_width` only)
+    fixed-width slices;
+  - no truncation, zero-padding or extension; surrounding bits/bytes preserved;
+  - non-octet-aligned start/width fails closed with `UNSUPPORTED_RULE`.
+- Synthetic fixtures, regenerated descriptors and CI entries:
+  - `testdata/schema/phase2d3a.proto` / `phase2d3a.descriptor.pb` /
+    `scripts/gen-phase2d3a-fixture.sh` / `phase2d3a_test.go`;
+  - `testdata/schema/phase2d3b.proto` / `phase2d3b.descriptor.pb` /
+    `scripts/gen-phase2d3b-fixture.sh` / `phase2d3b_test.go`.
+- Formal tests:
+  - `phase2d3a_real_test.go`: `TestPhase2D3AFormalMessageFieldLayouts`,
+    `TestPhase2D3AFormalPayloadContainerEventNotification`;
+  - `phase2d3b_real_test.go`: `TestPhase2D3BFormalBytesLayouts`.
+- `phase2d2b_inventory_test.go` capability model updated to 36/64 conditional
+  blocks and 7/35 complete layouts.
+- `docs/rule-coverage-matrix.md` and stage reports updated:
+  - `SUPPORTED 391 / PARTIAL 421 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`;
+  - promoted: `R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT`,
+    `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT`,
+    `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH`,
+    `R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT`.
 
 ### Tests executed
 
@@ -78,16 +78,14 @@ Local, `GOWORK=off`:
 
 ### Unresolved / next
 
-1. Commit and push the Phase 2-D.3-A work; create the cumulative Draft PR.
-2. Phase 2-D.3-B: bytes layout FIELD steps with bit coordinates (octet-aligned
-   and fixed-width first).
-3. Phase 2-D.3-C: Length/Count derivation for Length of scalar/message/nested
+1. Phase 2-D.3-C: Length/Count derivation for Length of scalar/message/nested
    layout/conditional block/multi-field, cross-field lengths, dynamic width and
    count consistency (including `R-COUNT-QOSRULE-PACKET-FILTERS`).
-4. Phase 2-D.4: IPHC self-referential conditional Decode ordering.
-5. Phase 2-D.5: one-of variant without length, discriminator octet,
+2. Phase 2-D.4: IPHC self-referential conditional Decode ordering.
+3. Phase 2-D.5: one-of variant without length, discriminator octet,
    length-width NONE and delegated payload.
-6. Real NAS corpus regression and final report.
+4. Real NAS corpus regression.
+5. Independent review follow-up and final report.
 
 ## Recovery
 
