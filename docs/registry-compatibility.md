@@ -35,8 +35,8 @@ The full v5 registry used by the CA full 5GMM + 5GSM DescriptorSet declares:
 | COUNT | 28 | executable metadata |
 | PLACEMENT | 10 | executable metadata (interpreter not implemented) |
 | ALTERNATE_IEI | 8 | executable metadata (interpreter not implemented) |
-| LENGTH_WIDTH | 3 | executable metadata (interpreter not implemented) |
-| CONSISTENCY | 2 | executable metadata (interpreter not implemented) |
+| LENGTH_WIDTH | 3 | 2 executable, 1 partial (type 1 NONE case fails closed) |
+| CONSISTENCY | 2 | executable (MUTUAL_EXCLUSION, SEQUENCE_PAIRING) |
 | **Total** | **833** | |
 
 The registry supports the nine rule kinds. All 833 v5 payloads are decoded by
@@ -85,9 +85,13 @@ registry and not a formal v5 registry. Its expected outcome is
 - The full descriptor's 833 rules are all decoded. 819 rule ids are directly
   referenced by field/message metadata; following rule-to-rule references reaches
   all 833.
-- Known but unimplemented rule kinds (`PLACEMENT`, `LENGTH_WIDTH`,
-  `ALTERNATE_IEI`, `CONSISTENCY`) remain loaded and stay fail-closed when an
-  operation needs them. `INCOMPLETE` rules are never executed.
+- Consistency payloads receive additional structural validation: kind/payload
+  agreement, field references, the repeated-message list field, discriminator
+  existence/type, First/Second value domain and parameter conflicts.
+- Known but unimplemented rule kinds (`PLACEMENT`, `ALTERNATE_IEI`, consistency
+  kinds other than `MUTUAL_EXCLUSION`/`SEQUENCE_PAIRING`) remain loaded and stay
+  fail-closed when an operation needs them. `INCOMPLETE` rules are never
+  executed.
 
 The full-descriptor acceptance run is:
 

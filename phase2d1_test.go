@@ -225,8 +225,9 @@ func TestPhase2D1LengthWidthDefaultAndCases(t *testing.T) {
 		{
 			name:    "network-to-MS 0023 uses two-octet length",
 			message: "nascodec.test.p2d1.v1.Phase2D1DownlinkMessage",
-			wire:    "7b0000a24a0600230002bbdd",
+			wire:    "7b0000a24a0600230002bbdd450101",
 			build: func(t *testing.T, msg protoreflect.Message) {
+				p2d1SetTarget(t, schema, msg, "target_direction", 1)
 				p2d1SetLengthWidthValue(t, msg, &disc0023, []byte{0xBB, 0xDD})
 			},
 			wantLength: 2,
@@ -235,8 +236,9 @@ func TestPhase2D1LengthWidthDefaultAndCases(t *testing.T) {
 		{
 			name:    "unmatched discriminator uses declared default width",
 			message: "nascodec.test.p2d1.v1.Phase2D1DownlinkMessage",
-			wire:    "7b0000a24a05009902bbdd",
+			wire:    "7b0000a24a05009902bbdd450101",
 			build: func(t *testing.T, msg protoreflect.Message) {
+				p2d1SetTarget(t, schema, msg, "target_direction", 1)
 				p2d1SetLengthWidthValue(t, msg, &disc0099, []byte{0xBB, 0xDD})
 			},
 			wantLength: 2,
@@ -245,8 +247,9 @@ func TestPhase2D1LengthWidthDefaultAndCases(t *testing.T) {
 		{
 			name:    "network-to-MS 0041 uses two-octet length",
 			message: "nascodec.test.p2d1.v1.Phase2D1DownlinkMessage",
-			wire:    "7b0000a24a0500410001cc",
+			wire:    "7b0000a24a0500410001cc450101",
 			build: func(t *testing.T, msg protoreflect.Message) {
+				p2d1SetTarget(t, schema, msg, "target_direction", 1)
 				p2d1SetLengthWidthValue(t, msg, &disc0041, []byte{0xCC})
 			},
 			wantLength: 1,
@@ -299,6 +302,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 
 	t.Run("missing discriminator fails closed", func(t *testing.T) {
 		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1DownlinkMessage")
+		p2d1SetTarget(t, schema, msg, "target_direction", 1)
 		p2d1SetLengthWidthValue(t, msg, nil, []byte{0xAA})
 		if _, err := schema.Encode(msg.Interface(), EncodeOptions{}); !IsCode(err, ErrMissingMandatory) {
 			t.Fatalf("encode with absent discriminator = %v, want ErrMissingMandatory", err)
@@ -435,11 +439,12 @@ func TestPhase2D1CrossMessageConditions(t *testing.T) {
 		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1AppendTargets(t, schema, msg, "required_repeated", 1)
 		p2d1SetSource(t, msg, "source", 1, 0)
+		p2d1SetTarget(t, schema, msg, "target", 1)
 		p2d1SetTarget(t, schema, msg, "target_presence", 1)
 		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx}); !IsCode(err, ErrConditionViolation) {
 			t.Fatalf("encode with absent referenced presence field = %v, want ErrConditionViolation", err)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a141020100440101460101"), DecodeOptions{Context: ctx}); !IsCode(err, ErrConditionViolation) {
+		if _, err := schema.Decode(mustHex(t, "7b0000a141020100420101440101460101"), DecodeOptions{Context: ctx}); !IsCode(err, ErrConditionViolation) {
 			t.Fatalf("decode with absent referenced presence field = %v, want ErrConditionViolation", err)
 		}
 	})
@@ -465,8 +470,7 @@ func TestPhase2D1CrossMessageConditions(t *testing.T) {
 	})
 
 	t.Run("unreachable referenced message is a structured failure", func(t *testing.T) {
-		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
-		p2d1AppendTargets(t, schema, msg, "required_repeated", 1)
+		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1UnreachableMessage")
 		p2d1SetTarget(t, schema, msg, "target_unreachable", 1)
 		_, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx})
 		if !IsCode(err, ErrUnsupportedRule) {
@@ -475,7 +479,7 @@ func TestPhase2D1CrossMessageConditions(t *testing.T) {
 		if !strings.Contains(err.Error(), "UnrelatedMessage") {
 			t.Errorf("unreachable-reference error does not name the target message: %v", err)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a1430101460101"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
+		if _, err := schema.Decode(mustHex(t, "7b0000a6430101"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
 			t.Fatalf("decode with unreachable referenced message = %v, want ErrUnsupportedRule", err)
 		}
 	})
@@ -637,8 +641,8 @@ func TestPhase2D1MessageInstanceDecodeEncodeSymmetry(t *testing.T) {
 	t.Run("unique direct child instance", func(t *testing.T) {
 		msg := newRoot(t)
 		p2d1SetScopeTarget(t, schema, msg, "scope_target", 1)
-		p2d1SetScopeProbe(t, schema, msg, "scope_probe", 1, 0)
-		wireHex := "7b0000a146010151010153020100"
+		p2d1SetScopeProbe(t, schema, msg, "scope_probe", 1, 1)
+		wireHex := "7b0000a146010151010153020101"
 		encoded := p2d1Encode(t, schema, msg, ctx)
 		if want := mustHex(t, wireHex); !bytes.Equal(encoded, want) {
 			t.Fatalf("encoded wire = %x, want %x", encoded, want)
@@ -679,8 +683,8 @@ func TestPhase2D1MessageInstanceDecodeEncodeSymmetry(t *testing.T) {
 	t.Run("same instance in scope chain and parent field is counted once in both directions", func(t *testing.T) {
 		msg := newRoot(t)
 		active := p2d1SetScopeTarget(t, schema, msg, "scope_target", 1)
-		p2d1AddScopeTargetProbe(t, schema, active, 1, 0)
-		wireHex := "7b0000a14601015103010100"
+		p2d1AddScopeTargetProbe(t, schema, active, 1, 1)
+		wireHex := "7b0000a14601015103010101"
 		encoded := p2d1Encode(t, schema, msg, ctx)
 		if want := mustHex(t, wireHex); !bytes.Equal(encoded, want) {
 			t.Fatalf("encoded wire = %x, want %x", encoded, want)
@@ -697,12 +701,12 @@ func TestPhase2D1MessageInstanceDecodeEncodeSymmetry(t *testing.T) {
 	})
 
 	t.Run("unreachable message fails closed in both directions", func(t *testing.T) {
-		msg := newRoot(t)
+		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1UnreachableMessage")
 		p2d1SetTarget(t, schema, msg, "target_unreachable", 1)
 		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
 			t.Fatalf("encode unreachable message = %v, want ErrUnsupportedRule", err)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a1430101460101"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
+		if _, err := schema.Decode(mustHex(t, "7b0000a6430101"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
 			t.Fatalf("decode unreachable message = %v, want ErrUnsupportedRule", err)
 		}
 	})

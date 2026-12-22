@@ -361,7 +361,7 @@ func TestSharedHalfOctetHeader(t *testing.T) {
 	// The low nibble carries security_header_type=1, the high nibble spare=0.
 	// Octet 4 carries ng_ksi=15 in its low nibble and spare_2=0 in its high
 	// nibble.
-	wire := mustHex(t, "7c01910f01ab0002cdef")
+	wire := mustHex(t, "7c01910f01ab0002cdef2a0111")
 	decoded, err := schema.Decode(wire, DecodeOptions{})
 	if err != nil {
 		t.Fatalf("decode shared-half header: %v", err)
@@ -440,7 +440,7 @@ func TestHalfOctetInvalidValues(t *testing.T) {
 	}
 
 	// Encode rejects the same invalid spare value instead of writing it.
-	valid := mustHex(t, "7c01910501ab0002cdef")
+	valid := mustHex(t, "7c01910501ab0002cdef2a0111")
 	decoded, err := schema.Decode(valid, DecodeOptions{})
 	if err != nil {
 		t.Fatalf("decode valid header: %v", err)
@@ -672,7 +672,13 @@ func TestFullDescriptorAuthenticationRequestSpotCheck(t *testing.T) {
 	// octet 4 is the mandatory V octet: ng_ksi low nibble 0x0B and spare high
 	// nibble 0x0. ng_ksi therefore carries identifier 3 and tsc=true.
 	wire := mustHex(t, "7e00560b020102")
-	decoded, err := schema.Decode(wire, DecodeOptions{})
+	// The request carries no authentication parameters and no EAP message, so
+	// the caller declares both external preconditions false.
+	context := map[string]bool{
+		"procedure_is_5g_aka_authentication":            false,
+		"procedure_is_eap_based_primary_authentication": false,
+	}
+	decoded, err := schema.Decode(wire, DecodeOptions{Context: context})
 	if err != nil {
 		t.Fatalf("spot-check AuthenticationRequest decode: %v", err)
 	}
@@ -696,7 +702,7 @@ func TestFullDescriptorAuthenticationRequestSpotCheck(t *testing.T) {
 	if got := messageField(abba, "value").Bytes(); !bytes.Equal(got, []byte{1, 2}) {
 		t.Errorf("abba.value = %x, want 0102", got)
 	}
-	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+	encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: context})
 	if err != nil {
 		t.Fatalf("spot-check AuthenticationRequest encode: %v", err)
 	}

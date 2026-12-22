@@ -72,6 +72,11 @@ const (
 	operandKindSequencePredecessor int32 = 5
 	operandKindSequenceSuccessor   int32 = 6
 
+	consistencyKindUnspecified     int32 = 0
+	consistencyKindSequencePairing int32 = 1
+	consistencyKindPresencePairing int32 = 2
+	consistencyKindMutualExclusion int32 = 3
+
 	conditionOpIsTrue    int32 = 1
 	conditionOpIsFalse   int32 = 2
 	conditionOpEquals    int32 = 3
@@ -1280,7 +1285,48 @@ func convertRule(m protoreflect.Message) (*Rule, error) {
 	default:
 		return nil, newError(ErrInvalidDescriptor, "rule %s declares unknown kind %d", r.ID, r.Kind)
 	}
+	if err := validateRulePayloadKind(r.ID, r.Kind, m); err != nil {
+		return nil, err
+	}
 	return &r, nil
+}
+
+// rulePayloadFieldNames maps each rule kind to its one structured payload
+// field. A rule whose kind and payload disagree is structurally invalid, even
+// if the engine never executes that rule.
+var rulePayloadFieldNames = map[int32]string{
+	ruleKindConditional:        "condition",
+	ruleKindElementLayout:      "element_layout",
+	ruleKindPlacement:          "placement",
+	ruleKindLengthWidth:        "length_width",
+	ruleKindAlternateIEI:       "alternate_iei",
+	ruleKindCount:              "count",
+	ruleKindLengthDerivation:   "length_derivation",
+	ruleKindConsistency:        "consistency",
+	ruleKindDelegatedStructure: "delegated",
+}
+
+var allRulePayloadFieldNames = []string{
+	"condition", "element_layout", "placement", "length_width", "alternate_iei",
+	"count", "length_derivation", "consistency", "delegated",
+}
+
+func validateRulePayloadKind(ruleID string, kind int32, m protoreflect.Message) error {
+	expected := rulePayloadFieldNames[kind]
+	if expected == "" {
+		return newError(ErrInvalidDescriptor, "rule %s declares unknown kind %d", ruleID, kind)
+	}
+	for _, name := range allRulePayloadFieldNames {
+		present, err := has(m, name)
+		if err != nil {
+			return err
+		}
+		if present && name != expected {
+			return newError(ErrInvalidDescriptor, "rule %s is a %s rule but carries a %s payload",
+				ruleID, describeRuleKind(kind), name)
+		}
+	}
+	return nil
 }
 
 func convertConditionRule(m protoreflect.Message) (*ConditionRule, error) {

@@ -95,7 +95,7 @@ option (nascodec.v1.nas_file) = {
     condition {
       bindings {
         field {
-          message: "nascodec.test.p2d1.v1.Phase2D1Message"
+          message: "nascodec.test.p2d1.v1.Phase2D1UnreachableMessage"
           field: "target_unreachable"
         }
         scope: NAS_CONDITION_SCOPE_BOTH
@@ -410,6 +410,7 @@ enum Phase2D1MessageType {
   PHASE2D1_MESSAGE_TYPE_BOTH = 0xA3;
   PHASE2D1_MESSAGE_TYPE_SEQUENCE = 0xA4;
   PHASE2D1_MESSAGE_TYPE_CONSISTENCY = 0xA5;
+  PHASE2D1_MESSAGE_TYPE_UNREACHABLE = 0xA6;
 }
 
 message Phase2D1Message {
@@ -422,7 +423,7 @@ message Phase2D1Message {
     direction: "UE to network"
     significance: "dual"
     mandatory_ie_count: 4
-    optional_ie_count: 14
+    optional_ie_count: 13
     schema_version: "1.0.0"
     field_number_policy: "field numbers are a stable ABI namespace"
     mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
@@ -505,19 +506,6 @@ message Phase2D1Message {
     presence: NAS_IE_PRESENCE_CONDITIONAL
     length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
     condition_rule_id: "R-P2D1-TARGET-CROSS-MSG"
-    repetition: NAS_IE_REPETITION_NOT_REPEATED
-    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
-  }];
-
-  TargetIE target_unreachable = 8 [(nascodec.v1.nas) = {
-    encoding_order: 8
-    iei: 0x43
-    iei_width_bits: 8
-    format: NAS_IE_FORMAT_TLV
-    category: NAS_IE_CATEGORY_TYPE_4
-    presence: NAS_IE_PRESENCE_CONDITIONAL
-    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
-    condition_rule_id: "R-P2D1-UNREACHABLE"
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];
@@ -641,6 +629,80 @@ message Phase2D1Message {
     category: NAS_IE_CATEGORY_TYPE_4
     presence: NAS_IE_PRESENCE_OPTIONAL
     length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message Phase2D1UnreachableMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.1 UNREACHABLE-REFERENCE MESSAGE"
+    specification: "Synthetic Phase 2-D.1 schema for nas-codec (non-normative)"
+    clause: "synthetic.p2d1.6"
+    message_type_code: 0xA6
+    extended_protocol_discriminator: 0x7B
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 1
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  Phase2D1Epd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  Phase2D1MessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  TargetIE target_unreachable = 8 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x43
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    condition_rule_id: "R-P2D1-UNREACHABLE"
     repetition: NAS_IE_REPETITION_NOT_REPEATED
     wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
   }];

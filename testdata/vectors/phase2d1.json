@@ -17,14 +17,7 @@
       "wire_hex": "2e0501c92801aa5900b013ffff7b002d8080211001000010810600000000830600000000000d00000a0000050000100000110000170101002300002400",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.PduSessionModificationRequest",
-      "context": {
-        "ue_indicates_5gsm_capability": true,
-        "ue_transmits_protocol_data": true,
-        "pdn_connection_established_in_s1_mode_and_moved_to_n1": true,
-        "ue_single_registration_with_n26_support": true,
-        "capability_not_previously_provided_in_ue_requested_modification": true,
-        "ue_requests_always_on_pdu_session": true
-      },
+      "context": {"capability_not_previously_provided_in_ue_requested_modification": true, "pdn_connection_established_in_s1_mode_and_moved_to_n1": true, "pdu_session_type_is_ip_or_ethernet": false, "ue_conveys_port_management_information_container": false, "ue_indicates_5gsm_capability": true, "ue_modifies_established_pdu_session_for_c2_communication": false, "ue_negotiates_ethernet_header_compression_after_s1_to_n1_change": false, "ue_negotiates_ip_header_compression_after_s1_to_n1_change": false, "ue_requests_always_on_pdu_session": true, "ue_requests_deletion_of_mapped_eps_bearer_contexts": false, "ue_requests_mbs_session_join_or_leave": false, "ue_requests_qos_differentiation_change_for_non_3gpp_devices": false, "ue_requests_specific_qos_flow_descriptions": false, "ue_requests_specific_qos_handling": false, "ue_requests_specific_qos_handling_for_pin_pdu_session": false, "ue_sends_ursp_rule_enforcement_reports": false, "ue_single_registration_with_n26_support": true, "ue_transmits_protocol_data": true, "ue_wishes_to_renegotiate_ethernet_header_compression": false, "ue_wishes_to_renegotiate_ip_header_compression": false},
       "strict_round_trip": true,
       "note": "Triggers R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH and the direction-dependent R-EPCO-CONTAINER-LENGTH-WIDTH cases for 0023H and 0024H in the MS-to-network direction."
     },
@@ -35,13 +28,13 @@
       "source_path": "message/pdu_session_modification_reject_test.go Case 1 input",
       "license": "Apache-2.0",
       "wire_hex": "2e0501ca003701067b000d80000d04080808080010020578",
-      "expect": "accept",
-      "message": "ca.protocol.nas.v1.PduSessionModificationReject",
+      "expect": "reject",
+      "error": "MISSING_MANDATORY",
+      "expected_rule_id": "R-PDUSESSMODREJ-RE-ATTEMPT-INDICATOR",
       "context": {
         "network_transmits_protocol_data": true
       },
-      "strict_round_trip": true,
-      "note": "Triggers the cross-message condition R-PDUSESSMODREJ-BACK-OFF-TIMER-VALUE (FiveGsmCause) and the ePCO protocol-option LENGTH_WIDTH rule."
+      "note": "The back-off timer is present and the 5GSM cause is not one of the clause 8.3.8.4 exclusion codes, so the corrected conditional-presence rule requires re_attempt_indicator. This seed omits it and is now rejected instead of silently accepted."
     },
     {
       "id": "free5gc-authentication-failure-cross-message-condition",
