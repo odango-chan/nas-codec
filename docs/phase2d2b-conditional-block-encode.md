@@ -9,6 +9,7 @@ This report records the Phase 2-D.2-B implementation in
 DescriptorSet SHA-256
 `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`). Neither
 the public contract nor ca-schemas was modified.
+Draft PR: <https://github.com/odango-chan/nas-codec/pull/11>.
 
 ## 1. Implementation
 
@@ -273,7 +274,7 @@ Commands were run locally with `GOWORK=off`:
 | `go test -count=1 ./...` (with `NAS_CODEC_FULL_DESCRIPTOR` and `CA_NAS_DESCRIPTOR`) | PASS |
 | `go test -count=1 -race ./...` (with both descriptor variables) | PASS |
 | Required formal descriptor tests (no skips) | PASS (12 required top-level tests, including the two Phase 2-D.2-B formal tests) |
-| GitHub Actions | Pending on the Draft PR; the final result is recorded after the workflow run. |
+| GitHub Actions | PASS (run 51057385501: fixture regeneration, required formal tests without skips, full tests and race tests). |
 
 ## 7. Remaining blockers and follow-up
 
