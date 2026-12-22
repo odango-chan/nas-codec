@@ -584,7 +584,7 @@ func TestPhase2D2BConditionalBlockEncodeUnsupportedStep(t *testing.T) {
 		}})
 	})
 
-	t.Run("condition true with a message child returns a structured error", func(t *testing.T) {
+	t.Run("condition true with a message child without a determinable boundary returns a structured error", func(t *testing.T) {
 		msg := p2d2bMessage(t, schema, 0)
 		ie := p2d2bIE(t, msg, ieField)
 		p2d2bSetUint(t, ie, "base", 0xB1)
@@ -600,7 +600,7 @@ func TestPhase2D2BConditionalBlockEncodeUnsupportedStep(t *testing.T) {
 			t.Errorf("Encode returned partial wire %x with error %v", wire, err)
 		}
 		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "unsupported_ie", "")
-		if !strings.Contains(err.Error(), "layout field step must reference a scalar field") {
+		if !strings.Contains(err.Error(), "message field boundary cannot be determined") {
 			t.Errorf("error does not retain the specific blocking reason: %v", err)
 		}
 	})

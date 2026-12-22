@@ -26,6 +26,7 @@ type evalContext struct {
 	direction   int32
 	context     map[string]bool
 	scopes      []messageScope
+	layoutDepth int
 }
 
 func (c *evalContext) pushScope(msg protoreflect.Message) {

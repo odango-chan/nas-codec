@@ -1,6 +1,6 @@
 # Rule coverage matrix — CA full 5GS NAS schema 2.2.0, registry v5
 
-This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, and the Phase 2-D.2-B conditional-block encode work are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
+This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, the Phase 2-D.2-B conditional-block encode work, and the Phase 2-D.3-A message/repeated layout FIELD work are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
 - Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
@@ -54,7 +54,7 @@ This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5G
 - Condition evaluation reuses `evaluateRuleForBlock`, binding message/field
   matching, scope filtering, cross-message resolution and the existing
   fail-closed behavior for a missing or inapplicable binding.
-- **Audit result for the 35 formal layouts and 64 conditional-block steps:**
+- **Phase 2-D.2-B snapshot — audit result for the 35 formal layouts and 64 conditional-block steps:**
   all 64 blocks have a matching binding (84 matching bindings, all scope
   `BOTH`). The child step sequence is encode-capable for 20 of the 64 blocks.
   Three layouts have a complete encode-capable step sequence:
@@ -77,28 +77,69 @@ Rule-level status counts after this update:
 
 | Engine status | Rules | Meaning |
 |---|---:|---|
-| Supported | 387 | 380 CONDITIONAL + 2 LENGTH_WIDTH + 2 CONSISTENCY + 1 ELEMENT_LAYOUT (TNAN) + 2 LENGTH_DERIVATION (TNAN ID lengths) rules whose declared paths execute and have Wire evidence. |
-| Partially supported | 425 | 203 ELEMENT_LAYOUT + 28 COUNT + 1 LENGTH_WIDTH + 80 LENGTH_DERIVATION + 113 DELEGATED_STRUCTURE. |
+| Supported | 391 | 380 CONDITIONAL + 2 LENGTH_WIDTH + 2 CONSISTENCY + 3 ELEMENT_LAYOUT (TNAN, PayloadContainer event layout, event-indicator layout) + 3 LENGTH_DERIVATION (TNAN ID lengths and event-indicator length) + 1 COUNT (event count) rules whose declared paths execute and have Wire evidence. |
+| Partially supported | 421 | 201 ELEMENT_LAYOUT + 27 COUNT + 1 LENGTH_WIDTH + 79 LENGTH_DERIVATION + 113 DELEGATED_STRUCTURE. |
 | Unsupported | 18 | 10 PLACEMENT + 8 ALTERNATE_IEI. |
 | INCOMPLETE | 3 | 1 ELEMENT_LAYOUT + 2 DELEGATED_STRUCTURE; always fail closed. |
+
+## Phase 2-D.3-A semantic update
+
+- A **message-typed layout FIELD step** is executed by the same element-layout
+  or value-field interpreter as any other message value. The child boundary is
+  taken from, in order: a declared length source, a contract-fixed value size
+  (`wire.value_octets` or equal `nas_ie` value min/max), or the child's own
+  self-delimiting layout. A child layout that can consume the remaining parent
+  octets is accepted only when the FIELD is terminal in its enclosing layout
+  sequence; a non-terminal open-ended child fails with `UNSUPPORTED_RULE`.
+  Remaining length is never guessed and `proto.Marshal` is never used.
+- **Repeated layout FIELD steps** execute repeated message or scalar elements.
+  Message elements use their element layout or contract-fixed value structure;
+  scalar elements use the declared per-element width or bit coordinates. Counts
+  come from the declared count rule or count source, and a count-less repeated
+  FIELD is accepted only when terminal. Zero-length elements are delimited only
+  by a declared count; count-less zero-consumption loops fail closed. A decoded
+  element count is capped at 65,536, and nested layout depth at 128.
+- Child conditions keep the existing scope rules: the current instance,
+  ancestors and direct child message instances are visible through the live
+  scope stack; each repeated instance gets a fresh message and its own scope.
+  A child's own count/length boundaries use the same interpreter for Encode and
+  Decode.
+- **Formal inventory after this update:** 30 of 64 conditional-block child
+  sequences are encode-capable (previously 20) and 5 of 35 layouts have a
+  complete encode-capable step sequence (previously 3):
+  `R-5GMM-TNAN-INFORMATION-LAYOUT`, `R-IPHC-CONFIGURATION-LAYOUT`,
+  `R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT`,
+  `R-5GMM-PAGING-RESTRICTION-LAYOUT` and
+  `R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT`. The last two are verified by direct
+  layout execution; their enclosing formal messages still lack a complete
+  public wire path. The event-notification block of
+  `R-5GMM-PAYLOAD-CONTAINER-LAYOUT` is wire-verified through the real
+  `DlNasTransport` message (Encode fixed bytes, Decode, byte-identical
+  re-Encode).
+- **Rules promoted to Supported** only where the complete declared path now
+  executes and has wire evidence:
+  `R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT`,
+  `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT`,
+  `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH` and
+  `R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT`. No other rule is promoted.
 
 ## Coverage readiness by kind
 
 | Rule kind | Rules | Engine status in this round | Next step |
 |---|---:|---|---|
 | CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; field references resolve in the current, ancestor and direct-child message scopes; context keys remain caller-supplied; sequence operands remain explicitly unsupported. | Add sequence operands only with an explicit sequence context API. |
-| ELEMENT_LAYOUT | 205 | 1 Supported (TNAN) + 203 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates and unframed bytes), LENGTH_FIELD (rule-derived width and oneof/bytes value steps), ONE_OF_VARIANT, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, message/repeated FIELD steps, bytes FIELD steps with bit coordinates, and LENGTH_FIELD followed by a scalar/repeated/block step. | Complete the remaining layout interpreter steps; see the Phase 2-D.2-B inventory for the per-layout blockers. |
+| ELEMENT_LAYOUT | 205 | 3 Supported (TNAN, PayloadContainer event layout and event-indicator layout) + 201 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates, unframed bytes, singular message and repeated message/scalar elements with contract boundaries), LENGTH_FIELD (rule-derived width and oneof/bytes/message value steps), ONE_OF_VARIANT, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, bytes FIELD steps with bit coordinates, and LENGTH_FIELD followed by a scalar/repeated/block step. | Complete the remaining layout interpreter steps. |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
 | LENGTH_WIDTH | 3 | Partial: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` (shared discriminator octet) case fails explicitly with `UNSUPPORTED_RULE`. | Implement the type 1 shared-discriminator value semantics. |
 | ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
-| COUNT | 28 | Partial: constant and same-message ENCODED_ELEMENT_COUNT are executable; cross-message counts are not. | Round 2: cross-message counts. |
-| LENGTH_DERIVATION | 82 | 2 Supported (the TNAN ID-length rules, wire-verified inside the TNAN layout) + 80 Partial. Default measures/cases execute; the three rules whose length fields depend on LENGTH_WIDTH resolve that dependency. Cross-message length references remain unsupported. | Round 2: cross-message length references. |
+| COUNT | 28 | 1 Supported (the PayloadContainer event count, wire-verified) + 27 Partial. Constant and same-message ENCODED_ELEMENT_COUNT are executable; cross-message counts are not. | Round 2: cross-message counts. |
+| LENGTH_DERIVATION | 82 | 3 Supported (the two TNAN ID-length rules and the PayloadContainer event-indicator length, all wire-verified) + 79 Partial. Default measures/cases execute; named-field measurement of a message value relies on the enforced child boundary; the three rules whose length fields depend on LENGTH_WIDTH resolve that dependency. Cross-message length references remain unsupported. | Round 2: cross-message length references. |
 | CONSISTENCY | 2 | Supported: generic MUTUAL_EXCLUSION and SEQUENCE_PAIRING (one-to-one, adjacent) validators; PRESENCE_PAIRING and unknown kinds fail closed. | Implement PRESENCE_PAIRING if a formal rule declares it. |
 | DELEGATED_STRUCTURE | 115 | Partial: known-boundary framing is available; INCOMPLETE or unknown boundaries fail closed. | Round 2: complete delegated payload execution where needed. |
 
 Audit counts from the same metadata:
 
-- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented; 20 block child sequences and 3 complete layout sequences are encode-capable, while the remaining layouts are blocked by other layout steps. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md).
+- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented; after the Phase 2-D.3-A message/repeated FIELD work, 30 block child sequences and 5 complete layout sequences are encode-capable, while the remaining layouts are blocked by other layout steps. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md) for the Phase 2-D.2-B baseline and [phase2d3a-message-repeated-fields.md](phase2d3a-message-repeated-fields.md) for the Phase 2-D.3-A update.
 - Layout rules containing a DISCRIMINATOR_OCTET step: 1; containing NEXT_MARKER termination: 1 (now executed); containing DELEGATED_PAYLOAD: 0.
 - Length-derivation rules with a LENGTH_WIDTH dependency: 3.
 - Fields declaring length_width_rule_id: 3.
@@ -221,7 +262,7 @@ Audit counts from the same metadata:
 | `R-5GMM-ODACD-SNSSAI-VALUE-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-ODACD-STANDARDIZED-ACCESS-CATEGORY-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-ODACD-STANDARDIZED-CATEGORY-OCTET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-PAGING-RESTRICTION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-5GMM-PAGING-RESTRICTION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence executes (internal formal layout test); no public wire path yet because the enclosing messages still need other capabilities | yes | Reach a public wire path. |
 | `R-5GMM-PAGING-RESTRICTION-MASK-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-PAGING-RESTRICTION-MASK-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` | CONSISTENCY | EXECUTABLE | Supported | yes | — |
@@ -231,11 +272,11 @@ Audit counts from the same metadata:
 | `R-5GMM-PAYLOAD-CONTAINER-ENTRY-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-ENTRY-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
-| `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-PAYLOAD-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; message-typed FIELD steps remain unsupported | yes | Message/repeated FIELD steps. |
+| `R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT` | COUNT | EXECUTABLE | Supported: same-message count, wire-verified inside the PayloadContainer event-notification path | yes | — |
+| `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: all steps execute and are wire-verified | yes | — |
+| `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Supported: derived length is wire-verified | yes | — |
+| `R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported: all steps execute and are wire-verified | yes | — |
+| `R-5GMM-PAYLOAD-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: event-notification block is wire-verified; multiple_payloads is still blocked by a LENGTH_FIELD followed by a scalar | yes | LENGTH_FIELD followed by a scalar/repeated/block step. |
 | `R-5GMM-PAYLOAD-CONTAINER-MULTIPLE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
@@ -305,7 +346,7 @@ Audit counts from the same metadata:
 | `R-5GMM-SOR-HEADER-BIT4-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-LOCATION-ASSISTANCE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-SOR-LOCATION-ASSISTANCE-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence executes (internal formal layout test); no public wire path yet | yes | Reach a public wire path. |
 | `R-5GMM-SOR-LOCATION-VALIDITY-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-LOCATION-VALIDITY-TAC-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-MAC-IAUSF` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
@@ -336,7 +377,7 @@ Audit counts from the same metadata:
 | `R-5GMM-SOR-SNPN-SI-LS-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-SNPN-SI-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-TAC-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
-| `R-5GMM-SOR-TAC-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
+| `R-5GMM-SOR-TAC-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence executes as a nested value; no public wire path yet | yes | Reach a public wire path. |
 | `R-5GMM-SOR-TAI-OF-PLMN-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-SOR-TAI-OF-SNPN-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-SOR-TAI-PLMN-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
@@ -926,8 +967,8 @@ Audit counts from the same metadata:
 | `R-SNSSAI-TIME-VALIDITY-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-SNSSAI-TIME-VALIDITY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-SNSSAI-TIME-VALIDITY-RECURRENCE-FIELDS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented for its own steps; no public wire path while parent message-typed FIELD steps remain unsupported | yes | Message/repeated FIELD steps. |
-| `R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence executes; no public wire path while the parent window layout still has a LENGTH_FIELD before scalar steps | yes | LENGTH_FIELD followed by a scalar/repeated/block step. |
+| `R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: recurrence message FIELD is supported; LENGTH_FIELD before the scalar time fields remains blocked | yes | LENGTH_FIELD followed by a scalar/repeated/block step. |
 | `R-TMGI-MCC-MNC-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-TYPE-6-IE-CONTAINER-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-TYPE-6-IE-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |

@@ -723,6 +723,12 @@ func (e *layoutEncoder) finish(valueOctets int, md protoreflect.MessageDescripto
 func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
 	ctx.pushScope(msg)
 	defer ctx.popScope()
+	if ctx.layoutDepth >= maxLayoutRecursionDepth {
+		return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
+			Message: fmt.Sprintf("nested element layout depth exceeds the supported limit of %d", maxLayoutRecursionDepth)}
+	}
+	ctx.layoutDepth++
+	defer func() { ctx.layoutDepth-- }()
 	if rule == nil || rule.ElementLayout == nil {
 		return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, Message: "element layout rule has no payload"}
 	}
@@ -734,7 +740,7 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 			Message: "element layout declares a different element message"}
 	}
 	e := &layoutEncoder{}
-	ended, err := s.encodeLayoutSteps(rule.ElementLayout.Steps, md, msg, e, ctx)
+	ended, err := s.encodeLayoutSteps(rule.ElementLayout.Steps, md, msg, e, ctx, true)
 	if err != nil {
 		return nil, err
 	}
@@ -759,7 +765,7 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 // reach END. Every step writes through the same encoder and evaluation
 // context, so the cursor, bit coordinates, computed lengths and live message
 // scopes keep their existing semantics across block boundaries.
-func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext) (bool, error) {
+func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext, tail bool) (bool, error) {
 	for i := 0; i < len(steps); i++ {
 		step := steps[i]
 		switch step.Kind {
@@ -772,9 +778,17 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return false, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
 			}
-			if f.Desc.IsList() || f.Desc.Kind() == protoreflect.MessageKind {
-				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
-					Message: "layout field step must reference a scalar field"}
+			if f.Desc.IsList() {
+				if err := s.encodeLayoutRepeatedField(step, f, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+					return false, err
+				}
+				continue
+			}
+			if f.Desc.Kind() == protoreflect.MessageKind {
+				if err := s.encodeLayoutMessageField(step, f, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+					return false, err
+				}
+				continue
 			}
 			if f.Desc.Kind() == protoreflect.BytesKind {
 				if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
@@ -851,6 +865,23 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					return false, &Error{Code: ErrInvalidDescriptor, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
 						Message: "length-delimited field step references an unknown field " + next.Field}
 				}
+				if next.LengthFromField != "" && next.LengthFromField != step.Field {
+					return false, &Error{Code: ErrInvalidDescriptor, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
+						Message: "length-delimited field step names a different length source field"}
+				}
+				if nextField.Desc.Kind() == protoreflect.MessageKind && !nextField.Desc.IsList() {
+					encoded, present, err := s.encodeLayoutMessageFieldBytes(next, nextField, md, msg, ctx, true, true)
+					if err != nil {
+						return false, err
+					}
+					if present {
+						if err := validateValueOctets(nextField, len(encoded)); err != nil {
+							return false, err
+						}
+						value = encoded
+					}
+					break
+				}
 				if nextField.Desc.Kind() != protoreflect.BytesKind || nextField.Desc.IsList() ||
 					nextField.Meta.BitOctet != nil || nextField.Meta.BitWidth != nil {
 					return false, &Error{Code: ErrUnsupportedRule, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
@@ -904,7 +935,7 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return false, err
 			}
 			if ok {
-				if _, err := s.encodeLayoutSteps(step.Steps, md, msg, e, ctx); err != nil {
+				if _, err := s.encodeLayoutSteps(step.Steps, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
 					return false, err
 				}
 				continue
