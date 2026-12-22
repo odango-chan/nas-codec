@@ -79,6 +79,7 @@ func TestPhase2D2AConditionalBlockBindingScope(t *testing.T) {
 	schema := loadPhase2D2ABlocksFixture(t)
 	const header = "7c0000b5"
 	values := map[string]uint32{"base": 0xA1, "gated": 0x55}
+	baseValues := map[string]uint32{"base": 0xA1}
 
 	t.Run("Decode-only binding apply on Decode and is skipped on Encode", func(t *testing.T) {
 		t.Run("Decode true decodes the block", func(t *testing.T) {
@@ -121,7 +122,7 @@ func TestPhase2D2AConditionalBlockBindingScope(t *testing.T) {
 		})
 		t.Run("Encode false skips the block", func(t *testing.T) {
 			msg := p2d2abMessage(t, schema)
-			p2d2abSetElement(t, msg, "encode_only_ie", values)
+			p2d2abSetElement(t, msg, "encode_only_ie", baseValues)
 			wire, err := schema.Encode(msg.Interface(), EncodeOptions{
 				Context: p2d2abContext(map[string]bool{"p2d2ab_encode_only": false}),
 			})
@@ -132,14 +133,25 @@ func TestPhase2D2AConditionalBlockBindingScope(t *testing.T) {
 				t.Fatalf("Encode wire = %x, want %x", wire, want)
 			}
 		})
-		t.Run("Encode true selects the block and stays fail-closed", func(t *testing.T) {
+		t.Run("Encode false with a present block field fails", func(t *testing.T) {
 			msg := p2d2abMessage(t, schema)
 			p2d2abSetElement(t, msg, "encode_only_ie", values)
 			_, err := schema.Encode(msg.Interface(), EncodeOptions{
+				Context: p2d2abContext(map[string]bool{"p2d2ab_encode_only": false}),
+			})
+			p2d2abRequireSkippedBlockError(t, err, "R-P2D2AB-ENCODE-ONLY")
+		})
+		t.Run("Encode true encodes the block", func(t *testing.T) {
+			msg := p2d2abMessage(t, schema)
+			p2d2abSetElement(t, msg, "encode_only_ie", values)
+			wire, err := schema.Encode(msg.Interface(), EncodeOptions{
 				Context: p2d2abContext(map[string]bool{"p2d2ab_encode_only": true}),
 			})
-			if !IsCode(err, ErrUnsupportedRule) || !strings.Contains(err.Error(), "conditional block encoding is not implemented") {
-				t.Fatalf("Encode selected conditional block = %v, want UNSUPPORTED_RULE for block encoding", err)
+			if err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			if want := mustHex(t, header+"6202a155"); !bytes.Equal(wire, want) {
+				t.Fatalf("Encode wire = %x, want %x", wire, want)
 			}
 		})
 		t.Run("Decode does not execute the Encode-only binding", func(t *testing.T) {
@@ -162,7 +174,7 @@ func TestPhase2D2AConditionalBlockBindingScope(t *testing.T) {
 		t.Run("Encode false skips and Decode false skips", func(t *testing.T) {
 			ctx := p2d2abContext(map[string]bool{"p2d2ab_both": false})
 			msg := p2d2abMessage(t, schema)
-			p2d2abSetElement(t, msg, "both_ie", values)
+			p2d2abSetElement(t, msg, "both_ie", baseValues)
 			wire, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx})
 			if err != nil {
 				t.Fatalf("Encode: %v", err)
@@ -176,6 +188,14 @@ func TestPhase2D2AConditionalBlockBindingScope(t *testing.T) {
 			}
 			assertP2D2ABElementPresent(t, decoded.Message.ProtoReflect(), "both_ie", "gated", false)
 		})
+		t.Run("Encode false with a present block field fails", func(t *testing.T) {
+			msg := p2d2abMessage(t, schema)
+			p2d2abSetElement(t, msg, "both_ie", values)
+			_, err := schema.Encode(msg.Interface(), EncodeOptions{
+				Context: p2d2abContext(map[string]bool{"p2d2ab_both": false}),
+			})
+			p2d2abRequireSkippedBlockError(t, err, "R-P2D2AB-BOTH")
+		})
 		t.Run("Decode true decodes the block", func(t *testing.T) {
 			ctx := p2d2abContext(map[string]bool{"p2d2ab_both": true})
 			decoded, err := schema.Decode(mustHex(t, header+"6302a155"), DecodeOptions{Context: ctx})
@@ -184,14 +204,17 @@ func TestPhase2D2AConditionalBlockBindingScope(t *testing.T) {
 			}
 			assertP2D2ABElementPresent(t, decoded.Message.ProtoReflect(), "both_ie", "gated", true)
 		})
-		t.Run("Encode true selects the block and stays fail-closed", func(t *testing.T) {
+		t.Run("Encode true encodes the block", func(t *testing.T) {
 			msg := p2d2abMessage(t, schema)
 			p2d2abSetElement(t, msg, "both_ie", values)
-			_, err := schema.Encode(msg.Interface(), EncodeOptions{
+			wire, err := schema.Encode(msg.Interface(), EncodeOptions{
 				Context: p2d2abContext(map[string]bool{"p2d2ab_both": true}),
 			})
-			if !IsCode(err, ErrUnsupportedRule) || !strings.Contains(err.Error(), "conditional block encoding is not implemented") {
-				t.Fatalf("Encode selected conditional block = %v, want UNSUPPORTED_RULE for block encoding", err)
+			if err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			if want := mustHex(t, header+"6302a155"); !bytes.Equal(wire, want) {
+				t.Fatalf("Encode wire = %x, want %x", wire, want)
 			}
 		})
 		t.Run("missing context fails in both operations", func(t *testing.T) {
@@ -232,7 +255,7 @@ func TestPhase2D2AConditionalBlockBindingScope(t *testing.T) {
 		})
 		t.Run("Encode false uses the Encode-only binding", func(t *testing.T) {
 			msg := p2d2abMessage(t, schema)
-			p2d2abSetElement(t, msg, "mixed_ie", map[string]uint32{"base": 0xA1, "mixed_a": 0x11, "mixed_b": 0x22})
+			p2d2abSetElement(t, msg, "mixed_ie", baseValues)
 			wire, err := schema.Encode(msg.Interface(), EncodeOptions{
 				Context: p2d2abContext(map[string]bool{"p2d2ab_mixed_a": false}),
 			})
@@ -243,14 +266,25 @@ func TestPhase2D2AConditionalBlockBindingScope(t *testing.T) {
 				t.Fatalf("Encode wire = %x, want %x", wire, want)
 			}
 		})
-		t.Run("Encode true uses the Encode-only binding and stays fail-closed", func(t *testing.T) {
+		t.Run("Encode false with present block fields fails", func(t *testing.T) {
 			msg := p2d2abMessage(t, schema)
 			p2d2abSetElement(t, msg, "mixed_ie", map[string]uint32{"base": 0xA1, "mixed_a": 0x11, "mixed_b": 0x22})
 			_, err := schema.Encode(msg.Interface(), EncodeOptions{
+				Context: p2d2abContext(map[string]bool{"p2d2ab_mixed_a": false}),
+			})
+			p2d2abRequireSkippedBlockError(t, err, "R-P2D2AB-MIXED")
+		})
+		t.Run("Encode true uses the Encode-only binding and encodes the block", func(t *testing.T) {
+			msg := p2d2abMessage(t, schema)
+			p2d2abSetElement(t, msg, "mixed_ie", map[string]uint32{"base": 0xA1, "mixed_a": 0x11, "mixed_b": 0x22})
+			wire, err := schema.Encode(msg.Interface(), EncodeOptions{
 				Context: p2d2abContext(map[string]bool{"p2d2ab_mixed_a": true}),
 			})
-			if !IsCode(err, ErrUnsupportedRule) || !strings.Contains(err.Error(), "conditional block encoding is not implemented") {
-				t.Fatalf("Encode selected conditional block = %v, want UNSUPPORTED_RULE for block encoding", err)
+			if err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			if want := mustHex(t, header+"6403a11122"); !bytes.Equal(wire, want) {
+				t.Fatalf("Encode wire = %x, want %x", wire, want)
 			}
 		})
 	})
@@ -328,5 +362,22 @@ func p2d2abRequireBlockTargetError(t *testing.T, err error, ruleID string) {
 	}
 	if !strings.Contains(err.Error(), "no binding for the fields inside the block") {
 		t.Errorf("error does not report the missing block binding: %v", err)
+	}
+}
+
+func p2d2abRequireSkippedBlockError(t *testing.T, err error, ruleID string) {
+	t.Helper()
+	if !IsCode(err, ErrConditionViolation) {
+		t.Fatalf("error = %v, want CONDITION_VIOLATION", err)
+	}
+	var e *Error
+	if !errors.As(err, &e) {
+		t.Fatalf("error is not a structured engine error: %v", err)
+	}
+	if e.RuleID != ruleID {
+		t.Errorf("error rule id = %q, want %q", e.RuleID, ruleID)
+	}
+	if !strings.Contains(err.Error(), "field is present inside a conditional block whose condition is false for Encode") {
+		t.Errorf("error does not report the skipped block presence: %v", err)
 	}
 }

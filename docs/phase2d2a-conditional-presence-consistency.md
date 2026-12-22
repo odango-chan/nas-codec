@@ -241,8 +241,10 @@ registry is classified as:
   use it; it fails closed when triggered.
 - `SEQUENCE_PAIRING` supports the declared one-to-one adjacent mode used by
   the formal registry. Other flag combinations fail closed.
-- Conditional-block encoding and message-typed layout field steps remain
-  outside this phase; the coverage of `ELEMENT_LAYOUT` is unchanged.
+- Conditional-block encoding and message-typed layout field steps were outside
+  this phase. Conditional-block encoding is completed in Phase 2-D.2-B
+  ([phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md));
+  message-typed layout field steps remain a later capability.
 - The conditional-presence correction is intentionally a behavioral change for
   callers of schemas with absent conditional fields: Encode/Decode now require
   the caller context decision and report `MISSING_MANDATORY` when a true

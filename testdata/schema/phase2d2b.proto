@@ -1,0 +1,1119 @@
+// Synthetic Phase 2-D.2-B conditional-block encode fixture for nas-codec.
+//
+// This file is ORIGINAL, synthetic test material. It is not a 3GPP schema, it
+// does not describe a real NAS message and it makes no conformance claim.
+//
+// It exercises, through Descriptor metadata only, recursive conditional-block
+// encoding in element layouts:
+//   - a selected block with one or several fields;
+//   - an unselected block with absent fields and with a forbidden present field;
+//   - a selected block with a missing conditionally required field;
+//   - consecutive conditional blocks with every true/false combination;
+//   - nested conditional blocks;
+//   - ordinary fields before and after a block;
+//   - a non-byte-aligned field inside a block;
+//   - a length field and its value inside a block;
+//   - a cross-message condition and repeated element instances;
+//   - an unsupported child step that fails closed.
+
+syntax = "proto3";
+
+package nascodec.test.p2d2b.v1;
+
+import "nascodec/v1/nas_options.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "1.0.0"
+  specification: "Synthetic Phase 2-D.2-B conditional-block encode fixture for nas-codec (non-normative)"
+  schema_identity: "nascodec.test.p2d2b.v1.phase2d2b"
+  field_number_policy: "field numbers are a stable ABI namespace"
+  iei_mapping_policy: "IEIs live only in the field option (nas).iei"
+  rules_registry_version: 5
+  rules_registry_description: "Rules used by the synthetic Phase 2-D.2-B conditional-block encode fixture."
+
+  rules {
+    id: "R-P2D2B-SINGLE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "One field is gated by one caller flag."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d2b.v1.P2D2BSingleGate"
+          field: "gated"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_single"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-MULTI"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "Three fields share one caller flag; every field has its own binding."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BMultiGate" field: "a" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_multi"
+          }
+        }
+      }
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BMultiGate" field: "b" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_multi"
+          }
+        }
+      }
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BMultiGate" field: "c" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_multi"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-SEQ-ONE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The first length/value pair is gated by one caller flag."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "one_length" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_one"
+          }
+        }
+      }
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "one_value" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_one"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-SEQ-TWO"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The second length/value pair is gated by another caller flag."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "two_length" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_two"
+          }
+        }
+      }
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "two_value" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_two"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-BIT"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "A four-bit field in the same octet is gated by a caller flag."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BBitGate" field: "gated" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_bits"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-NESTED-OUTER"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The outer block, including the nested block, is gated by the outer flag."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "outer_length" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_outer"
+          }
+        }
+      }
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "outer_value" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_outer"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-NESTED-INNER"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The nested block is gated by the inner flag when the outer block is selected."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_length" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_inner"
+          }
+        }
+      }
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_value" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_inner"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-NESTED-INNER-EFFECTIVE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The nested fields are present only when both the outer and inner flags are true."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_length" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          all_of {
+            operands {
+              operand {
+                kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+                operator: NAS_CONDITION_OPERATOR_IS_TRUE
+                context_key: "p2d2b_outer"
+              }
+            }
+            operands {
+              operand {
+                kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+                operator: NAS_CONDITION_OPERATOR_IS_TRUE
+                context_key: "p2d2b_inner"
+              }
+            }
+          }
+        }
+      }
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_value" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          all_of {
+            operands {
+              operand {
+                kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+                operator: NAS_CONDITION_OPERATOR_IS_TRUE
+                context_key: "p2d2b_outer"
+              }
+            }
+            operands {
+              operand {
+                kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+                operator: NAS_CONDITION_OPERATOR_IS_TRUE
+                context_key: "p2d2b_inner"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-CROSS"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The block is selected by a field of the enclosing NAS message."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BCrossGate" field: "gated" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_EQUALS
+            field {
+              message: "nascodec.test.p2d2b.v1.P2D2BMessage"
+              field: "procedure_transaction_identity"
+            }
+            integer_values: 1
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-ITEM-GATE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "A repeated element selects its own block from its own gate field."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BGateItem" field: "gated" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_EQUALS
+            field { field: "gate" }
+            integer_values: 1
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-UNSUPPORTED"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The block contains a message-typed field step, which this engine does not encode."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field { message: "nascodec.test.p2d2b.v1.P2D2BUnsupportedGate" field: "child" }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d2b_unsupported"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-ONE-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The first block length measures the octets that follow it."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "one_length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-TWO-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The second block length measures the octets that follow it."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "two_length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-POST-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The trailing ordinary field length measures the octets that follow it."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "post_length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-OUTER-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The outer block length measures the octets that follow it."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "outer_length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-INNER-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "The inner block length measures the octets that follow it."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_length" }
+      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-SINGLE-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "One ordinary field followed by a one-field conditional block."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BSingleGate"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps {
+        id: "gate"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-SINGLE"
+        steps { id: "gated" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "gated" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-MULTI-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "One ordinary field followed by a block with three fields in declaration order."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BMultiGate"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps {
+        id: "gate"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-MULTI"
+        steps { id: "a" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "a" }
+        steps { id: "b" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "b" }
+        steps { id: "c" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "c" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-SEQ-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "A leading field, two consecutive length/value blocks, and a trailing length/value pair."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate"
+      steps { id: "pre" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "pre" }
+      steps {
+        id: "one-block"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-SEQ-ONE"
+        steps {
+          id: "one-length"
+          kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+          field: "one_length"
+          length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+          length_derivation_rule_id: "R-P2D2B-ONE-LENGTH"
+        }
+        steps { id: "one-value" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "one_value" }
+      }
+      steps {
+        id: "two-block"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-SEQ-TWO"
+        steps {
+          id: "two-length"
+          kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+          field: "two_length"
+          length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+          length_derivation_rule_id: "R-P2D2B-TWO-LENGTH"
+        }
+        steps { id: "two-value" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "two_value" }
+      }
+      steps {
+        id: "post-length"
+        kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        field: "post_length"
+        length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+        length_derivation_rule_id: "R-P2D2B-POST-LENGTH"
+      }
+      steps { id: "post-value" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "post_value" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-NESTED-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "An outer conditional block contains a nested conditional block."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BNestedGate"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps {
+        id: "outer"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-NESTED-OUTER"
+        steps {
+          id: "outer-length"
+          kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+          field: "outer_length"
+          length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+          length_derivation_rule_id: "R-P2D2B-OUTER-LENGTH"
+        }
+        steps { id: "outer-value" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "outer_value" }
+        steps {
+          id: "inner"
+          kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+          condition_rule_id: "R-P2D2B-NESTED-INNER"
+          steps {
+            id: "inner-length"
+            kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+            field: "inner_length"
+            length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+            length_derivation_rule_id: "R-P2D2B-INNER-LENGTH"
+          }
+          steps { id: "inner-value" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "inner_value" }
+        }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-CROSS-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "A block selected by a field of the enclosing NAS message."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BCrossGate"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps {
+        id: "gate"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-CROSS"
+        steps { id: "gated" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "gated" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-REPEATED-GATE-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "A repeated element list whose element layout contains a conditional block."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BRepeatedGate"
+      steps { id: "head" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "head" }
+      steps {
+        id: "items"
+        kind: NAS_LAYOUT_STEP_KIND_REPEATED_ELEMENT
+        field: "items"
+        element_layout_rule_id: "R-P2D2B-ITEM-LAYOUT"
+        termination: NAS_LAYOUT_TERMINATION_CONTAINER_END
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-ITEM-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "One repeated element instance has its own conditional block."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BGateItem"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps { id: "gate" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "gate" }
+      steps {
+        id: "gate-block"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-ITEM-GATE"
+        steps { id: "gated" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "gated" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-UNSUPPORTED-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "A conditional block containing a message-typed FIELD step."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BUnsupportedGate"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps {
+        id: "unsupported"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-UNSUPPORTED"
+        steps { id: "child" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "child" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D2B-BIT-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
+    summary: "Two half-octet fields share one octet; the second is in a conditional block."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d2b.v1.P2D2BBitGate"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps {
+        id: "gate"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D2B-BIT"
+        steps { id: "gated" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "gated" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+};
+
+enum P2D2BEpd {
+  P2D2B_EPD_UNSPECIFIED = 0;
+  P2D2B_EPD = 0x7D;
+}
+
+enum P2D2BMessageType {
+  P2D2B_MESSAGE_TYPE_UNSPECIFIED = 0;
+  P2D2B_MESSAGE_TYPE_CONDITIONAL = 0xC1;
+}
+
+message P2D2BMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.2-B CONDITIONAL-BLOCK ENCODE MESSAGE"
+    specification: "Synthetic Phase 2-D.2-B conditional-block encode fixture for nas-codec (non-normative)"
+    clause: "synthetic.p2d2b.1"
+    message_type_code: 0xC1
+    extended_protocol_discriminator: 0x7D
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 8
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  P2D2BEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D2BMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D2BSingleGate single_ie = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x71
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2BMultiGate multi_ie = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    iei: 0x72
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2BSequenceGate sequence_ie = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    iei: 0x73
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2BNestedGate nested_ie = 8 [(nascodec.v1.nas) = {
+    encoding_order: 8
+    iei: 0x74
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2BCrossGate cross_ie = 9 [(nascodec.v1.nas) = {
+    encoding_order: 9
+    iei: 0x75
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2BRepeatedGate repeated_ie = 10 [(nascodec.v1.nas) = {
+    encoding_order: 10
+    iei: 0x76
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2BUnsupportedGate unsupported_ie = 11 [(nascodec.v1.nas) = {
+    encoding_order: 11
+    iei: 0x77
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D2BBitGate bit_ie = 12 [(nascodec.v1.nas) = {
+    encoding_order: 12
+    iei: 0x78
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message P2D2BSingleGate {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D2B-SINGLE-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 gated = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-SINGLE"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2BMultiGate {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D2B-MULTI-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 a = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-MULTI"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 b = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    bit_octet: 3
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-MULTI"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 c = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    bit_octet: 4
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-MULTI"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2BSequenceGate {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D2B-SEQ-LAYOUT" };
+  uint32 pre = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 one_length = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-SEQ-ONE"
+    length_derivation_rule_id: "R-P2D2B-ONE-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes one_value = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-SEQ-ONE"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 two_length = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-SEQ-TWO"
+    length_derivation_rule_id: "R-P2D2B-TWO-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes two_value = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-SEQ-TWO"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 post_length = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_derivation_rule_id: "R-P2D2B-POST-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes post_value = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2BNestedGate {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D2B-NESTED-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 outer_length = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-NESTED-OUTER"
+    length_derivation_rule_id: "R-P2D2B-OUTER-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes outer_value = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-NESTED-OUTER"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 inner_length = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-NESTED-INNER-EFFECTIVE"
+    length_derivation_rule_id: "R-P2D2B-INNER-LENGTH"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes inner_value = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-NESTED-INNER-EFFECTIVE"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2BCrossGate {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D2B-CROSS-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 gated = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-CROSS"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2BRepeatedGate {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D2B-REPEATED-GATE-LAYOUT" };
+  uint32 head = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  repeated P2D2BGateItem items = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    element_layout_rule_id: "R-P2D2B-ITEM-LAYOUT"
+  }];
+}
+
+message P2D2BGateItem {
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 gate = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 gated = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    bit_octet: 3
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-ITEM-GATE"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2BUnsupportedChild {
+  uint32 value = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2BUnsupportedGate {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D2B-UNSUPPORTED-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D2BUnsupportedChild child = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D2BBitGate {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D2B-BIT-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 4
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 15
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 gated = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 1
+    bit_msb: 4
+    bit_width: 4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D2B-BIT"
+    value_min: 0
+    value_max: 15
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}

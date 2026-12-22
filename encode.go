@@ -734,44 +734,70 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 			Message: "element layout declares a different element message"}
 	}
 	e := &layoutEncoder{}
-	steps := rule.ElementLayout.Steps
+	ended, err := s.encodeLayoutSteps(rule.ElementLayout.Steps, md, msg, e, ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !ended {
+		return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "element layout has no end step"}
+	}
+	out, err := e.finish(e.maxOctet(), md)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.writeFixedRegions(md, out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// encodeLayoutSteps executes one ordered layout-step sequence against the
+// shared element encoder. It is used for the top-level element layout and for
+// every nested CONDITIONAL_BLOCK. A nested END ends only its own sequence,
+// matching decodeLayoutSteps; the top-level caller requires its sequence to
+// reach END. Every step writes through the same encoder and evaluation
+// context, so the cursor, bit coordinates, computed lengths and live message
+// scopes keep their existing semantics across block boundaries.
+func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext) (bool, error) {
 	for i := 0; i < len(steps); i++ {
 		step := steps[i]
 		switch step.Kind {
 		case layoutStepEnd:
-			out, err := e.finish(e.maxOctet()+0, md)
-			if err != nil {
-				return nil, err
-			}
-			if err := s.writeFixedRegions(md, out); err != nil {
-				return nil, err
-			}
-			return out, nil
+			return true, nil
 
 		case layoutStepField:
 			f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
 			if !ok {
-				return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
+				return false, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
 			}
 			if f.Desc.IsList() || f.Desc.Kind() == protoreflect.MessageKind {
-				return nil, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout field step must reference a scalar field"}
 			}
-			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
-				if f.Desc.Kind() == protoreflect.BytesKind {
+			if f.Desc.Kind() == protoreflect.BytesKind {
+				if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
 					e.appendBytes(msg.Get(f.Desc).Bytes())
 					continue
 				}
-				return nil, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+				// A bytes field with bit coordinates cannot be written through
+				// the scalar path: reading it as an integer would silently
+				// encode zero. Fail explicitly until this independent field
+				// form is implemented.
+				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+					Message: "layout field step for a bytes field with bit coordinates is not implemented by this engine build"}
+			}
+			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout field step without bit coordinates is not implemented"}
 			}
 			v, err := s.valueFieldEncodeValue(f, msg)
 			if err != nil {
-				return nil, err
+				return false, err
 			}
 			if err := validateScalarRange(f, v); err != nil {
-				return nil, annotate(err, func(err *Error) { err.Field = step.Field })
+				return false, annotate(err, func(err *Error) { err.Field = step.Field })
 			}
 			octet := int(*f.Meta.BitOctet)
 			msb := 8
@@ -783,33 +809,33 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 		case layoutStepLengthField:
 			f, ok := s.fieldByNameOf(md, protoreflect.Name(step.Field))
 			if !ok {
-				return nil, &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+				return false, &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "length field step references an unknown field " + step.Field}
 			}
 			var deriv *Rule
 			if step.LengthDerivationRuleID != "" {
 				r, ok := s.rules[step.LengthDerivationRuleID]
 				if !ok {
-					return nil, newError(ErrInvalidDescriptor, "length derivation rule %q is referenced but not registered", step.LengthDerivationRuleID)
+					return false, newError(ErrInvalidDescriptor, "length derivation rule %q is referenced but not registered", step.LengthDerivationRuleID)
 				}
 				if r.Kind != ruleKindLengthDerivation {
-					return nil, newError(ErrInvalidDescriptor, "rule %q is registered as %s but referenced as length derivation", r.ID, describeRuleKind(r.Kind))
+					return false, newError(ErrInvalidDescriptor, "rule %q is registered as %s but referenced as length derivation", r.ID, describeRuleKind(r.Kind))
 				}
 				if err := s.checkRuleExecutable(r); err != nil {
-					return nil, err
+					return false, err
 				}
 				deriv = r
 			}
 			width32, _, err := s.lengthWidthForLayoutField(f, deriv, msg, ctx, step.LengthWidth)
 			if err != nil {
-				return nil, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 			}
 			if width32 == lengthIndicatorNone {
-				return nil, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "length-width NONE (a value sharing the discriminator octet) is not implemented by this engine build"}
 			}
 			if i+1 >= len(steps) {
-				return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+				return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "length field is not followed by a value step"}
 			}
 			var value []byte
@@ -817,39 +843,39 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 			case layoutStepOneofVariant:
 				value, err = s.encodeOneofVariant(next, md, msg, ctx)
 				if err != nil {
-					return nil, err
+					return false, err
 				}
 			case layoutStepField:
 				nextField, ok := s.fieldByNameOf(md, protoreflect.Name(next.Field))
 				if !ok {
-					return nil, &Error{Code: ErrInvalidDescriptor, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
+					return false, &Error{Code: ErrInvalidDescriptor, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
 						Message: "length-delimited field step references an unknown field " + next.Field}
 				}
 				if nextField.Desc.Kind() != protoreflect.BytesKind || nextField.Desc.IsList() ||
 					nextField.Meta.BitOctet != nil || nextField.Meta.BitWidth != nil {
-					return nil, &Error{Code: ErrUnsupportedRule, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
+					return false, &Error{Code: ErrUnsupportedRule, Field: next.Field, Offset: -1, MessageTy: string(md.FullName()),
 						Message: "length field followed by a field other than an unframed bytes value is not implemented"}
 				}
 				value = append([]byte(nil), msg.Get(nextField.Desc).Bytes()...)
 				if err := validateValueOctets(nextField, len(value)); err != nil {
-					return nil, err
+					return false, err
 				}
 			default:
-				return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+				return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "length field followed by a step that is not a one-of-variant or an unframed bytes field is not implemented"}
 			}
 			if deriv != nil {
 				if err := s.validateDerivedLength(deriv, msg, len(value)); err != nil {
-					return nil, err
+					return false, err
 				}
 			}
 			width := int(width32)
 			if width != 1 && width != 2 {
-				return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+				return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "length field width other than one or two octets is not implemented"}
 			}
 			if len(value) > (1<<(8*width))-1 {
-				return nil, &Error{Code: ErrInvalidLength, Offset: -1, MessageTy: string(md.FullName()),
+				return false, &Error{Code: ErrInvalidLength, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "derived length does not fit the length field width"}
 			}
 			e.writeUintCursor(uint64(len(value)), width)
@@ -857,49 +883,79 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 			i++ // consumed the value step
 
 		case layoutStepOneofVariant:
-			return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
+			return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
 				Message: "one-of-variant without a preceding length field is not implemented"}
 
 		case layoutStepRepeatedElement:
 			if err := s.encodeRepeatedElement(step, md, msg, e, ctx); err != nil {
-				return nil, err
+				return false, err
 			}
 
 		case layoutStepConditionalBlock:
 			rule, err := s.resolveRule(step.ConditionRuleID, ruleKindConditional)
 			if err != nil {
-				return nil, err
+				return false, err
 			}
 			if err := s.checkRuleExecutable(rule); err != nil {
-				return nil, err
+				return false, err
 			}
 			ok, err := s.evaluateRuleForBlock(rule, step, msg, ctx, false)
 			if err != nil {
-				return nil, err
+				return false, err
 			}
 			if ok {
-				return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
-					Message: "conditional block encoding is not implemented by this engine build"}
+				if _, err := s.encodeLayoutSteps(step.Steps, md, msg, e, ctx); err != nil {
+					return false, err
+				}
+				continue
+			}
+			// The block is not part of the encoded wire. A present field that
+			// the block lays out cannot be represented; reject it instead of
+			// silently dropping data. Fields that carry their own conditional
+			// rule were already validated against the same contract by
+			// validateMessageConditions.
+			if err := s.validateSkippedConditionalBlock(rule, step, md, msg); err != nil {
+				return false, err
 			}
 
 		case layoutStepFixedOctets:
 			e.appendBytes(make([]byte, step.Octets))
 
 		case layoutStepDiscriminator:
-			return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
+			return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
 				Message: "discriminator-octet layout step is not implemented"}
 
 		case layoutStepDelegatedPayload:
-			return nil, &Error{Code: ErrDelegationRequired, RuleID: step.DelegationRuleID, Offset: -1, MessageTy: string(md.FullName()),
+			return false, &Error{Code: ErrDelegationRequired, RuleID: step.DelegationRuleID, Offset: -1, MessageTy: string(md.FullName()),
 				Message: "delegated payload layout step is not implemented by this engine build"}
 
 		default:
-			return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
+			return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
 				Message: fmt.Sprintf("layout step kind %d is not implemented", step.Kind)}
 		}
 	}
-	return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
-		Message: "element layout has no end step"}
+	return false, nil
+}
+
+// validateSkippedConditionalBlock rejects a field that the skipped conditional
+// block would have encoded. The conditional block declares the only encoding
+// position for those fields; silently omitting a present value would lose data
+// without a wire-level indication.
+func (s *Schema) validateSkippedConditionalBlock(rule *Rule, step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message) error {
+	targets := layoutBlockTargetFields(step, md)
+	fields := md.Fields()
+	for i := 0; i < fields.Len(); i++ {
+		fd := fields.Get(i)
+		if !targets[string(fd.Name())] {
+			continue
+		}
+		if fieldIsPresent(msg, fd) {
+			return &Error{Code: ErrConditionViolation, RuleID: rule.ID, Field: string(fd.Name()),
+				MessageTy: string(md.FullName()), Offset: -1,
+				Message: "field is present inside a conditional block whose condition is false for Encode"}
+		}
+	}
+	return nil
 }
 
 // encodeOneofVariant encodes the selected member of a oneof variant step. The

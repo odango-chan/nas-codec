@@ -1,6 +1,6 @@
 # Rule coverage matrix — CA full 5GS NAS schema 2.2.0, registry v5
 
-This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, and the Phase 2-D.2-A changes to conditional presence and CONSISTENCY are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
+This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5GSM DescriptorSet. The per-rule rows originate from the round-1 audit; the Phase 2-D.1 changes to LENGTH_WIDTH, cross-message conditions, NEXT_MARKER and REPEATED_REQUIRED, the Phase 2-D.2-A changes to conditional presence and CONSISTENCY, and the Phase 2-D.2-B conditional-block encode work are recorded below. It is generated from the schema metadata and the engine implementation status, not from a subset.
 
 - Full descriptor SHA-256: `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`.
 - Schema version: `2.2.0`; registry version: `5`; messages: 58 (57 dispatchable + 1 non-dispatchable wrapper).
@@ -38,12 +38,47 @@ This is the updated audit of all **833** rules embedded in the CA full 5GMM + 5G
   domain and value conflicts. Runtime-only list contents, ordering and
   ambiguity are not rejected at Load.
 
+## Phase 2-D.2-B semantic update
+
+- **CONDITIONAL_BLOCK encode** is implemented by the same recursive element
+  layout interpreter that Decode uses. A selected block executes its declared
+  steps in order against the shared encoder state (message instance, scope
+  stack, bit/octet cursor, derived length inputs and error propagation). Nested
+  blocks, consecutive blocks, length/value pairs, repeated elements and
+  non-byte-aligned fields therefore keep their existing semantics.
+- A false block emits no bytes. If a field that the skipped block would have
+  encoded is present in the ProtoBuf message, Encode fails with
+  `CONDITION_VIOLATION` rather than silently dropping the value. Fields with
+  their own conditional-presence rules are still checked by the shared
+  four-state condition walker first.
+- Condition evaluation reuses `evaluateRuleForBlock`, binding message/field
+  matching, scope filtering, cross-message resolution and the existing
+  fail-closed behavior for a missing or inapplicable binding.
+- **Audit result for the 35 formal layouts and 64 conditional-block steps:**
+  all 64 blocks have a matching binding (84 matching bindings, all scope
+  `BOTH`). The child step sequence is encode-capable for 20 of the 64 blocks.
+  Three layouts have a complete encode-capable step sequence:
+  `R-5GMM-TNAN-INFORMATION-LAYOUT`, `R-IPHC-CONFIGURATION-LAYOUT` and
+  `R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT`. The TNAN layout is verified
+  through public wire Encode and Decode for every combination of its two
+  blocks. IPHC is wire-verified on Encode; decoding its self-referential
+  presence block still stops before the block body (pre-existing Decode
+  ordering, not a lost conditional-block capability). SNSSAI recurrence has no
+  public wire path because its parent layouts use unsupported message-typed
+  FIELD steps. `R-5GMM-PAYLOAD-CONTAINER-LAYOUT` has a wire-verified
+  `payload_content` block but its two message-typed blocks remain blocked.
+  `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` is one of the three INCOMPLETE rules
+  and still fails closed at Load-of-rule execution. The other layouts are
+  blocked by the remaining layout-step gaps listed in the Phase 2-D.2-B
+  report. Descriptor Load and rule parsing are not counted as Wire Encode
+  success.
+
 Rule-level status counts after this update:
 
 | Engine status | Rules | Meaning |
 |---|---:|---|
-| Supported | 384 | 380 CONDITIONAL + 2 LENGTH_WIDTH + 2 CONSISTENCY rules whose declared paths execute. |
-| Partially supported | 428 | 204 ELEMENT_LAYOUT + 28 COUNT + 1 LENGTH_WIDTH + 82 LENGTH_DERIVATION + 113 DELEGATED_STRUCTURE. |
+| Supported | 387 | 380 CONDITIONAL + 2 LENGTH_WIDTH + 2 CONSISTENCY + 1 ELEMENT_LAYOUT (TNAN) + 2 LENGTH_DERIVATION (TNAN ID lengths) rules whose declared paths execute and have Wire evidence. |
+| Partially supported | 425 | 203 ELEMENT_LAYOUT + 28 COUNT + 1 LENGTH_WIDTH + 80 LENGTH_DERIVATION + 113 DELEGATED_STRUCTURE. |
 | Unsupported | 18 | 10 PLACEMENT + 8 ALTERNATE_IEI. |
 | INCOMPLETE | 3 | 1 ELEMENT_LAYOUT + 2 DELEGATED_STRUCTURE; always fail closed. |
 
@@ -52,18 +87,18 @@ Rule-level status counts after this update:
 | Rule kind | Rules | Engine status in this round | Next step |
 |---|---:|---|---|
 | CONDITIONAL | 380 | Supported for CONTEXT_FLAG, FIELD_VALUE, FIELD_PRESENCE, MESSAGE_DIRECTION and all_of/any_of/not; field references resolve in the current, ancestor and direct-child message scopes; context keys remain caller-supplied; sequence operands remain explicitly unsupported. | Add sequence operands only with an explicit sequence context API. |
-| ELEMENT_LAYOUT | 205 | Partial: FIELD, LENGTH_FIELD (including rule-derived width and oneof/bytes value steps), ONE_OF_VARIANT, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (decode), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, conditional-block encode. | Round 2: complete the layout interpreter. |
+| ELEMENT_LAYOUT | 205 | 1 Supported (TNAN) + 203 Partial + 1 INCOMPLETE. Executed: FIELD (scalar bit coordinates and unframed bytes), LENGTH_FIELD (rule-derived width and oneof/bytes value steps), ONE_OF_VARIANT, REPEATED_ELEMENT (ELEMENT_COUNT, CONTAINER_END and NEXT_MARKER), CONDITIONAL_BLOCK (Decode and Encode, recursive), FIXED_OCTETS, END. Not executed: DISCRIMINATOR_OCTET, DELEGATED_PAYLOAD, message/repeated FIELD steps, bytes FIELD steps with bit coordinates, and LENGTH_FIELD followed by a scalar/repeated/block step. | Complete the remaining layout interpreter steps; see the Phase 2-D.2-B inventory for the per-layout blockers. |
 | PLACEMENT | 10 | Unsupported; referenced operations fail closed. | Round 2: implement PLACEMENT. |
 | LENGTH_WIDTH | 3 | Partial: default width, discriminator cases, direction cases and one/two-octet widths execute; the type 1 `NONE` (shared discriminator octet) case fails explicitly with `UNSUPPORTED_RULE`. | Implement the type 1 shared-discriminator value semantics. |
 | ALTERNATE_IEI | 8 | Unsupported; alternate codepoints are recognized only to reject them explicitly. | Round 2: implement alternate-IEI acceptance. |
 | COUNT | 28 | Partial: constant and same-message ENCODED_ELEMENT_COUNT are executable; cross-message counts are not. | Round 2: cross-message counts. |
-| LENGTH_DERIVATION | 82 | Partial: default measures/cases execute; the three rules whose length fields depend on LENGTH_WIDTH now resolve that dependency. Cross-message length references remain unsupported. | Round 2: cross-message length references. |
+| LENGTH_DERIVATION | 82 | 2 Supported (the TNAN ID-length rules, wire-verified inside the TNAN layout) + 80 Partial. Default measures/cases execute; the three rules whose length fields depend on LENGTH_WIDTH resolve that dependency. Cross-message length references remain unsupported. | Round 2: cross-message length references. |
 | CONSISTENCY | 2 | Supported: generic MUTUAL_EXCLUSION and SEQUENCE_PAIRING (one-to-one, adjacent) validators; PRESENCE_PAIRING and unknown kinds fail closed. | Implement PRESENCE_PAIRING if a formal rule declares it. |
 | DELEGATED_STRUCTURE | 115 | Partial: known-boundary framing is available; INCOMPLETE or unknown boundaries fail closed. | Round 2: complete delegated payload execution where needed. |
 
 Audit counts from the same metadata:
 
-- Layout rules containing a CONDITIONAL_BLOCK step: 35. A conditional block is decoded but not encoded by this round's interpreter.
+- Layout rules containing a CONDITIONAL_BLOCK step: 35 (64 block steps, 56 distinct conditional rules). Conditional-block encode is implemented; 20 block child sequences and 3 complete layout sequences are encode-capable, while the remaining layouts are blocked by other layout steps. See the per-layout and per-block inventory in [phase2d2b-conditional-block-encode.md](phase2d2b-conditional-block-encode.md).
 - Layout rules containing a DISCRIMINATOR_OCTET step: 1; containing NEXT_MARKER termination: 1 (now executed); containing DELEGATED_PAYLOAD: 0.
 - Length-derivation rules with a LENGTH_WIDTH dependency: 3.
 - Fields declaring length_width_rule_id: 3.
@@ -87,7 +122,7 @@ Audit counts from the same metadata:
 | `R-5GMM-CIOT-DATA-TYPE-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-CIOT-LOCATION-SERVICES-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-CIOT-SMS-DATA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-CIPHERING-DATA-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-CIPHERING-DATA-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-CIPHERING-DATA-SET-TRAILER` | PLACEMENT | EXECUTABLE | Unsupported | yes | Round 2: implement PLACEMENT. |
@@ -95,13 +130,13 @@ Audit counts from the same metadata:
 | `R-5GMM-CIPHERING-KEY-DATA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-DISASTER-PLMN-LIST-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-EXT-CAG-ADDITIONAL-INFO-CONTENTS-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-EXT-CAG-ADDITIONAL-INFO-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-EXT-CAG-ADDITIONAL-INFO-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-EXT-CAG-CAG-ID-DELEGATED` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
 | `R-5GMM-EXT-CAG-CAG-ID-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-EXT-CAG-COUNT-TIME-PERIODS` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
-| `R-5GMM-EXT-CAG-ENTRY-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-EXT-CAG-ENTRY-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-EXT-CAG-ENTRY-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-EXT-CAG-ENTRY-TRAILERS` | PLACEMENT | EXECUTABLE | Unsupported | yes | Round 2: implement PLACEMENT. |
 | `R-5GMM-EXT-CAG-LCI-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -116,12 +151,12 @@ Audit counts from the same metadata:
 | `R-5GMM-EXT-LADN-SNSSAI-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-EXT-LADN-TAI-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-EXTENDED-REJECTED-NSSAI-BACK-OFF-TIMER-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-EXTENDED-REJECTED-NSSAI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-EXTENDED-REJECTED-NSSAI-MAPPED-SD-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-EXTENDED-REJECTED-NSSAI-MAPPED-SST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-EXTENDED-REJECTED-NSSAI-PARTIAL-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-EXTENDED-REJECTED-NSSAI-PARTIAL-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-EXTENDED-REJECTED-NSSAI-SD-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-LADN-DNN-VALUE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-LADN-DNN-VALUE-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -131,7 +166,7 @@ Audit counts from the same metadata:
 | `R-5GMM-LADN-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-LADN-INFORMATION-TAI-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-LADN-INFORMATION-TAI-TRAILER` | PLACEMENT | EXECUTABLE | Unsupported | yes | Round 2: implement PLACEMENT. |
-| `R-5GMM-MAPPED-NSSAI-CONTENT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-MAPPED-NSSAI-CONTENT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-MAPPED-NSSAI-CONTENT-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-MAPPED-NSSAI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-MAPPED-NSSAI-SD-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -147,7 +182,7 @@ Audit counts from the same metadata:
 | `R-5GMM-NSAG-ENTRY-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-NSAG-ENTRY-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-NSAG-ENTRY-TRAILERS` | PLACEMENT | EXECUTABLE | Unsupported | yes | Round 2: implement PLACEMENT. |
-| `R-5GMM-NSAG-SNSSAI-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-NSAG-SNSSAI-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-NSAG-SNSSAI-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-NSAG-SNSSAI-LIST-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-NSAG-SNSSAI-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -167,7 +202,7 @@ Audit counts from the same metadata:
 | `R-5GMM-ODACD-CRITERIA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-ODACD-CRITERIA-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-ODACD-CRITERIA-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-ODACD-DEFINITION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-ODACD-DEFINITION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-ODACD-DEFINITION-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-ODACD-DNN-CRITERIA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-ODACD-DNN-PAIR-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
@@ -182,11 +217,11 @@ Audit counts from the same metadata:
 | `R-5GMM-ODACD-SNSSAI-CRITERIA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-ODACD-SNSSAI-PAIR-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-5GMM-ODACD-SNSSAI-SD-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-ODACD-SNSSAI-VALUE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-ODACD-SNSSAI-VALUE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-ODACD-SNSSAI-VALUE-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-ODACD-STANDARDIZED-ACCESS-CATEGORY-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-ODACD-STANDARDIZED-CATEGORY-OCTET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-PAGING-RESTRICTION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-PAGING-RESTRICTION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-PAGING-RESTRICTION-MASK-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-PAGING-RESTRICTION-MASK-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-CONTENT-EXCLUSIVITY` | CONSISTENCY | EXECUTABLE | Supported | yes | — |
@@ -200,7 +235,7 @@ Audit counts from the same metadata:
 | `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-EVENT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-PAYLOAD-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-PAYLOAD-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; message-typed FIELD steps remain unsupported | yes | Message/repeated FIELD steps. |
 | `R-5GMM-PAYLOAD-CONTAINER-MULTIPLE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT` | COUNT | EXECUTABLE | Partial: same-message count | yes | — |
 | `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
@@ -211,7 +246,7 @@ Audit counts from the same metadata:
 | `R-5GMM-PEIPS-VALUE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-REACTIVATION-ERROR-CAUSE-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-REACTIVATION-ERROR-CAUSE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-REJECTED-NSSAI-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-REJECTED-NSSAI-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-REJECTED-NSSAI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-REJECTED-NSSAI-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-REJECTED-NSSAI-SD-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -240,7 +275,7 @@ Audit counts from the same metadata:
 | `R-5GMM-SNPN-LIST-NID-DELEGATED` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
 | `R-5GMM-SOR-ACCESS-TECH-ID` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
 | `R-5GMM-SOR-ACK-DATA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-SOR-ADDITIONAL-PARAMETERS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-SOR-ADDITIONAL-PARAMETERS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-SOR-ADDITIONAL-PARAMETERS-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-AP-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-CMCI-CRITERION-VALUE-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -268,9 +303,9 @@ Audit counts from the same metadata:
 | `R-5GMM-SOR-HEADER-BIT2-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-HEADER-BIT3-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-HEADER-BIT4-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-SOR-LOCATION-ASSISTANCE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-SOR-LOCATION-ASSISTANCE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-SOR-LOCATION-ASSISTANCE-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-SOR-LOCATION-VALIDITY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-SOR-LOCATION-VALIDITY-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-LOCATION-VALIDITY-TAC-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-MAC-IAUSF` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
@@ -279,14 +314,14 @@ Audit counts from the same metadata:
 | `R-5GMM-SOR-PAYLOAD-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-PLMN-ACCESS-TECH-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-SOR-PLMN-ID` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
-| `R-5GMM-SOR-PLMN-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-SOR-PLMN-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-SOR-PLMN-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-SOR-PLMN-LIST-LENGTH-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-PLMN-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-SECURED-PACKET` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
 | `R-5GMM-SOR-SECURED-PACKET-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-SNPN-IDENTITY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-SOR-SNPN-INFO-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-SOR-SNPN-INFO-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-SOR-SNPN-INFO-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-SOR-SNPN-INFO-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-SOR-SNPN-INFO-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -294,9 +329,9 @@ Audit counts from the same metadata:
 | `R-5GMM-SOR-SNPN-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-SOR-SNPN-LIST-LS-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-SNPN-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-SOR-SNPN-SI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-SOR-SNPN-SI-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-SOR-SNPN-SI-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
-| `R-5GMM-SOR-SNPN-SI-LS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-SOR-SNPN-SI-LS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-SOR-SNPN-SI-LS-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-SOR-SNPN-SI-LS-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-SOR-SNPN-SI-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -315,7 +350,7 @@ Audit counts from the same metadata:
 | `R-5GMM-SOR-TIME-PERIOD-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-SOR-TIME-VALIDITY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-SOR-TIME-VALIDITY-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-SOR-UPDATE-DATA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-SOR-UPDATE-DATA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-5GMM-TAI-LIST-CONSECUTIVE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-TAI-LIST-DIFFERENT-PLMN-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-TAI-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
@@ -324,11 +359,11 @@ Audit counts from the same metadata:
 | `R-5GMM-TAI-LIST-TAC-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-TAI-LIST-TAI-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-TAI-LIST-TYPE-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-TNAN-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-5GMM-TNAN-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-TNAN-SSID-DELEGATED` | DELEGATED_STRUCTURE | DELEGATED | Partial: known-boundary framing | yes | — |
-| `R-5GMM-TNAN-SSID-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
+| `R-5GMM-TNAN-SSID-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Supported (wire-verified in the TNAN information layout) | yes | — |
 | `R-5GMM-TNAN-SSID-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-5GMM-TNAN-TNGF-ID-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
+| `R-5GMM-TNAN-TNGF-ID-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Supported (wire-verified in the TNAN information layout) | yes | — |
 | `R-5GMM-TNAN-TNGF-ID-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-UPU-ACK-DATA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-UPU-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
@@ -500,7 +535,7 @@ Audit counts from the same metadata:
 | `R-DLNASTRANSPORT-PDU-SESSION-ID` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-ECN-MARKING-L4S-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-ECN-MARKING-L4S-INDICATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-ECS-ADDRESS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-ECS-ADDRESS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-ECS-ADDRESS-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-ECS-AUTHENTICATION-METHODS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-ECS-COUNTRY-WIDE-VALIDITY-CONTENTS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
@@ -520,13 +555,13 @@ Audit counts from the same metadata:
 | `R-EPCO-CONTAINER-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Supported: default and one/two-octet discriminator/direction cases | yes | — |
 | `R-EPCO-PROTOCOL-OPTION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH` | LENGTH_WIDTH | EXECUTABLE | Supported: default one-octet width | yes | — |
-| `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-ETHERNET-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-FEATURE-AUTHORIZATION-INDICATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-IPHC-ADDITIONAL-PARAMETERS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-IPHC-CONFIGURATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
-| `R-IPV4-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
-| `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
-| `R-IPV6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-IPHC-CONFIGURATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; Decode of the self-referential presence block is blocked | yes | Decode ordering for conditions that reference fields inside the block. |
+| `R-IPV4-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-IPV4V6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
+| `R-IPV6-CONNECTION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-LENGTH-AUN3-KEY-CONTENT` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ECS-COUNTRY-WIDE-VALIDITY` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-LENGTH-ECS-ECSP-IDENTIFIER` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
@@ -573,13 +608,13 @@ Audit counts from the same metadata:
 | `R-MBS-NR-CGI-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MBS-SECURITY-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-MBS-SECURITY-CONTAINER-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-MBS-SECURITY-KEYS-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-MBS-SECURITY-KEYS-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-MBS-SECURITY-KEYS-SET-MTK-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MBS-SESSION-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-MBS-TAI-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-MBS-TAI-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-MBS-TIMERS-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-MBS-TMGI-SESSION-ID-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-MBS-TMGI-SESSION-ID-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-MODCMD-MAPPED-EPS-LEGACY-IEI-7F` | ALTERNATE_IEI | EXECUTABLE | Unsupported (recognized to reject) | yes | Round 2: implement alternate-IEI acceptance. |
 | `R-MODREQ-5GSM-CAPABILITY` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-MODREQ-ALWAYS-ON-REQUESTED` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
@@ -602,7 +637,7 @@ Audit counts from the same metadata:
 | `R-N3QAI-PARAMETER-CONTENTS-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-N3QAI-PARAMETER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-N3QAI-QFI-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` | ELEMENT_LAYOUT | INCOMPLETE | Fail-closed (INCOMPLETE) | yes | Resolve the schema gap; keep fail-closed. |
+| `R-NON-3GPP-DELAY-BUDGET-ENTRY-LAYOUT` | ELEMENT_LAYOUT | INCOMPLETE | Fail-closed (INCOMPLETE); its conditional-block steps are not executable while the layout rule is INCOMPLETE | yes | Resolve the schema gap; keep fail-closed. |
 | `R-NON-3GPP-DELAY-BUDGET-PACKET-FILTERS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-NON-3GPP-DELAY-BUDGET-QFI-ELEMENT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-NON-3GPP-DELAY-BUDGET-QFI-LIST` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -718,7 +753,7 @@ Audit counts from the same metadata:
 | `R-PDUSESSRELCOMP-FIVE-GSM-CAUSE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-PDUSESSRELREJ-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-PDUSESSRELREQ-EXTENDED-PROTOCOL-CONFIGURATION-OPTIONS` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
-| `R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-PROTOCOL-DESCRIPTION-FLAGS-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-PROTOCOL-DESCRIPTION-FLAGS-OCTET` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-PROTOCOL-DESCRIPTION-HEADER-EXTENSION-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
@@ -734,7 +769,7 @@ Audit counts from the same metadata:
 | `R-QOSRULE-QFI-OCTET` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-QOSRULE-TRAILER-OCTETS` | PLACEMENT | EXECUTABLE | Unsupported | yes | Round 2: implement PLACEMENT. |
 | `R-RECEIVED-MBS-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-RECEIVED-MBS-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-RECEIVED-MBS-INFORMATION-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-REGACC-ALLOWED-NSSAI` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-REGACC-CIPHERING-KEY-DATA` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-REGACC-CONFIGURED-NSSAI` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
@@ -830,7 +865,7 @@ Audit counts from the same metadata:
 | `R-RELAYKEYACC-EAP-MESSAGE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-RELAYKEYREJ-EAP-MESSAGE` | CONDITIONAL | EXECUTABLE_WITH_CONTEXT | Supported | yes | — |
 | `R-REMOTE-UE-ADDRESS-INFORMATION-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-REMOTE-UE-CONTEXT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-REMOTE-UE-CONTEXT-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-REMOTE-UE-CONTEXT-LIST-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-REMOTE-UE-HPLMN-ID-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-REMOTE-UE-ID-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
@@ -891,8 +926,8 @@ Audit counts from the same metadata:
 | `R-SNSSAI-TIME-VALIDITY-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-SNSSAI-TIME-VALIDITY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-SNSSAI-TIME-VALIDITY-RECURRENCE-FIELDS` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
-| `R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
-| `R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional block decode only | yes | Round 2: implement conditional-block encode. |
+| `R-SNSSAI-TIME-VALIDITY-RECURRENCE-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented for its own steps; no public wire path while parent message-typed FIELD steps remain unsupported | yes | Message/repeated FIELD steps. |
+| `R-SNSSAI-TIME-VALIDITY-WINDOW-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: conditional-block encode implemented; remaining layout steps are listed in the Phase 2-D.2-B report | yes | Complete the remaining layout interpreter steps. |
 | `R-TMGI-MCC-MNC-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-TYPE-6-IE-CONTAINER-ENTRY-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-TYPE-6-IE-CONTAINER-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
