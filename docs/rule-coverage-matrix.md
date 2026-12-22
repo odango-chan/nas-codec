@@ -248,10 +248,13 @@ Rule-level status counts after this update:
 
 - **One-of member selection is generic.** Decode resolves a member by (1) a
   numeric discriminator read by a preceding `DISCRIMINATOR_OCTET` step,
-  (2) a numeric discriminator compared with a sibling field, (3) a member's
+  (2) a numeric discriminator compared with its declared source, (3) a member's
   conditional-presence rule evaluated through live scopes, or (4) a fallback
-  member protected by a known delegated boundary. Ambiguous matches fail with
-  `ONEOF_SELECTION`.
+  member protected by a known delegated boundary. Source kinds are resolved by
+  their declaration: sibling field, embedded IEI/sibling field, ancestor field
+  through the live scope stack, or wire-type octet. Implicit-presence scalar
+  source values, including zero, are readable; unknown source kinds fail closed.
+  Ambiguous matches fail with `ONEOF_SELECTION`.
 - **One-of member representations** now include message members (layout, fixed
   value size or value-plan members), bytes members (octet-aligned fixed width or
   terminal unframed bytes) and scalar bit-coordinate members (enum, bool and
@@ -275,18 +278,21 @@ Rule-level status counts after this update:
   rule's executability. Known-boundary delegated bytes are preserved; unknown
   or INCOMPLETE boundaries fail closed. The layout-level `DELEGATED_PAYLOAD`
   step kind has no formal instances and remains unsupported.
-- **Formal inventory after this update:** 51 of 64 conditional-block child
-  sequences and 23 of 35 layouts are statically encode-capable. The newly
-  complete layout is `R-5GMM-CIPHERING-DATA-SET-LAYOUT`; new capable blocks
-  include its `tais-list-block`, the ODACD definition `standardized-category-block`
-  block, the SOR additional-parameters `sor-snpn-si` block and the IPv4v6/IPv6
-  address-or-prefix blocks. These are static encode-capability results; Decode
-  roundtrip is separately verified only where stated.
+- **Formal inventory after this update:** 47 of 64 conditional-block child
+  sequences and 22 of 35 layouts are statically encode-capable. The corrected
+  model evaluates block capability in the true enclosing tail context and treats
+  a one-of variant as consuming if any member can consume remaining octets. The
+  earlier 51/64 and 23/35 counts, and the CIPHERING/IPv4v6/IPv6 block claims,
+  are withdrawn. The direct TAI-list partial one-of test covers a single branch,
+  not the full TAI-list container. These are static encode-capability results;
+  Decode roundtrip is separately verified only where stated.
 - **Direct formal layout tests added:** packet-filter-component discriminator
   octets (match-all, IPv4 address/mask and unknown discriminator),
   condition-selected SOR container one-ofs with scalar bit flags and a message
   payload, SUCI-IMSI condition-selected bytes output, and a TAI-list partial
-  condition-selected message one-of with nested PLMN/TAC fields.
+  condition-selected message one-of with nested PLMN/TAC fields. The review
+  follow-up added LP-WUSPS zero-valued sibling discriminator coverage and a
+  Non3gppDevice ancestor-source roundtrip.
 - **No rule is promoted in this phase.** The new capabilities have direct
   formal layout verification but no new public NAS wire path. Rule totals stay
   `SUPPORTED 400 / PARTIAL 412 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
@@ -331,7 +337,7 @@ Audit counts from the same metadata:
 | `R-5GMM-CIOT-DATA-TYPE-VARIANT` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-CIOT-LOCATION-SERVICES-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
 | `R-5GMM-CIOT-SMS-DATA-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: supported layout steps | yes | — |
-| `R-5GMM-CIPHERING-DATA-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: complete step sequence is statically encode-capable (the TAI-list child one-of is directly tested); no public wire path yet | yes | Reach a public wire path. |
+| `R-5GMM-CIPHERING-DATA-SET-LAYOUT` | ELEMENT_LAYOUT | EXECUTABLE | Partial: the TAI-list child partial one-of is directly tested, but the container's repeated open-ended partial-list elements are not counted as completely encodable; no public wire path yet | yes | Reach a public wire path and resolve repeated-container boundaries. |
 | `R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-LENGTH` | LENGTH_DERIVATION | EXECUTABLE | Partial: supported measures | yes | — |
 | `R-5GMM-CIPHERING-DATA-SET-TAIS-LIST-PRESENCE` | CONDITIONAL | EXECUTABLE | Supported | yes | — |
 | `R-5GMM-CIPHERING-DATA-SET-TRAILER` | PLACEMENT | EXECUTABLE | Unsupported | yes | Round 2: implement PLACEMENT. |

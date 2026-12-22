@@ -109,6 +109,12 @@ execution:
 - `TestPhase2D3EFormalTaiListPartialOneof`
   - condition-selected terminal message member with nested PLMN/TAC message
     fields.
+- `TestPhase2D3EFormalZeroValuedSiblingDiscriminator`
+  - implicit-presence enum value 0 selects the discriminator-0 member, and the
+    discriminator-1 branch also round-trips.
+- `TestPhase2D3EFormalAncestorDiscriminatorSource`
+  - a member selected by a discriminator field in an ancestor message, with a
+    full length-delimited `Non3gppDevice` round-trip.
 
 Each test asserts fixed expected layout bytes, decodes them, verifies the
 selected member and re-encodes the decoded message to the same bytes.
@@ -116,18 +122,20 @@ selected member and re-encodes the decoded message to the same bytes.
 ## Capability model changes
 
 The formal encode-capability model now reflects condition-based one-of
-selection, scalar bit members, bytes members, message members and the
-discriminator-octet step. It reports:
+selection, scalar bit members, bytes members, message members, the
+discriminator-octet step and the true enclosing tail context of each conditional
+block. After the review corrections it reports:
 
-- **23 of 35** conditional-block layouts are statically encode-capable;
-- **51 of 64** conditional-block child sequences are statically encode-capable.
+- **22 of 35** conditional-block layouts are statically encode-capable;
+- **47 of 64** conditional-block child sequences are statically encode-capable.
 
-The newly complete layout relative to D.3-C is
-`R-5GMM-CIPHERING-DATA-SET-LAYOUT`. Newly capable blocks include
-`R-5GMM-CIPHERING-DATA-SET-LAYOUT#tais-list-block`,
-`R-5GMM-ODACD-DEFINITION-LAYOUT#standardized-category-block`,
-`R-5GMM-SOR-ADDITIONAL-PARAMETERS-LAYOUT#sor-snpn-si-block`, and the IPv4v6/IPv6
-address-or-prefix blocks.
+The earlier 23/35 and 51/64 counts were based on a block-tail context and a
+one-of consumption analysis that were too permissive. The corrected model no
+longer counts the IPv4v6/IPv6 address-or-prefix blocks, the SOR update-data
+PLMN-list block or the CIPHERING-data-set TAI-list block. The direct
+TAI-list partial one-of test still covers a single partial-list branch, but the
+CIPHERING container's repeated open-ended partial-list elements are not
+considered completely delimited.
 
 ## Coverage and promotion status
 
@@ -139,6 +147,37 @@ path is verified for them. The rule-level totals therefore remain:
 
 The newly capable layouts remain Partial until a public message path is
 verified.
+
+## Post-review corrections (D.4/D.5 review)
+
+The independent D.4/D.5 review (range `0903457..1d360a1`) found no
+message-name/rule-ID special-casing and confirmed the D.4 self-referential
+fallback and the `960a686` D.3-C fixes. It identified these issues, which were
+addressed in the follow-up:
+
+- **HIGH: zero-valued sibling discriminator.** The encode-side source check used
+  proto presence, so an implicit-presence enum/bool value 0 could not select its
+  discriminator-0 member while Decode could. Source availability now follows
+  the same implicit-zero rule as `FIELD_VALUE` conditions. The LP-WUSPS test
+  round-trips type 0 to the paging-subgroup member and type 1 to the
+  paging-probability member.
+- **MEDIUM: discriminator source kinds.** The source kind and source message are
+  no longer ignored. `SIBLING_FIELD`, `EMBEDDED_IEI` and an unspecified source
+  with a declared field use that field in the current message;
+  `ANCESTOR_FIELD` resolves the named source message through the active scope
+  stack; `WIRE_TYPE_OCTET` requires a discriminator octet written by a preceding
+  step; unknown kinds fail closed. The formal ancestor-source test round-trips a
+  length-delimited `Non3gppDevice` entry selected by
+  `Non3gppDeviceInformation.pdu_session_type`.
+- **MEDIUM: block capability overclaim.** Conditional block capabilities are
+  evaluated in the enclosing tail context, and the generic may-consume analysis
+  now handles `ONE_OF_VARIANT`. The corrected static model is 22/35 layouts and
+  47/64 blocks; the previous CIPHERING/IPv4v6/IPv6 capability claims are removed.
+
+The low-severity latent items were also addressed: the fallback encode path
+again rejects a typed or condition-selected match, one-of variant steps honor
+`ElementLayoutRuleID`, and Encode validates `LengthFromField` on the same terms
+as Decode.
 
 ## Residual gaps
 
@@ -154,6 +193,10 @@ The following remain explicitly fail-closed or unverified:
 4. The D.3-C review residuals: CAG superfluous-trailing-octet tolerance,
    cross-message count deferral when a target list has not been decoded yet,
    the 65,536-element cap fixture, and non-terminal unframed bytes asymmetry.
+5. TAI-list containers with multiple open-ended partial-list elements are not
+   counted as completely encodable. The direct TAI-list partial one-of test
+   covers a single partial-list branch; the repeated-container split remains
+   unverified.
 
 ## Verification commands and results
 
@@ -168,7 +211,7 @@ Local, `GOWORK=off`:
 
 ## Remaining work
 
-1. Real NAS corpus regression.
-2. Final independent review and final report.
-3. Public wire paths for the new one-of/discriminator capabilities, if the
+1. Public wire paths for the new one-of/discriminator capabilities, if the
    enclosing message or value structure becomes executable.
+2. A context-complete real corpus replay; the v0.4 archive lacks caller contexts
+   for the newer schema and is recorded in the overnight report.

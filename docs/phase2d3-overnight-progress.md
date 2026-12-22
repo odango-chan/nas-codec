@@ -98,7 +98,7 @@
   and `TestPhase2D3CFormalExtCagAdditionalInfo` (direct layout execution).
 - `phase2d2b_inventory_test.go` capability model reported 49/64
   conditional-block child sequences and 22/35 complete layouts at the end of
-  D.3-C; after D.5 it reports 51/64 and 23/35.
+  D.3-C; after the D.4/D.5 review corrections it reports 47/64 and 22/35.
 - Coverage counts after Phase 2-D.3-C:
   `SUPPORTED 399 / PARTIAL 413 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
   Promoted with public wire evidence:
@@ -149,14 +149,49 @@
   - `TestPhase2D3EFormalPacketFilterComponentDiscriminatorOctet`;
   - `TestPhase2D3EFormalSorContainerConditionalOneofs`;
   - `TestPhase2D3EFormalSuciImsiBytesOneof`;
-  - `TestPhase2D3EFormalTaiListPartialOneof`.
-- D.5 capability model: 51/64 conditional-block child sequences and 23/35
-  complete layouts; new complete layout `R-5GMM-CIPHERING-DATA-SET-LAYOUT`.
+  - `TestPhase2D3EFormalTaiListPartialOneof`;
+  - `TestPhase2D3EFormalZeroValuedSiblingDiscriminator`;
+  - `TestPhase2D3EFormalAncestorDiscriminatorSource`.
+- D.5 capability model after review corrections: 47/64 conditional-block child
+  sequences and 22/35 complete layouts. The earlier 51/64 and 23/35 claims were
+  withdrawn after making block capability tail-aware and adding one-of
+  consumption to the may-consume analysis; `R-5GMM-CIPHERING-DATA-SET-LAYOUT`
+  is not counted as completely encodable.
+- D.4/D.5 independent review completed (range `0903457..1d360a1`); findings
+  addressed:
+  - fixed the HIGH zero-valued sibling-discriminator encode/decode asymmetry
+    (implicit-presence scalar zero is now readable as a discriminator source);
+  - made discriminator source-kind/source-message handling explicit:
+    sibling/embedded sources use the sibling field, ancestor sources resolve
+    through the live scope stack, wire-type sources require a written
+    discriminator octet, unknown kinds fail closed;
+  - corrected the block capability model for enclosing tail context and one-of
+    consumption;
+  - restored fallback ambiguity checking on Encode, honored one-of
+    `ElementLayoutRuleID`, and added Encode `LengthFromField` validation.
+- D.4/D.5 review-fix commit: `1c43649d41a651bcfa161e6aabe7f4172b261bca`.
 - Coverage after Phase 2-D.5 remains
   `SUPPORTED 400 / PARTIAL 412 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`;
   no D.5 rule was promoted because the new capabilities lack a public NAS wire
   path (they have direct formal layout verification).
 - Phase 2-D.5 report: `docs/phase2d3e-oneof-discriminator.md`.
+- Real NAS corpus check (available archive `NAS_Corpus_v0.4.zip`, older than the
+  named later archives in the task notes; those later archives were not found
+  in the workspace or Downloads locations searched):
+  - historical `latest.csv` result: 408 records, 106 MATCH / 250 DECODE /
+    51 ENCODE / 1 DIFF (299 unique: 64 / 210 / 24 / 1);
+  - current pinned descriptor with empty caller context: 408 records,
+    46 MATCH / 312 DECODE / 50 ENCODE / 0 DIFF (299 unique: 20 / 237 / 42 / 0);
+  - the drop is dominated by newer schema caller-context conditions: 38 old
+    matches now fail Decode `MISSING_CONTEXT`, 21 fail Encode
+    `MISSING_CONTEXT`, and 1 fails Decode `MISSING_MANDATORY`
+    (`PduSessionEstablishmentReject`, required `back_off_timer_value`). No old
+    non-match became a match. `MISSING_CONTEXT` decode errors rose from 82 to
+    176 while `UNSUPPORTED_RULE` decode errors fell from 71 to 7.
+  - The temporary corpus harness was not committed; the methodology and detail
+    are recorded in `docs/phase2d3-overnight-report.md`.
+- Final report: `docs/phase2d3-overnight-report.md`; implementation HEAD
+  `1c43649d41a651bcfa161e6aabe7f4172b261bca`; CI run `51111375978` succeeded.
 
 ### Tests executed
 
@@ -171,13 +206,13 @@ Local, `GOWORK=off`:
 
 ### Unresolved / next
 
-1. Real NAS corpus regression using the available corpus archives.
-2. Final independent review and final report.
-3. Residual D.3-C/D.5 blockers: CAG trailing-octet tolerance,
+1. Update the Draft PR #12 body with the final report and commit/CI links.
+2. Residual D.3-C/D.5 blockers: CAG trailing-octet tolerance,
    cross-message count decode-deferral, length-width `NONE` / shared
    discriminator octet, layout-level `DELEGATED_PAYLOAD` (no formal instance),
    value-structure one-ofs/message/string/length fields outside layouts, and
-   the 65,536-element cap test fixture.
+   the 65,536-element cap test fixture. TAI-list containers with multiple
+   open-ended partial-list elements remain outside the fully-encodable model.
 
 ## Recovery
 

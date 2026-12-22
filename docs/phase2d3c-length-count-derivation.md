@@ -207,8 +207,9 @@ The public-wire-verified layouts among these are the PayloadContainer chain;
 the SNSSAI window and ext-CAG additional-info are direct-layout-verified. The
 remaining complete layouts have no public formal wire path yet.
 
-After Phase 2-D.5 the same model reports 51 of 64 block sequences and 23 of 35
-complete layouts; see [phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md).
+After the Phase 2-D.4/D.5 review corrections the same model reports 47 of 64
+block sequences and 22 of 35 complete layouts; see
+[phase2d3e-oneof-discriminator.md](phase2d3e-oneof-discriminator.md).
 
 ## Coverage changes
 
