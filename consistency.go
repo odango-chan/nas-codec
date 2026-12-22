@@ -441,17 +441,8 @@ func (s *Schema) validateConsistencyRuleFields(rule *Rule, contexts []protorefle
 				return err
 			}
 			if f, ok := s.fieldByNameOf(element, disc.Name()); ok {
-				if f.Meta.ValueMin != nil && value < 0 {
-					return newError(ErrInvalidDescriptor, "sequence-pairing consistency rule %s uses value %d below the declared minimum of discriminator %s",
-						rule.ID, value, disc.Name())
-				}
-				if f.Meta.ValueMin != nil && uint64(value) < *f.Meta.ValueMin {
-					return newError(ErrInvalidDescriptor, "sequence-pairing consistency rule %s uses value %d below the declared minimum %d of discriminator %s",
-						rule.ID, value, *f.Meta.ValueMin, disc.Name())
-				}
-				if f.Meta.ValueMax != nil && uint64(value) > *f.Meta.ValueMax {
-					return newError(ErrInvalidDescriptor, "sequence-pairing consistency rule %s uses value %d above the declared maximum %d of discriminator %s",
-						rule.ID, value, *f.Meta.ValueMax, disc.Name())
+				if err := validateConsistencyDiscriminatorRange(rule.ID, disc, &f.Meta, value); err != nil {
+					return err
 				}
 			}
 		}
@@ -555,6 +546,57 @@ func validateConsistencyDiscriminatorValue(ruleID string, fd protoreflect.FieldD
 		// Every int64 lies in the declared domain.
 	default:
 		return bad()
+	}
+	return nil
+}
+
+// validateConsistencyDiscriminatorRange checks a declared first/second value
+// against the discriminator field's value_min/value_max metadata. Those bounds
+// are unsigned metadata, so a negative signed discriminator value must not be
+// converted to uint64 before comparison: that conversion would make the value
+// look like an enormous positive number and wrongly exceed a value_max. The
+// protobuf field kind decides whether the comparison is signed or unsigned,
+// and a kind outside both domains fails closed.
+func validateConsistencyDiscriminatorRange(ruleID string, fd protoreflect.FieldDescriptor, meta *FieldMeta, value int64) error {
+	if meta == nil || (meta.ValueMin == nil && meta.ValueMax == nil) {
+		return nil
+	}
+	signed := false
+	switch fd.Kind() {
+	case protoreflect.BoolKind,
+		protoreflect.Uint32Kind, protoreflect.Fixed32Kind,
+		protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+		// Non-negative domains. The domain validator already rejects negative
+		// values for the integer kinds and values other than 0/1 for bool.
+	case protoreflect.EnumKind,
+		protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
+		protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
+		signed = true
+	default:
+		return newError(ErrInvalidDescriptor, "sequence-pairing consistency rule %s uses discriminator %s (%s) whose value range cannot be compared",
+			ruleID, fd.Name(), fd.Kind())
+	}
+	if value < 0 {
+		if signed {
+			if meta.ValueMin != nil {
+				return newError(ErrInvalidDescriptor, "sequence-pairing consistency rule %s uses value %d below the declared minimum of discriminator %s",
+					ruleID, value, fd.Name())
+			}
+			// value_max is unsigned metadata and therefore never negative, so
+			// a negative signed value is always below the declared maximum.
+			return nil
+		}
+		return newError(ErrInvalidDescriptor, "sequence-pairing consistency rule %s uses value %d outside the domain of discriminator %s (%s)",
+			ruleID, value, fd.Name(), fd.Kind())
+	}
+	u := uint64(value)
+	if meta.ValueMin != nil && u < *meta.ValueMin {
+		return newError(ErrInvalidDescriptor, "sequence-pairing consistency rule %s uses value %d below the declared minimum %d of discriminator %s",
+			ruleID, value, *meta.ValueMin, fd.Name())
+	}
+	if meta.ValueMax != nil && u > *meta.ValueMax {
+		return newError(ErrInvalidDescriptor, "sequence-pairing consistency rule %s uses value %d above the declared maximum %d of discriminator %s",
+			ruleID, value, *meta.ValueMax, fd.Name())
 	}
 	return nil
 }

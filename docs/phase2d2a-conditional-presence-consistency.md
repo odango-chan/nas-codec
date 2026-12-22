@@ -126,7 +126,10 @@ The Loader validates consistency rules without evaluating live instances:
   (integer, enum or bool), not repeated or a map;
 - First/Second value sets are non-empty, distinct within each set,
   non-overlapping, inside the discriminator's declared enum/numeric domain and,
-  when present, inside the field's declared value bounds;
+  when present, inside the field's declared value bounds. The bound comparison
+  follows the discriminator's protobuf scalar kind: signed kinds use signed
+  comparison without converting negative values to `uint64`, unsigned kinds
+  use unsigned comparison, and unsupported kinds fail closed;
 - MUTUAL_EXCLUSION/PRESENCE_PAIRING bind at least two distinct field
   references, and SEQUENCE_PAIRING's bound fields do not conflict with its
   list field.
@@ -154,6 +157,14 @@ non-normative) with descriptor
   First/Second, and unknown discriminator values;
 - Load rejection of malformed consistency payloads, references, list fields,
   discriminators and value sets.
+
+`phase2d2a_ranges_test.go` mutates the synthetic discriminator's protobuf type
+and declared bounds to cover signed negative values with only `value_max`,
+signed negative values with `value_min`, signed positive bounds, int32, uint32
+and uint64 domains, and unsupported kinds. For every accepted descriptor it
+also runs the runtime sequence-pairing dispatcher with the same negative or
+unsigned discriminator values, so Load acceptance and runtime matching are
+checked in the same signed/unsigned domain.
 
 `phase2d2a_real_test.go` uses the real ca-schemas DescriptorSet:
 
@@ -210,4 +221,3 @@ registry is classified as:
   callers of schemas with absent conditional fields: Encode/Decode now require
   the caller context decision and report `MISSING_MANDATORY` when a true
   condition has no field.
-
