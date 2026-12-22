@@ -22,8 +22,9 @@
 
 - Phase 2-D.3-A (message / repeated layout FIELD): commit `3220242`, complete.
 - Phase 2-D.3-B (octet-aligned bytes layout FIELD): commit `9970e56`, complete.
-- Next: **Phase 2-D.3-C (Length / Count derivation)**.
-- Both phases are pushed on the branch and in Draft PR #12.
+- Phase 2-D.3-C (length / count derivation): commit `9e02772`, complete.
+- Next: **Phase 2-D.4 (IPHC self-referential conditional Decode ordering)**.
+- All three phases are pushed on the branch and in Draft PR #12.
 
 ### Completed
 
@@ -64,6 +65,46 @@
     `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LAYOUT`,
     `R-5GMM-PAYLOAD-CONTAINER-EVENT-INDICATOR-LENGTH`,
     `R-5GMM-PAYLOAD-CONTAINER-EVENT-COUNT`.
+- Phase 2-D.3-C following-octets/named/constant length derivation and count
+  consistency (`length_layout.go`, `length_decode.go`, updated
+  `encode.go`/`decode.go`/`layout_nested.go`):
+  - following-octets length spans multiple following fields, conditional blocks
+    and nested message content, with placeholder/backfill on Encode and an
+    exact declared element end on Decode;
+  - named-field measures cover bytes, message, repeated-list and scalar octet
+    spans; length-derived scalar FIELD values, dynamic length width and
+    `includes_length_field_itself` are handled;
+  - discriminator-selected constant lengths are enforced;
+  - terminal one-of variants can use a following/constant element boundary;
+  - count fields are validated after the element is decoded, including
+    cross-message list fields resolved through the live scope stack;
+  - review fixes: boundary-aware may-consume analysis, bare conditional
+    message/fixed-bytes FIELD fail-closed behavior, octet-aligned repeated bytes
+    elements, 64-bit repeated scalar width handling, declared value-octet
+    validation for fixed bytes, and explicit depth-guard tests.
+- Synthetic fixture `phase2d3c.proto` / `.descriptor.pb` /
+  `scripts/gen-phase2d3c-fixture.sh` / `phase2d3c_test.go` covers multi-field
+  following lengths, conditional length blocks, nested outer/inner lengths,
+  named lengths for bytes/repeated lists/scalar spans, constant/discriminator
+  measures, length-derived scalar fields, cross-message counts, bare
+  conditional FIELD fail-closed cases, repeated bytes alignment and 64-bit
+  repeated scalars.
+- Formal D.3-C tests: `TestPhase2D3CFormalPayloadContainerMultiplePayloads`
+  (public contract wire path), `TestPhase2D3CFormalSnssaiTimeValidityWindow`
+  and `TestPhase2D3CFormalExtCagAdditionalInfo` (direct layout execution).
+- `phase2d2b_inventory_test.go` capability model now reports 49/64
+  conditional-block child sequences and 22/35 complete layouts.
+- Coverage counts after Phase 2-D.3-C:
+  `SUPPORTED 399 / PARTIAL 413 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
+  Promoted with public wire evidence:
+  `R-5GMM-PAYLOAD-CONTAINER-LAYOUT`,
+  `R-5GMM-PAYLOAD-CONTAINER-MULTIPLE-LAYOUT`,
+  `R-5GMM-PAYLOAD-CONTAINER-ENTRY-LAYOUT`,
+  `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LAYOUT`,
+  `R-5GMM-PAYLOAD-CONTAINER-ENTRY-COUNT`,
+  `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-COUNT`,
+  `R-5GMM-PAYLOAD-CONTAINER-ENTRY-LENGTH`,
+  `R-5GMM-PAYLOAD-CONTAINER-OPTIONAL-IE-LENGTH`.
 
 ### Tests executed
 
@@ -78,14 +119,11 @@ Local, `GOWORK=off`:
 
 ### Unresolved / next
 
-1. Phase 2-D.3-C: Length/Count derivation for Length of scalar/message/nested
-   layout/conditional block/multi-field, cross-field lengths, dynamic width and
-   count consistency (including `R-COUNT-QOSRULE-PACKET-FILTERS`).
-2. Phase 2-D.4: IPHC self-referential conditional Decode ordering.
-3. Phase 2-D.5: one-of variant without length, discriminator octet,
+1. Phase 2-D.4: IPHC self-referential conditional Decode ordering.
+2. Phase 2-D.5: one-of variant without length, discriminator octet,
    length-width NONE and delegated payload.
-4. Real NAS corpus regression.
-5. Independent review follow-up and final report.
+3. Real NAS corpus regression.
+4. Independent review follow-up and final report.
 
 ## Recovery
 
