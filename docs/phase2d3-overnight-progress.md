@@ -221,6 +221,8 @@
   `R-NON-3GPP-DEVICE-PORT-RANGE-ELEMENT`. Rule totals:
   `SUPPORTED 405 / PARTIAL 407 / UNSUPPORTED 18 / SCHEMA_INCOMPLETE 3`.
 - Round-2 report: `docs/phase2d3c-round2-sequential-counts.md`.
+- Documentation commit: `430bf03fa76f5d9726eeb09f8689e3abaa6b9f64`; docs CI
+  run `51123327103` succeeded.
 
 ### Tests executed
 
@@ -235,7 +237,8 @@ Latest full run (including Round 2), `GOWORK=off`:
 
 ### Unresolved / next
 
-1. Update the Draft PR #12 body with the final report and commit/CI links.
+1. Continue with the next high-yield formal feature; the Draft PR #12 body is
+   up to date with the Round 2 results and report links.
 2. Residual/next high-yield work: type 1 `LENGTH_WIDTH NONE` / shared
    discriminator octet; value-structure one-ofs and non-layout
    message/string/length-derived scalar fields; placement/trailer-after-block
