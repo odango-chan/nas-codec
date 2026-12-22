@@ -649,11 +649,12 @@ func (s *Schema) deriveValueOctets(md protoreflect.MessageDescriptor, fieldOctet
 // layoutEncoder grows an octet buffer while writing fields at absolute bit
 // coordinates and sequential steps at a cursor.
 type layoutEncoder struct {
-	data            []byte
-	cursor          int
-	maxEnd          int
-	pendingLengths  []*pendingLayoutLength
-	capturedLengths map[string][]int
+	data                       []byte
+	cursor                     int
+	maxEnd                     int
+	pendingLengths             []*pendingLayoutLength
+	capturedLengths            map[string][]int
+	writtenOneofDiscriminators map[string]uint64
 }
 
 func (e *layoutEncoder) ensureOctets(n int) {

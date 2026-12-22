@@ -25,11 +25,14 @@ func (s *Schema) oneofMemberFields(oneof protoreflect.OneofDescriptor, md protor
 // message member. A field-level layout is more specific than the message's
 // value layout. A nil rule means the member is decoded/encoded by its value
 // field plan.
-func (s *Schema) oneofMemberLayoutRule(f *Field) (*Rule, error) {
+func (s *Schema) oneofMemberLayoutRule(step LayoutStep, f *Field) (*Rule, error) {
 	if f == nil || f.Desc.Kind() != protoreflect.MessageKind {
 		return nil, nil
 	}
-	id := f.Meta.ElementLayoutRuleID
+	id := step.ElementLayoutRuleID
+	if id == "" {
+		id = f.Meta.ElementLayoutRuleID
+	}
 	if id == "" {
 		id = s.messageValueLayoutRuleID(f.Desc.Message())
 	}
@@ -53,11 +56,11 @@ func (s *Schema) oneofMemberLayoutRule(f *Field) (*Rule, error) {
 // value can consume every remaining octet passed to it. A message with a fixed
 // value width or a self-delimiting layout is bounded; a variable value-plan
 // message is conservatively treated as consuming.
-func (s *Schema) oneofMessageMemberMayConsume(f *Field) bool {
+func (s *Schema) oneofMessageMemberMayConsume(step LayoutStep, f *Field) bool {
 	if f == nil || f.Desc.Kind() != protoreflect.MessageKind {
 		return false
 	}
-	rule, err := s.oneofMemberLayoutRule(f)
+	rule, err := s.oneofMemberLayoutRule(step, f)
 	if err != nil {
 		return true
 	}
@@ -70,7 +73,47 @@ func (s *Schema) oneofMessageMemberMayConsume(f *Field) bool {
 	return true
 }
 
-func (s *Schema) selectedOneofMemberForEncode(oneof protoreflect.OneofDescriptor, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) (*Field, error) {
+// oneofVariantMayConsumeRemaining conservatively reports whether any member
+// of the oneof can consume every remaining octet. The analysis is independent
+// of which member a condition will select, so a consuming path on any member
+// marks the whole variant as potentially consuming.
+func (s *Schema) oneofVariantMayConsumeRemaining(step LayoutStep, md protoreflect.MessageDescriptor, visiting map[string]bool) bool {
+	oneof := md.Oneofs().ByName(protoreflect.Name(step.Field))
+	if oneof == nil {
+		return true
+	}
+	for i := 0; i < oneof.Fields().Len(); i++ {
+		f, ok := s.fieldByNameOf(md, oneof.Fields().Get(i).Name())
+		if !ok {
+			return true
+		}
+		switch f.Desc.Kind() {
+		case protoreflect.MessageKind:
+			rule, err := s.oneofMemberLayoutRule(step, f)
+			if err != nil {
+				return true
+			}
+			if rule != nil {
+				if s.layoutRuleMayConsumeRemaining(rule, visiting) {
+					return true
+				}
+			} else if _, fixed := s.fixedMessageValueOctets(f.Desc.Message()); !fixed {
+				return true
+			}
+		case protoreflect.BytesKind:
+			if f.Meta.BitWidth == nil {
+				return true
+			}
+		default:
+			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (s *Schema) selectedOneofMemberForEncode(oneof protoreflect.OneofDescriptor, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext, e *layoutEncoder, step LayoutStep) (*Field, error) {
 	selected := msg.WhichOneof(oneof)
 	if selected == nil {
 		return nil, &Error{Code: ErrMissingMandatory, Offset: -1, MessageTy: string(md.FullName()),
@@ -81,16 +124,8 @@ func (s *Schema) selectedOneofMemberForEncode(oneof protoreflect.OneofDescriptor
 		return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 			Message: "selected oneof member has no field metadata"}
 	}
-	if f.Meta.Discriminator != nil && f.Meta.DiscriminatorSourceField != "" {
-		srcFD := md.Fields().ByName(protoreflect.Name(f.Meta.DiscriminatorSourceField))
-		if srcFD == nil {
-			return nil, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
-				Message: "oneof discriminator source field does not exist"}
-		}
-		if !fieldIsPresent(msg, srcFD) || fieldNumeric(msg, srcFD) != int64(*f.Meta.Discriminator) {
-			return nil, &Error{Code: ErrOneofSelection, Offset: -1, MessageTy: string(md.FullName()),
-				Message: fmt.Sprintf("selected oneof member %s does not match its discriminator", selected.Name())}
-		}
+	if err := s.validateOneofDiscriminatorForEncode(f, md, msg, ctx, e, step); err != nil {
+		return nil, err
 	}
 	if f.Condition != nil && f.Condition.Condition != nil {
 		applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, false)
@@ -100,6 +135,11 @@ func (s *Schema) selectedOneofMemberForEncode(oneof protoreflect.OneofDescriptor
 		if applies && !satisfied {
 			return nil, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
 				MessageTy: string(md.FullName()), Message: "selected oneof member contradicts its conditional-presence rule"}
+		}
+	}
+	if f.Meta.Discriminator == nil && (f.Condition == nil || f.Condition.Condition == nil) && f.Meta.DelegationRuleID != "" {
+		if err := s.checkFallbackSelection(oneof, md, msg, ctx); err != nil {
+			return nil, err
 		}
 	}
 	if f.Meta.DelegationRuleID != "" {
@@ -112,6 +152,145 @@ func (s *Schema) selectedOneofMemberForEncode(oneof protoreflect.OneofDescriptor
 			Message: "oneof member has no discriminator, condition or delegated boundary"}
 	}
 	return f, nil
+}
+
+func (s *Schema) checkFallbackSelection(oneof protoreflect.OneofDescriptor, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) error {
+	members, err := s.oneofMemberFields(oneof, md)
+	if err != nil {
+		return err
+	}
+	for _, m := range members {
+		if m.Meta.Discriminator != nil {
+			if m.Meta.DiscriminatorSourceField == "" || m.Meta.DiscriminatorSourceKind == discriminatorSourceWireTypeOctet {
+				continue
+			}
+			_, value, available, err := s.oneofDiscriminatorSource(m, md, msg, ctx)
+			if err != nil {
+				return err
+			}
+			if available && int64(*m.Meta.Discriminator) == value {
+				return &Error{Code: ErrOneofSelection, Field: string(m.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+					Message: "fallback oneof member selected while a typed member matches the discriminator"}
+			}
+			continue
+		}
+		if m.Condition != nil && m.Condition.Condition != nil {
+			applies, satisfied, err := s.evaluateConditionForOperation(m, msg, ctx, false)
+			if err != nil {
+				return err
+			}
+			if applies && satisfied {
+				return &Error{Code: ErrOneofSelection, Field: string(m.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+					Message: "fallback oneof member selected while another member satisfies its condition"}
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Schema) validateOneofDiscriminatorForEncode(f *Field, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext, e *layoutEncoder, step LayoutStep) error {
+	if f == nil || f.Meta.Discriminator == nil {
+		return nil
+	}
+	kind := f.Meta.DiscriminatorSourceKind
+	switch kind {
+	case discriminatorSourceWireTypeOctet:
+		if f.Meta.DiscriminatorSourceField != "" {
+			return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+				Message: "wire-type discriminator source declares a field"}
+		}
+		return s.checkWrittenOneofDiscriminator(f, md, e, step.Field)
+	case discriminatorSourceSiblingField, discriminatorSourceEmbeddedIEI, discriminatorSourceAncestorField:
+		if f.Meta.DiscriminatorSourceField == "" {
+			return &Error{Code: ErrInvalidDescriptor, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+				Message: "oneof discriminator source kind declares no source field"}
+		}
+		_, value, available, err := s.oneofDiscriminatorSource(f, md, msg, ctx)
+		if err != nil {
+			return err
+		}
+		if !available || int64(*f.Meta.Discriminator) != value {
+			return &Error{Code: ErrOneofSelection, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+				Message: fmt.Sprintf("selected oneof member %s does not match its discriminator", string(f.Desc.Name()))}
+		}
+		return nil
+	case 0:
+		if f.Meta.DiscriminatorSourceField == "" {
+			return s.checkWrittenOneofDiscriminator(f, md, e, step.Field)
+		}
+		_, value, available, err := s.oneofDiscriminatorSource(f, md, msg, ctx)
+		if err != nil {
+			return err
+		}
+		if !available || int64(*f.Meta.Discriminator) != value {
+			return &Error{Code: ErrOneofSelection, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+				Message: fmt.Sprintf("selected oneof member %s does not match its discriminator", string(f.Desc.Name()))}
+		}
+		return nil
+	default:
+		return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+			Message: fmt.Sprintf("oneof discriminator source kind %d is not implemented", kind)}
+	}
+}
+
+func (s *Schema) checkWrittenOneofDiscriminator(f *Field, md protoreflect.MessageDescriptor, e *layoutEncoder, oneofField string) error {
+	if e == nil {
+		return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+			Message: "oneof discriminator requires a live layout encoder"}
+	}
+	value, ok := e.writtenOneofDiscriminators[oneofField]
+	if !ok {
+		return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+			Message: "oneof member has a discriminator value but the layout wrote no discriminator octet"}
+	}
+	if value != uint64(*f.Meta.Discriminator) {
+		return &Error{Code: ErrOneofSelection, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+			Message: fmt.Sprintf("selected oneof member %s does not match the written discriminator", string(f.Desc.Name()))}
+	}
+	return nil
+}
+
+func (s *Schema) oneofDiscriminatorSource(f *Field, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) (protoreflect.FieldDescriptor, int64, bool, error) {
+	switch f.Meta.DiscriminatorSourceKind {
+	case 0, discriminatorSourceSiblingField, discriminatorSourceEmbeddedIEI:
+		fd := md.Fields().ByName(protoreflect.Name(f.Meta.DiscriminatorSourceField))
+		if fd == nil {
+			return nil, 0, false, &Error{Code: ErrInvalidDescriptor, Field: f.Meta.DiscriminatorSourceField, Offset: -1, MessageTy: string(md.FullName()),
+				Message: "oneof discriminator source field does not exist"}
+		}
+		return fd, fieldNumeric(msg, fd), fieldValueAvailable(msg, fd), nil
+	case discriminatorSourceAncestorField:
+		if f.Meta.DiscriminatorSourceMessage == "" {
+			return nil, 0, false, &Error{Code: ErrInvalidDescriptor, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+				Message: "ancestor discriminator source message is empty"}
+		}
+		ancestorMD, err := s.resolveMessage(f.Meta.DiscriminatorSourceMessage)
+		if err != nil {
+			return nil, 0, false, err
+		}
+		instance, present, reachable, err := s.resolveMessageInstance(f.Meta.DiscriminatorSourceMessage, msg, ctx)
+		if err != nil {
+			return nil, 0, false, err
+		}
+		if !reachable {
+			return nil, 0, false, &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+				Message: "oneof discriminator ancestor message is not reachable in the active scope"}
+		}
+		fd := ancestorMD.Fields().ByName(protoreflect.Name(f.Meta.DiscriminatorSourceField))
+		if fd == nil {
+			return nil, 0, false, &Error{Code: ErrInvalidDescriptor, Field: f.Meta.DiscriminatorSourceField, Offset: -1, MessageTy: string(md.FullName()),
+				Message: "oneof discriminator source field does not exist in the ancestor message"}
+		}
+		if !present {
+			return fd, 0, false, nil
+		}
+		return fd, fieldNumeric(instance, fd), fieldValueAvailable(instance, fd), nil
+	case discriminatorSourceWireTypeOctet:
+		return nil, 0, false, nil
+	default:
+		return nil, 0, false, &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
+			Message: fmt.Sprintf("oneof discriminator source kind %d is not implemented", f.Meta.DiscriminatorSourceKind)}
+	}
 }
 
 func (s *Schema) encodeLayoutDiscriminator(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext) error {
@@ -141,6 +320,10 @@ func (s *Schema) encodeLayoutDiscriminator(step LayoutStep, md protoreflect.Mess
 			Message: fmt.Sprintf("discriminator value %d does not fit the %d-octet step", value, n)}
 	}
 	e.writeUintCursor(value, n)
+	if e.writtenOneofDiscriminators == nil {
+		e.writtenOneofDiscriminators = map[string]uint64{}
+	}
+	e.writtenOneofDiscriminators[step.Field] = value
 	return nil
 }
 
@@ -150,7 +333,7 @@ func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDesc
 		return &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 			Message: "one-of-variant step references an unknown oneof " + step.Field}
 	}
-	f, err := s.selectedOneofMemberForEncode(oneof, md, msg, ctx)
+	f, err := s.selectedOneofMemberForEncode(oneof, md, msg, ctx, e, step)
 	if err != nil {
 		return err
 	}
@@ -161,11 +344,11 @@ func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDesc
 		if err := s.checkIEExecutable(f.Desc.Message()); err != nil {
 			return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()); e.MessageTy = string(md.FullName()) })
 		}
-		memberRule, err := s.oneofMemberLayoutRule(f)
+		memberRule, err := s.oneofMemberLayoutRule(step, f)
 		if err != nil {
 			return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()); e.MessageTy = string(md.FullName()) })
 		}
-		if s.oneofMessageMemberMayConsume(f) && !terminal && !namedBounded {
+		if s.oneofMessageMemberMayConsume(step, f) && !terminal && !namedBounded {
 			return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 				Message: "oneof message member may consume remaining octets and the step is not terminal or named-length bounded"}
 		}
@@ -245,14 +428,22 @@ func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDesc
 			msb = int(*f.Meta.BitMSB)
 		}
 		e.writeBits(octet, msb, int(*f.Meta.BitWidth), v)
-		if span, err := layoutScalarEncodedOctets(f); err == nil {
-			captureLen = span
+		span, err := layoutScalarEncodedOctets(f)
+		if err != nil {
+			return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()); e.MessageTy = string(md.FullName()) })
 		}
+		captureLen = span
 	default:
 		return &Error{Code: ErrUnsupportedFormat, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
 			Message: "oneof member kind is not implemented"}
 	}
+	if err := s.validatePlainLengthSource(md, msg, step, captureLen); err != nil {
+		return err
+	}
 	e.captureLayoutField(step.Field, captureLen)
+	if e.writtenOneofDiscriminators != nil {
+		delete(e.writtenOneofDiscriminators, step.Field)
+	}
 	return nil
 }
 
@@ -320,15 +511,22 @@ func (s *Schema) selectOneofMemberForDecode(step LayoutStep, oneof protoreflect.
 	var candidate *Field
 	count := 0
 	for _, f := range members {
-		if f.Meta.Discriminator == nil || f.Meta.DiscriminatorSourceField == "" {
+		if f.Meta.Discriminator == nil {
 			continue
 		}
-		srcFD := md.Fields().ByName(protoreflect.Name(f.Meta.DiscriminatorSourceField))
-		if srcFD == nil {
+		kind := f.Meta.DiscriminatorSourceKind
+		if f.Meta.DiscriminatorSourceField == "" {
+			if kind == 0 || kind == discriminatorSourceWireTypeOctet {
+				continue
+			}
 			return nil, false, &Error{Code: ErrInvalidDescriptor, Field: string(f.Desc.Name()), Offset: -1, MessageTy: string(md.FullName()),
-				Message: "oneof discriminator source field does not exist: " + f.Meta.DiscriminatorSourceField}
+				Message: "oneof discriminator source kind declares no source field"}
 		}
-		if fieldIsPresent(msg, srcFD) && fieldNumeric(msg, srcFD) == int64(*f.Meta.Discriminator) {
+		_, value, available, err := s.oneofDiscriminatorSource(f, md, msg, ctx)
+		if err != nil {
+			return nil, false, err
+		}
+		if available && int64(*f.Meta.Discriminator) == value {
 			candidate = f
 			count++
 		}
@@ -441,11 +639,11 @@ func (s *Schema) decodeOneofMessageMember(step LayoutStep, md protoreflect.Messa
 		}
 		n, haveLength = length, true
 	}
-	rule, err := s.oneofMemberLayoutRule(f)
+	rule, err := s.oneofMemberLayoutRule(step, f)
 	if err != nil {
 		return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()); e.MessageTy = string(md.FullName()) })
 	}
-	mayConsume := s.oneofMessageMemberMayConsume(f)
+	mayConsume := s.oneofMessageMemberMayConsume(step, f)
 	if haveLength {
 		if n < 0 || d.cursor+n > d.limit {
 			return &Error{Code: ErrInvalidLength, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),

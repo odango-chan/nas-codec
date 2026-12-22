@@ -102,6 +102,8 @@ jobs:
             TestPhase2D3EFormalSorContainerConditionalOneofs
             TestPhase2D3EFormalSuciImsiBytesOneof
             TestPhase2D3EFormalTaiListPartialOneof
+            TestPhase2D3EFormalZeroValuedSiblingDiscriminator
+            TestPhase2D3EFormalAncestorDiscriminatorSource
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

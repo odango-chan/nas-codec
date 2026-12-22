@@ -591,6 +591,13 @@ func implicitScalarValueAvailable(fd protoreflect.FieldDescriptor) bool {
 	return true
 }
 
+// fieldValueAvailable reports whether a field value can be read from the live
+// message instance: explicit presence uses Has, while an implicit-presence
+// proto3 scalar exposes its default value (including zero).
+func fieldValueAvailable(msg protoreflect.Message, fd protoreflect.FieldDescriptor) bool {
+	return fieldIsPresent(msg, fd) || implicitScalarValueAvailable(fd)
+}
+
 // countSourceFieldAvailable reports whether a count/source field can be read.
 // An implicit-presence proto3 scalar always has a value (its default is zero),
 // and zero is a valid element count. Requiring proto presence for such a field

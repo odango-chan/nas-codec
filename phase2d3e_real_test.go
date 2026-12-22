@@ -331,3 +331,147 @@ func TestPhase2D3EFormalTaiListPartialOneof(t *testing.T) {
 		t.Fatalf("decoded re-encode = %x, want %x", again, want)
 	}
 }
+
+// TestPhase2D3EFormalZeroValuedSiblingDiscriminator exercises discriminator
+// value zero on an implicit-presence sibling enum. Proto presence reports the
+// field as absent at zero, but the layout must still select the zero branch.
+func TestPhase2D3EFormalZeroValuedSiblingDiscriminator(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	rule, ok := schema.Rule("R-LP-WUSPS-ASSISTANCE-INFORMATION-TYPE-LAYOUT")
+	if !ok || rule.ElementLayout == nil {
+		t.Fatal("formal LP-WUSPS assistance information layout is missing")
+	}
+	md, err := schema.resolveMessage("ca.protocol.nas.v1.LpWuspsAssistanceInformationType")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := &evalContext{schema: schema, direction: directionMSToNetwork}
+
+	tests := []struct {
+		name      string
+		typeValue int32
+		field     string
+		value     uint32
+		wantHex   string
+	}{
+		{name: "zero type selects paging subgroup id", typeValue: 0, field: "lp_wusps_paging_subgroup_id", value: 5, wantHex: "05"},
+		{name: "one type selects paging probability", typeValue: 1, field: "ue_paging_probability_information", value: 2, wantHex: "22"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := dynamicpb.NewMessage(md)
+			p2d2bSetEnum(t, msg, "type_of_information", tc.typeValue)
+			if tc.field == "ue_paging_probability_information" {
+				p2d2bSetEnum(t, msg, tc.field, int32(tc.value))
+			} else {
+				p2d2bSetUint(t, msg, tc.field, tc.value)
+			}
+			wire, err := schema.encodeLayout(rule, md, msg, ctx)
+			if err != nil {
+				t.Fatalf("encodeLayout: %v", err)
+			}
+			want := mustHex(t, tc.wantHex)
+			if !bytes.Equal(wire, want) {
+				t.Fatalf("layout bytes = %x, want %x", wire, want)
+			}
+			decoded := dynamicpb.NewMessage(md)
+			consumed, err := schema.decodeLayout(rule, md, decoded, want, ctx)
+			if err != nil {
+				t.Fatalf("decodeLayout: %v", err)
+			}
+			if consumed != len(want) {
+				t.Fatalf("decodeLayout consumed %d, want %d", consumed, len(want))
+			}
+			od := md.Oneofs().ByName("value")
+			if selected := decoded.WhichOneof(od); selected == nil || string(selected.Name()) != tc.field {
+				t.Fatalf("value selected %v, want %s", selected, tc.field)
+			}
+			again, err := schema.encodeLayout(rule, md, decoded, ctx)
+			if err != nil {
+				t.Fatalf("re-encodeLayout: %v", err)
+			}
+			if !bytes.Equal(again, want) {
+				t.Fatalf("decoded re-encode = %x, want %x", again, want)
+			}
+		})
+	}
+}
+
+// TestPhase2D3EFormalAncestorDiscriminatorSource exercises a discriminator
+// source in an ancestor message. The Non3gppDevice child is encoded with an
+// explicitly pushed Non3gppDeviceInformation ancestor scope.
+func TestPhase2D3EFormalAncestorDiscriminatorSource(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	rule, ok := schema.Rule("R-NON-3GPP-DEVICE-LAYOUT")
+	if !ok || rule.ElementLayout == nil {
+		t.Fatal("formal non-3GPP device layout is missing")
+	}
+	md, err := schema.resolveMessage("ca.protocol.nas.v1.Non3gppDevice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ancestorMD, err := schema.resolveMessage("ca.protocol.nas.v1.Non3gppDeviceInformation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ancestor := dynamicpb.NewMessage(ancestorMD)
+	p2d2bSetEnum(t, ancestor, "pdu_session_type", 5)
+	ctx := &evalContext{schema: schema, direction: directionMSToNetwork}
+	ctx.pushScope(ancestor)
+
+	msg := dynamicpb.NewMessage(md)
+	p2d2bSetBytes(t, msg, "non_3gpp_device_identifier", []byte{0xAA, 0xBB})
+	ethernet := msg.Mutable(md.Fields().ByName("ethernet_connection_information")).Message()
+	p2d2bSetBool(t, ethernet, "vlan_tag_id_present", true)
+	p2d2bSetBytes(t, ethernet, "mac_address", []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06})
+	p2d2bSetUint(t, ethernet, "vlan_tag_id", 0x1234)
+	wire, err := schema.encodeLayout(rule, md, msg, ctx)
+	if err != nil {
+		t.Fatalf("encodeLayout: %v", err)
+	}
+	want := mustHex(t, "0c02aabb010102030405061234")
+	if !bytes.Equal(wire, want) {
+		t.Fatalf("layout bytes = %x, want %x", wire, want)
+	}
+
+	decodeCtx := &evalContext{schema: schema, direction: directionMSToNetwork}
+	decodeCtx.pushScope(ancestor)
+	decoded := dynamicpb.NewMessage(md)
+	consumed, err := schema.decodeLayout(rule, md, decoded, want, decodeCtx)
+	if err != nil {
+		t.Fatalf("decodeLayout: %v", err)
+	}
+	if consumed != len(want) {
+		t.Fatalf("decodeLayout consumed %d, want %d", consumed, len(want))
+	}
+	od := md.Oneofs().ByName("connection_information")
+	if selected := decoded.WhichOneof(od); selected == nil || string(selected.Name()) != "ethernet_connection_information" {
+		t.Fatalf("connection_information selected %v, want ethernet_connection_information", selected)
+	}
+	if got := decoded.Get(md.Fields().ByName("non_3gpp_device_identifier")).Bytes(); !bytes.Equal(got, []byte{0xAA, 0xBB}) {
+		t.Errorf("identifier = %x, want aabb", got)
+	}
+	if got := decoded.Get(md.Fields().ByName("length")).Uint(); got != 12 {
+		t.Errorf("length = %d, want 12", got)
+	}
+	if got := decoded.Get(md.Fields().ByName("length_of_non_3gpp_device_identifier")).Uint(); got != 2 {
+		t.Errorf("identifier length = %d, want 2", got)
+	}
+	gotEth := decoded.Get(md.Fields().ByName("ethernet_connection_information")).Message()
+	if got := gotEth.Get(gotEth.Descriptor().Fields().ByName("mac_address")).Bytes(); !bytes.Equal(got, []byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06}) {
+		t.Errorf("mac_address = %x, want 010203040506", got)
+	}
+	again, err := schema.encodeLayout(rule, md, decoded, ctx)
+	if err != nil {
+		t.Fatalf("re-encodeLayout: %v", err)
+	}
+	if !bytes.Equal(again, want) {
+		t.Fatalf("decoded re-encode = %x, want %x", again, want)
+	}
+}

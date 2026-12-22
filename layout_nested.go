@@ -173,6 +173,10 @@ func (s *Schema) layoutStepsMayConsumeRemaining(steps []LayoutStep, md protorefl
 			if s.layoutStepsMayConsumeRemaining(step.Steps, md, visiting) {
 				return true
 			}
+		case layoutStepOneofVariant:
+			if s.oneofVariantMayConsumeRemaining(step, md, visiting) {
+				return true
+			}
 		}
 	}
 	return false

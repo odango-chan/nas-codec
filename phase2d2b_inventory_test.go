@@ -38,7 +38,7 @@ func p2d2bStepKindName(k int32) string {
 // capabilities; it intentionally contains no message name or rule id special
 // cases.
 func p2d2bEncodeBlockers(s *Schema, md protoreflect.MessageDescriptor, steps []LayoutStep, visiting map[string]bool) []string {
-	return p2d2bEncodeBlockersTail(s, md, steps, visiting, true, false)
+	return p2d2bEncodeBlockersTail(s, md, steps, visiting, true, false, nil)
 }
 
 func p2d2bPrefixBlockers(blockers []string, prefix string) []string {
@@ -379,7 +379,7 @@ func p2d2bRepeatedFieldStepBlockers(s *Schema, step LayoutStep, f *Field, md pro
 	return blockers
 }
 
-func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps []LayoutStep, visiting map[string]bool, tail, elementBoundary bool) []string {
+func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps []LayoutStep, visiting map[string]bool, tail, elementBoundary bool, recordBlock func(string, bool)) []string {
 	var blockers []string
 	localBoundary := elementBoundary
 	localDiscriminator := false
@@ -509,7 +509,10 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 			} else if err := s.checkRuleExecutable(condition); err != nil {
 				blockers = append(blockers, fmt.Sprintf("CONDITIONAL_BLOCK %s condition rule is not executable: %v", step.ID, err))
 			}
-			nested := p2d2bEncodeBlockersTail(s, md, step.Steps, visiting, tail && layoutSequenceEndsAtStep(steps, i), localBoundary)
+			nested := p2d2bEncodeBlockersTail(s, md, step.Steps, visiting, tail && layoutSequenceEndsAtStep(steps, i), localBoundary, recordBlock)
+			if recordBlock != nil {
+				recordBlock(step.ID, len(nested) == 0)
+			}
 			blockers = append(blockers, p2d2bPrefixBlockers(nested, "nested block: ")...)
 		case layoutStepDiscriminator:
 			if step.Octets == 0 {
@@ -584,25 +587,29 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 			t.Fatalf("%s element message: %v", id, err)
 		}
 		layoutExecutable := schema.checkRuleExecutable(rule) == nil
-		if layoutExecutable && len(p2d2bEncodeBlockers(schema, md, rule.ElementLayout.Steps, map[string]bool{})) == 0 {
-			capableLayouts++
-			capableLayoutIDs[id] = true
-		}
 		var walk func(steps []LayoutStep)
 		walk = func(steps []LayoutStep) {
 			for _, step := range steps {
 				if step.Kind == layoutStepConditionalBlock {
 					blocks++
 					conditionRules[step.ConditionRuleID] = true
-					if layoutExecutable && len(p2d2bEncodeBlockers(schema, md, step.Steps, map[string]bool{})) == 0 {
-						capableBlocks++
-						capableBlockKeys[id+"#"+step.ID] = true
-					}
 				}
 				walk(step.Steps)
 			}
 		}
 		walk(rule.ElementLayout.Steps)
+		if layoutExecutable {
+			recordBlock := func(blockID string, capable bool) {
+				if capable {
+					capableBlocks++
+					capableBlockKeys[id+"#"+blockID] = true
+				}
+			}
+			if len(p2d2bEncodeBlockersTail(schema, md, rule.ElementLayout.Steps, map[string]bool{}, true, false, recordBlock)) == 0 {
+				capableLayouts++
+				capableLayoutIDs[id] = true
+			}
+		}
 	}
 
 	if layouts != 35 {
@@ -620,14 +627,13 @@ func TestPhase2D2BFormalConditionalBlockInventory(t *testing.T) {
 	t.Logf("encode-capable block keys: %v", sortedKeys(capableBlockKeys))
 	// Expected values are updated after each capability phase; the counts are
 	// fixed here so a capability change cannot silently alter the matrix.
-	if capableLayouts != 23 {
-		t.Errorf("layouts whose complete step sequence is encodable = %d, want 23", capableLayouts)
+	if capableLayouts != 22 {
+		t.Errorf("layouts whose complete step sequence is encodable = %d, want 22", capableLayouts)
 	}
-	if capableBlocks != 51 {
-		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 51", capableBlocks)
+	if capableBlocks != 47 {
+		t.Errorf("conditional blocks whose child sequence is encodable = %d, want 47", capableBlocks)
 	}
 	wantLayouts := []string{
-		"R-5GMM-CIPHERING-DATA-SET-LAYOUT",
 		"R-5GMM-EXT-CAG-ADDITIONAL-INFO-ELEMENT",
 		"R-5GMM-EXT-CAG-ENTRY-ELEMENT",
 		"R-5GMM-EXTENDED-REJECTED-NSSAI-ENTRY-LAYOUT",
