@@ -380,9 +380,11 @@ func TestCrossMessageConditionReferenceFailsClosed(t *testing.T) {
 		operand := expression.Mutable(dynamicField(t, expression, "operand")).Message()
 		setDynamicEnum(t, operand, "kind", "NAS_CONDITION_OPERAND_KIND_FIELD_VALUE")
 		setDynamicEnum(t, operand, "operator", "NAS_CONDITION_OPERATOR_EQUALS")
+		operand.Clear(dynamicField(t, operand, "context_key"))
+		operand.Mutable(dynamicField(t, operand, "integer_values")).List().Append(protoreflect.ValueOfInt64(1))
 		field := operand.Mutable(dynamicField(t, operand, "field")).Message()
 		setDynamicString(t, field, "message", "nascodec.test.v1.BetaMessage")
-		setDynamicString(t, field, "field", "beta_info")
+		setDynamicString(t, field, "field", "session_identity")
 	})
 	schema, err := Load(raw, LoadOptions{})
 	if err != nil {

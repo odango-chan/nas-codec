@@ -16,6 +16,7 @@ func FuzzLoadDescriptor(f *testing.F) {
 		framingDescriptorSetPath,
 		containerFixtureDescriptorSetPath,
 		wireFixtureDescriptorPath,
+		phase2d1FixtureDescriptorPath,
 	} {
 		data, err := os.ReadFile(path)
 		if err != nil {

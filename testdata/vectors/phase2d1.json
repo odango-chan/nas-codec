@@ -1,0 +1,73 @@
+{
+  "format": "nas-codec phase2d1 vector manifest v1",
+  "schema": {
+    "schema_version": "2.2.0",
+    "rules_registry_version": 5,
+    "descriptor_sha256": "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6",
+    "nas_messages": 58,
+    "rules": 833
+  },
+  "vectors": [
+    {
+      "id": "free5gc-pdu-session-modification-request-epco",
+      "source": "free5gc-nas",
+      "revision": "ff5ea67383b7b5841247aab712889890b4c67d55",
+      "source_path": "message/pdu_session_modification_request_test.go Case 1 input",
+      "license": "Apache-2.0",
+      "wire_hex": "2e0501c92801aa5900b013ffff7b002d8080211001000010810600000000830600000000000d00000a0000050000100000110000170101002300002400",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.PduSessionModificationRequest",
+      "context": {
+        "ue_indicates_5gsm_capability": true,
+        "ue_transmits_protocol_data": true,
+        "pdn_connection_established_in_s1_mode_and_moved_to_n1": true,
+        "ue_single_registration_with_n26_support": true,
+        "capability_not_previously_provided_in_ue_requested_modification": true,
+        "ue_requests_always_on_pdu_session": true
+      },
+      "strict_round_trip": true,
+      "note": "Triggers R-EPCO-PROTOCOL-OPTION-LENGTH-WIDTH and the direction-dependent R-EPCO-CONTAINER-LENGTH-WIDTH cases for 0023H and 0024H in the MS-to-network direction."
+    },
+    {
+      "id": "free5gc-pdu-session-modification-reject-cross-message",
+      "source": "free5gc-nas",
+      "revision": "ff5ea67383b7b5841247aab712889890b4c67d55",
+      "source_path": "message/pdu_session_modification_reject_test.go Case 1 input",
+      "license": "Apache-2.0",
+      "wire_hex": "2e0501ca003701067b000d80000d04080808080010020578",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.PduSessionModificationReject",
+      "context": {
+        "network_transmits_protocol_data": true
+      },
+      "strict_round_trip": true,
+      "note": "Triggers the cross-message condition R-PDUSESSMODREJ-BACK-OFF-TIMER-VALUE (FiveGsmCause) and the ePCO protocol-option LENGTH_WIDTH rule."
+    },
+    {
+      "id": "free5gc-authentication-failure-cross-message-condition",
+      "source": "free5gc-nas",
+      "revision": "ff5ea67383b7b5841247aab712889890b4c67d55",
+      "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationFailure",
+      "license": "Apache-2.0",
+      "wire_hex": "7e005900300e000102030405060708090a0b0c0d",
+      "expect": "reject",
+      "error": "CONDITION_VIOLATION",
+      "expected_rule_id": "R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER",
+      "context": {
+        "procedure_is_5g_aka_authentication": true
+      },
+      "note": "The cross-message condition is now evaluated. The seed carries 5GMM cause 0, not cause 21, so the authentication-failure parameter is not allowed."
+    },
+    {
+      "id": "free5gc-pdu-session-authentication-command-epco-fixed-bits",
+      "source": "free5gc-nas",
+      "revision": "ff5ea67383b7b5841247aab712889890b4c67d55",
+      "source_path": "testdata/fuzz/FuzzGsmMessageDecode/msgPDUSessionAuthenticationCommand",
+      "license": "Apache-2.0",
+      "wire_hex": "2e0000c50004000102037b000100",
+      "expect": "reject",
+      "error": "FIXED_BITS",
+      "note": "LENGTH_WIDTH now executes. The seed reaches the ePCO value and is rejected because the configuration-protocol octet lacks the required extension bit."
+    }
+  ]
+}
