@@ -743,6 +743,7 @@ type layoutEncoder struct {
 	pendingLengths             []*pendingLayoutLength
 	capturedLengths            map[string][]int
 	writtenOneofDiscriminators map[string]uint64
+	sharedOneofs               map[string]sharedOneofState
 }
 
 func (e *layoutEncoder) ensureOctets(n int) {
@@ -1010,13 +1011,28 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				}
 				deriv = r
 			}
-			width32, _, err := s.lengthWidthForLayoutField(f, deriv, msg, ctx, step.LengthWidth)
+			width32, _, err := s.lengthWidthForLayoutField(f, deriv, msg, ctx, step.LengthWidth, nil)
 			if err != nil {
 				return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 			}
 			if width32 == lengthIndicatorNone {
-				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
-					Message: "length-width NONE (a value sharing the discriminator octet) is not implemented by this engine build"}
+				spec, specErr := s.sharedOneofSpecAfterLength(steps, i, md)
+				if specErr != nil {
+					return false, annotate(specErr, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
+				state, stateErr := s.sharedStateForEncode(spec, msg)
+				if stateErr != nil {
+					return false, annotate(stateErr, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
+				if state == nil {
+					return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+						Message: "length-width NONE has no shared-discriminator type 1 member"}
+				}
+				if e.sharedOneofs == nil {
+					e.sharedOneofs = map[string]sharedOneofState{}
+				}
+				e.sharedOneofs[spec.oneofField] = *state
+				continue
 			}
 			if deriv == nil {
 				return false, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,

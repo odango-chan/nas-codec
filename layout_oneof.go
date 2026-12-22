@@ -337,6 +337,10 @@ func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDesc
 	if err != nil {
 		return err
 	}
+	if state, ok := e.sharedOneofs[step.Field]; ok {
+		delete(e.sharedOneofs, step.Field)
+		return s.encodeSharedOneofVariant(step, md, msg, f, e, ctx, state)
+	}
 	namedBounded := e.hasNamedPending(step.Field) || step.LengthFromField != ""
 	captureLen := 0
 	switch f.Desc.Kind() {
@@ -612,6 +616,10 @@ func (s *Schema) decodeOneofVariant(step LayoutStep, md protoreflect.MessageDesc
 	} else if fallback {
 		return &Error{Code: ErrUnsupportedRule, Field: string(selected.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
 			Message: "fallback oneof member has no delegated boundary"}
+	}
+	if state, ok := d.sharedOneofs[step.Field]; ok {
+		delete(d.sharedOneofs, step.Field)
+		return s.decodeSharedOneofVariant(step, md, msg, selected, d, ctx, state)
 	}
 	switch selected.Desc.Kind() {
 	case protoreflect.MessageKind:

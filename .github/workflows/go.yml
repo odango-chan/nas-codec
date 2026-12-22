@@ -127,6 +127,10 @@ jobs:
             TestPhase2D5MappedEPSAlternateIEI
             TestPhase2D5ServiceRejectAlternateIEI
             TestPhase2D5DeregistrationRequestAlternateIEI
+            TestPhase2D6ServiceLevelAaPendingIndication
+            TestPhase2D6ServiceLevelAaPendingIndicationFalse
+            TestPhase2D6ServiceLevelAaMultiplePendingIndications
+            TestPhase2D6ServiceLevelAaMalformedSharedOctet
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

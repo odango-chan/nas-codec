@@ -12,7 +12,7 @@ import (
 // explicit layout-step width is a fallback for layouts that do not reference a
 // rule, and the field's own bit width is the last declared fallback. Decode and
 // Encode both call this function, so they cannot diverge.
-func (s *Schema) lengthWidthForLayoutField(f *Field, deriv *Rule, msg protoreflect.Message, ctx *evalContext, explicit int32) (int32, bool, error) {
+func (s *Schema) lengthWidthForLayoutField(f *Field, deriv *Rule, msg protoreflect.Message, ctx *evalContext, explicit int32, overrides map[string]int64) (int32, bool, error) {
 	if f == nil {
 		return 0, false, newError(ErrInvalidDescriptor, "length-field layout step has no field")
 	}
@@ -47,7 +47,7 @@ func (s *Schema) lengthWidthForLayoutField(f *Field, deriv *Rule, msg protorefle
 		if err := s.checkRuleExecutable(widthRule); err != nil {
 			return 0, false, err
 		}
-		width, err := s.evaluateLengthWidthRule(widthRule, msg, ctx)
+		width, err := s.evaluateLengthWidthRule(widthRule, msg, ctx, overrides)
 		if err != nil {
 			return 0, false, err
 		}
@@ -74,7 +74,7 @@ func (s *Schema) lengthWidthForLayoutField(f *Field, deriv *Rule, msg protorefle
 // is used when no case matches; a discriminator value that matches a case whose
 // direction cannot be established is an explicit failure, and duplicate
 // matching cases with different widths are rejected as ambiguous.
-func (s *Schema) evaluateLengthWidthRule(rule *Rule, msg protoreflect.Message, ctx *evalContext) (int32, error) {
+func (s *Schema) evaluateLengthWidthRule(rule *Rule, msg protoreflect.Message, ctx *evalContext, overrides map[string]int64) (int32, error) {
 	if rule == nil || rule.LengthWidth == nil {
 		return 0, newError(ErrInvalidDescriptor, "length-width rule has no payload")
 	}
@@ -99,7 +99,13 @@ func (s *Schema) evaluateLengthWidthRule(rule *Rule, msg protoreflect.Message, c
 				MessageTy: string(msg.Descriptor().FullName()), Offset: -1,
 				Message: "length-width discriminator field is absent; the width cannot be selected"}
 		}
-		if fieldNumeric(msg, fd) != int64(c.WhenValue) {
+		value := fieldNumeric(msg, fd)
+		if overrides != nil {
+			if override, ok := overrides[string(fd.Name())]; ok {
+				value = override
+			}
+		}
+		if value != int64(c.WhenValue) {
 			continue
 		}
 		if c.Direction != directionUnspecified {

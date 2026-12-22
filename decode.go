@@ -951,6 +951,7 @@ type layoutDecoder struct {
 	namedLengths               map[string]int
 	pendingCounts              []pendingLayoutCount
 	pendingOneofDiscriminators map[string]uint64
+	sharedOneofs               map[string]sharedOneofState
 }
 
 // layoutStepsEndAfter reports whether only END steps follow index i. It is used
@@ -1169,13 +1170,39 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				}
 				deriv = r
 			}
-			width32, _, err := s.lengthWidthForLayoutField(f, deriv, msg, ctx, step.LengthWidth)
-			if err != nil {
-				return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+			spec, specErr := s.sharedOneofSpecAfterLength(steps, i, md)
+			if specErr != nil {
+				return annotate(specErr, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+			}
+			var sharedState *sharedOneofState
+			normalized := false
+			var width32 int32
+			var err error
+			if spec != nil {
+				width32, sharedState, normalized, err = s.trySharedLengthWidthDecode(spec, f, deriv, msg, ctx, step.LengthWidth)
+				if err != nil {
+					return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
+			}
+			if !normalized {
+				width32, _, err = s.lengthWidthForLayoutField(f, deriv, msg, ctx, step.LengthWidth, nil)
+				if err != nil {
+					return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
 			}
 			if width32 == lengthIndicatorNone {
-				return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
-					Message: "length-width NONE (a value sharing the discriminator octet) is not implemented by this engine build"}
+				if !normalized || sharedState == nil || spec == nil {
+					return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
+						Message: "length-width NONE requires a shared-discriminator type 1 octet"}
+				}
+				if err := s.setScalar(msg, spec.discriminator.Desc, sharedState.typeValue); err != nil {
+					return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+				}
+				if d.sharedOneofs == nil {
+					d.sharedOneofs = map[string]sharedOneofState{}
+				}
+				d.sharedOneofs[spec.oneofField] = *sharedState
+				continue
 			}
 			if width32 != 1 && width32 != 2 {
 				return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
