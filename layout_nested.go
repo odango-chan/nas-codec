@@ -62,7 +62,84 @@ func (s *Schema) fixedMessageValueOctets(md protoreflect.MessageDescriptor) (int
 		*im.ValueMinOctets == *im.ValueMaxOctets {
 		return int(*im.ValueMinOctets), true
 	}
-	return 0, false
+	return s.fixedValuePlanOctets(md)
+}
+
+// fixedValuePlanOctets reports a contract-fixed encoded size for a nested
+// value-plan message. The inference is deliberately narrow: the message must
+// have no element layout, no wire/IE fixed-size metadata, no ProtoBuf presence,
+// no oneofs, no repeated/message/string fields, no conditions, counts, length
+// derivations or placement positions, and every field must have fixed bit
+// coordinates. The declared bit extent is then the contract's fixed value size.
+func (s *Schema) fixedValuePlanOctets(md protoreflect.MessageDescriptor) (int, bool) {
+	if md == nil || s.messageValueLayoutRuleID(md) != "" {
+		return 0, false
+	}
+	if wm, ok := s.wireMeta[md.FullName()]; ok && wm.ValueOctets != nil {
+		return 0, false
+	}
+	if _, ok := s.ieMeta[md.FullName()]; ok {
+		return 0, false
+	}
+	if _, ok := s.messages[md.FullName()]; ok {
+		return 0, false
+	}
+	if md.Oneofs().Len() > 0 {
+		return 0, false
+	}
+	plan, err := s.fieldPlan(md)
+	if err != nil || len(plan) == 0 {
+		return 0, false
+	}
+	maxBits := 0
+	for _, f := range plan {
+		fd := f.Desc
+		if f.Meta.DecoderOnly || fd.IsList() || fd.IsMap() ||
+			fd.Kind() == protoreflect.MessageKind || fd.Kind() == protoreflect.GroupKind ||
+			fd.Kind() == protoreflect.StringKind || fd.Kind() == protoreflect.FloatKind ||
+			fd.Kind() == protoreflect.DoubleKind {
+			return 0, false
+		}
+		if f.Meta.ConditionRuleID != "" || f.Meta.LengthDerivationRuleID != "" ||
+			f.Meta.CountRuleID != "" || f.Meta.CountSourceField != "" ||
+			f.Meta.PlacementRuleID != "" || f.Meta.VariablePosition ||
+			f.Meta.LengthWidthRuleID != "" || f.Meta.WireRole != int32(WireRoleUnspecified) ||
+			fd.HasPresence() || f.Meta.ValueSource != "wire" {
+			return 0, false
+		}
+		if f.Meta.Presence == presenceOptional || f.Meta.Presence == presenceConditional {
+			return 0, false
+		}
+		if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+			return 0, false
+		}
+		msb := 8
+		if f.Meta.BitMSB != nil {
+			msb = int(*f.Meta.BitMSB)
+		}
+		if fd.Kind() == protoreflect.BytesKind && (msb != 8 || int(*f.Meta.BitWidth)%8 != 0) {
+			return 0, false
+		}
+		if fd.Kind() != protoreflect.BytesKind && int(*f.Meta.BitWidth) > 64 {
+			return 0, false
+		}
+		end := bitOffset(int(*f.Meta.BitOctet), msb) + int(*f.Meta.BitWidth)
+		if end > maxBits {
+			maxBits = end
+		}
+	}
+	if wm, ok := s.wireMeta[md.FullName()]; ok {
+		for _, region := range wm.FixedBitRegions {
+			end := bitOffset(int(region.BitOctet), int(region.BitMSB)) + int(region.BitWidth)
+			if end > maxBits {
+				maxBits = end
+			}
+		}
+	}
+	if maxBits == 0 {
+		return 0, false
+	}
+	return (maxBits + 7) / 8, true
 }
 
 // layoutRuleForMessageField resolves the element layout used to encode one

@@ -257,6 +257,179 @@ func TestPhase2D3EFormalSuciImsiBytesOneof(t *testing.T) {
 	}
 }
 
+// TestPhase2D3EFormalIpv6ConnectionAddressAndPrefix exercises the IPv6
+// connection layout in both one-of branches. The IPv6 prefix is a fixed
+// 17-octet value-plan message even when the trailing prefix length is zero;
+// this is the non-terminal open-ended member that previously blocked the
+// IPv4v6/IPv6 layouts.
+func TestPhase2D3EFormalIpv6ConnectionAddressAndPrefix(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+	rule, ok := schema.Rule("R-IPV6-CONNECTION-INFORMATION-LAYOUT")
+	if !ok || rule.ElementLayout == nil {
+		t.Fatal("formal IPv6 connection information layout is missing")
+	}
+	md, err := schema.resolveMessage("ca.protocol.nas.v1.Ipv6ConnectionInformation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefixMD, err := schema.resolveMessage("ca.protocol.nas.v1.Ipv6AddressAndPrefix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := &evalContext{schema: schema, direction: directionMSToNetwork}
+	addr := []byte{0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}
+	addrHex := "20010db8000000000000000000000001"
+	tests := []struct {
+		name          string
+		prefixPresent bool
+		portPresent   bool
+		prefix        bool
+		prefixLength  uint32
+		ranges        [][2]uint32
+		want          string
+	}{
+		{
+			name:          "IPv6 address with one port range",
+			prefixPresent: false,
+			portPresent:   true,
+			prefix:        false,
+			ranges:        [][2]uint32{{0x0102, 0x0304}},
+			want:          "02" + addrHex + "01" + "0102" + "0304",
+		},
+		{
+			name:          "IPv6 prefix with length 64 and one port range",
+			prefixPresent: true,
+			portPresent:   true,
+			prefix:        true,
+			prefixLength:  64,
+			ranges:        [][2]uint32{{0x0102, 0x0304}},
+			want:          "03" + addrHex + "40" + "01" + "0102" + "0304",
+		},
+		{
+			name:          "IPv6 prefix with length zero and no port range",
+			prefixPresent: true,
+			portPresent:   false,
+			prefix:        true,
+			prefixLength:  0,
+			want:          "01" + addrHex + "00",
+		},
+		{
+			name:          "IPv6 address with no port range",
+			prefixPresent: false,
+			portPresent:   false,
+			prefix:        false,
+			want:          "00" + addrHex,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := dynamicpb.NewMessage(md)
+			p2d2bSetBool(t, msg, "ipv6_prefix_present", tc.prefixPresent)
+			p2d2bSetBool(t, msg, "ipv6_port_range_present", tc.portPresent)
+			if tc.prefix {
+				prefix := dynamicpb.NewMessage(prefixMD)
+				p2d2bSetBytes(t, prefix, "ipv6_address", addr)
+				p2d2bSetUint(t, prefix, "prefix_length", tc.prefixLength)
+				msg.Set(md.Fields().ByName("ipv6_prefix"), protoreflect.ValueOfMessage(prefix))
+			} else {
+				msg.Set(md.Fields().ByName("ipv6_address"), protoreflect.ValueOfBytes(append([]byte(nil), addr...)))
+			}
+			if tc.portPresent {
+				p2d2bSetUint(t, msg, "number_of_ipv6_port_ranges", 0x7F)
+				list := msg.Mutable(md.Fields().ByName("ipv6_port_ranges")).List()
+				for _, r := range tc.ranges {
+					elem := list.NewElement().Message()
+					p2d2bSetUint(t, elem, "port_range_low_limit", r[0])
+					p2d2bSetUint(t, elem, "port_range_high_limit", r[1])
+					list.Append(protoreflect.ValueOfMessage(elem))
+				}
+			}
+			wire, err := schema.encodeLayout(rule, md, msg, ctx)
+			if err != nil {
+				t.Fatalf("encodeLayout: %v", err)
+			}
+			want := mustHex(t, tc.want)
+			if !bytes.Equal(wire, want) {
+				t.Fatalf("layout bytes = %x, want %x", wire, want)
+			}
+
+			decoded := dynamicpb.NewMessage(md)
+			consumed, err := schema.decodeLayout(rule, md, decoded, want, ctx)
+			if err != nil {
+				t.Fatalf("decodeLayout: %v", err)
+			}
+			if consumed != len(want) {
+				t.Fatalf("decodeLayout consumed %d, want %d", consumed, len(want))
+			}
+			if got := decoded.Get(md.Fields().ByName("ipv6_prefix_present")).Bool(); got != tc.prefixPresent {
+				t.Errorf("ipv6_prefix_present = %v, want %v", got, tc.prefixPresent)
+			}
+			if got := decoded.Get(md.Fields().ByName("ipv6_port_range_present")).Bool(); got != tc.portPresent {
+				t.Errorf("ipv6_port_range_present = %v, want %v", got, tc.portPresent)
+			}
+			selected := decoded.WhichOneof(md.Oneofs().ByName("ipv6_address_or_prefix"))
+			wantMember := "ipv6_address"
+			if tc.prefix {
+				wantMember = "ipv6_prefix"
+			}
+			if selected == nil || string(selected.Name()) != wantMember {
+				t.Fatalf("ipv6_address_or_prefix selected %v, want %s", selected, wantMember)
+			}
+			if tc.prefix {
+				prefixDec := decoded.Get(md.Fields().ByName("ipv6_prefix")).Message()
+				if got := prefixDec.Get(prefixMD.Fields().ByName("ipv6_address")).Bytes(); !bytes.Equal(got, addr) {
+					t.Errorf("decoded prefix address = %x, want %x", got, addr)
+				}
+				if got := prefixDec.Get(prefixMD.Fields().ByName("prefix_length")).Uint(); got != uint64(tc.prefixLength) {
+					t.Errorf("decoded prefix length = %d, want %d", got, tc.prefixLength)
+				}
+			} else {
+				if got := decoded.Get(md.Fields().ByName("ipv6_address")).Bytes(); !bytes.Equal(got, addr) {
+					t.Errorf("decoded address = %x, want %x", got, addr)
+				}
+			}
+			if tc.portPresent {
+				if got := decoded.Get(md.Fields().ByName("number_of_ipv6_port_ranges")).Uint(); got != uint64(len(tc.ranges)) {
+					t.Errorf("decoded port range count = %d, want %d", got, len(tc.ranges))
+				}
+				if !decoded.Has(md.Fields().ByName("number_of_ipv6_port_ranges")) {
+					t.Error("decoded IPv6 port range count is not present")
+				}
+				list := decoded.Get(md.Fields().ByName("ipv6_port_ranges")).List()
+				if list.Len() != len(tc.ranges) {
+					t.Fatalf("decoded IPv6 port ranges = %d, want %d", list.Len(), len(tc.ranges))
+				}
+				for i, r := range tc.ranges {
+					elem := list.Get(i).Message()
+					if got := elem.Get(elem.Descriptor().Fields().ByName("port_range_low_limit")).Uint(); got != uint64(r[0]) {
+						t.Errorf("range %d low = 0x%x, want 0x%x", i, got, r[0])
+					}
+					if got := elem.Get(elem.Descriptor().Fields().ByName("port_range_high_limit")).Uint(); got != uint64(r[1]) {
+						t.Errorf("range %d high = 0x%x, want 0x%x", i, got, r[1])
+					}
+				}
+			} else {
+				if decoded.Has(md.Fields().ByName("number_of_ipv6_port_ranges")) {
+					t.Error("IPv6 port range count is present although the port range block is absent")
+				}
+				if decoded.Get(md.Fields().ByName("ipv6_port_ranges")).List().Len() != 0 {
+					t.Error("IPv6 port range list is non-empty although the port range block is absent")
+				}
+			}
+			again, err := schema.encodeLayout(rule, md, decoded, ctx)
+			if err != nil {
+				t.Fatalf("re-encodeLayout: %v", err)
+			}
+			if !bytes.Equal(again, want) {
+				t.Fatalf("decoded re-encode = %x, want %x", again, want)
+			}
+		})
+	}
+}
+
 // TestPhase2D3EFormalTaiListPartialOneof exercises a terminal condition-selected
 // message oneof whose member layout has its own message-valued fields. It also
 // validates the newly capable TAI list partial layout path.

@@ -106,6 +106,10 @@ jobs:
             TestPhase2D3EFormalTaiListPartialOneof
             TestPhase2D3EFormalZeroValuedSiblingDiscriminator
             TestPhase2D3EFormalAncestorDiscriminatorSource
+            TestPhase2D3EFormalIpv6ConnectionAddressAndPrefix
+            TestPhase2D3FFormalIpv4v6ConnectionLayout
+            TestPhase2D3GFormalNon3gppConnectionBranchesPublicWire
+            TestPhase2D3GFormalNon3gppMultiDevicePublicWire
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"

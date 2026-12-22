@@ -629,6 +629,9 @@ func (s *Schema) deriveValueOctets(md protoreflect.MessageDescriptor, fieldOctet
 			return int(*im.ValueMinOctets), nil
 		}
 	}
+	if n, ok := s.fixedValuePlanOctets(md); ok {
+		return n, nil
+	}
 	n := fieldOctets
 	if wm, ok := s.wireMeta[md.FullName()]; ok && wm.ValueOctets != nil {
 		if int(*wm.ValueOctets) > n {
