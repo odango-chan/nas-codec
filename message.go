@@ -63,6 +63,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 	var headerRoleFields []*Field
 	seenOrders := map[uint32]*Field{}
 	for _, f := range mt.Fields {
+		if len(f.Meta.AlternateIEIs) > 0 && (f.Meta.DecoderOnly || f.Meta.WireRole != wireRoleOptionalIE) {
+			return nil, newError(ErrInvalidDescriptor, "field %s declares alternate_iei but is not an OPTIONAL_IE", f.Desc.FullName())
+		}
 		if f.Meta.DecoderOnly {
 			if f.Meta.WireRole != wireRoleUnspecified {
 				return nil, newError(ErrInvalidDescriptor, "decoder-only field %s must not declare a wire_role", f.Desc.FullName())

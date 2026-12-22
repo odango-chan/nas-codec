@@ -2,6 +2,7 @@ package nascodec
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -31,6 +32,10 @@ func TestPhase2D5SyntheticAlternateIEI(t *testing.T) {
 	_, err = schema.Decode(duplicate, DecodeOptions{Context: alphaNoFeatureContext})
 	p2d2bRequireCode(t, err, ErrDuplicateIE, "", "alpha_alt", "")
 
+	duplicateAlternates := mustHex(t, "7e0601e1270105270105")
+	_, err = schema.Decode(duplicateAlternates, DecodeOptions{Context: alphaNoFeatureContext})
+	p2d2bRequireCode(t, err, ErrDuplicateIE, "", "alpha_alt", "")
+
 	malformed := mustHex(t, "7e0601e1270205")
 	_, err = schema.Decode(malformed, DecodeOptions{Context: alphaNoFeatureContext})
 	if !IsCode(err, ErrTruncated) {
@@ -53,6 +58,13 @@ func TestPhase2D5SyntheticAlternateIEILoadChecks(t *testing.T) {
 	_, err := Load(raw, LoadOptions{})
 	if !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("Load with an alternate/primary IEI collision = %v, want INVALID_DESCRIPTOR", err)
+	}
+	raw = mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_alt", func(meta protoreflect.Message) {
+		setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_HEADER")
+	})
+	_, err = Load(raw, LoadOptions{})
+	if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "alternate_iei") {
+		t.Fatalf("Load with alternate_iei on a non-optional field = %v, want INVALID_DESCRIPTOR", err)
 	}
 }
 
@@ -113,6 +125,9 @@ func p2d5TAIList(t *testing.T, schema *Schema) protoreflect.Message {
 	list := dynamicpb.NewMessage(md)
 	partials := md.Fields().ByName("partial_tracking_area_identity_lists")
 	partial := dynamicpb.NewMessage(partials.Message())
+	// The schema field notes define number_of_elements code 0 as one element
+	// (codes 0..15 encode 1..16). The engine does not enforce the TAI count
+	// relation, so the fixture sets the header code directly.
 	p2d2bSetEnum(t, partial, "type_of_list", 0)
 	p2d2bSetUint(t, partial, "number_of_elements", 0)
 	bodyField := partial.Descriptor().Fields().ByName("non_consecutive_tac_list")
@@ -212,17 +227,28 @@ func TestPhase2D5RegistrationRejectAlternateIEI(t *testing.T) {
 		t.Fatalf("malformed alternate TAI list = %v, want TRUNCATED", err)
 	}
 
-	// The TAI alternate codepoints are only declared for these messages.
+	// 0x7F is an alternate codepoint only for mapped-EPS parameters in the
+	// PduSessionModification messages, not for RegistrationReject.
 	wrongMessage := append([]byte(nil), mustHex(t, "7e0044005f010016010078000400010203")...)
-	wrongMessage[4] = 0x27
+	wrongMessage[4] = 0x7F
 	_, err = schema.Decode(wrongMessage, DecodeOptions{Context: map[string]bool{
 		"general_nas_level_mm_congestion_control_active": true,
 		"message_conveys_eap_failure":                    true,
 		"message_sent_via_satellite_ngran_access":        false,
 	}})
 	if !IsCode(err, ErrUnknownIEI) {
-		t.Fatalf("alternate codepoint in the wrong message = %v, want UNKNOWN_IEI", err)
+		t.Fatalf("mapped-EPS alternate codepoint in RegistrationReject = %v, want UNKNOWN_IEI", err)
 	}
+
+	rule := schema.Rules()["R-REGREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B"]
+	if rule == nil {
+		t.Fatal("RegistrationReject roaming alternate rule is missing")
+	}
+	originalReadiness := rule.Readiness
+	rule.Readiness = readinessIncomplete
+	defer func() { rule.Readiness = originalReadiness }()
+	_, err = schema.Decode(mustHex(t, "7e0044005f0100160100780004000102033b07000000000102031e0700000000010203"), DecodeOptions{Context: ctx})
+	p2d2bRequireCode(t, err, ErrIncompleteRule, "R-REGREJ-FORBIDDEN-TAIS-ROAMING-LEGACY-IEI-3B", "forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming", "ca.protocol.nas.v1.RegistrationReject")
 }
 
 func p2d5MappedEPSContexts(t *testing.T, schema *Schema) protoreflect.Message {
