@@ -432,6 +432,42 @@ func sequentialCountFieldOctets(f *Field) (int, bool) {
 	return width / 8, true
 }
 
+// sequentialCountFitsWidth reports whether a non-negative count fits in n
+// octets. A field that declares more than eight octets can carry any int count
+// the engine can produce.
+func sequentialCountFitsWidth(n int, v int) bool {
+	if v < 0 {
+		return false
+	}
+	if n >= 8 {
+		return true
+	}
+	return uint64(v) < uint64(1)<<uint(8*n)
+}
+
+// validateSequentialCountRuleField ensures that a sequential scalar count
+// field is actually the count field named by its count rule. A rule that names
+// a different field or another message must not be used to derive this step.
+func validateSequentialCountRuleField(rule *Rule, step LayoutStep, md protoreflect.MessageDescriptor) error {
+	if rule == nil || rule.Count == nil {
+		return nil
+	}
+	ref := rule.Count.CountField
+	if ref.Field == "" {
+		return &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "sequential count rule has no count field"}
+	}
+	if ref.Message != "" && ref.Message != string(md.FullName()) {
+		return &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "sequential count rule count field belongs to another message"}
+	}
+	if ref.Field != step.Field {
+		return &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+			Message: "sequential count rule count field does not match the layout step field"}
+	}
+	return nil
+}
+
 // repeatedLayoutCountForEncode derives the element count a repeated FIELD step
 // must emit. A declared count rule is derived from the list; a declared count
 // source field supplies the count explicitly.

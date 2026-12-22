@@ -446,6 +446,16 @@ func TestPhase2D3CFormalSequentialPortRangeCount(t *testing.T) {
 			t.Errorf("count mismatch error = %v, want TRUNCATED", err)
 		}
 	})
+	t.Run("count rule must name the sequential field", func(t *testing.T) {
+		countRule, ok := schema.Rule("R-COUNT-NON-3GPP-IPV4-PORT-RANGES")
+		if !ok || countRule.Count == nil {
+			t.Fatal("formal IPv4 port range count rule is missing")
+		}
+		err := validateSequentialCountRuleField(countRule, LayoutStep{Field: "ipv4_address"}, md)
+		if !IsCode(err, ErrInvalidDescriptor) {
+			t.Errorf("mismatched sequential count rule = %v, want INVALID_DESCRIPTOR", err)
+		}
+	})
 }
 
 // TestPhase2D3CFormalNon3gppDeviceIPv4PublicWire exercises the full public
@@ -517,7 +527,6 @@ func TestPhase2D3CFormalNon3gppDeviceIPv4PublicWire(t *testing.T) {
 	p2d2bSetBool(t, conn, "ipv4_address_present", true)
 	p2d2bSetBool(t, conn, "ipv4_port_range_present", true)
 	p2d2bSetBytes(t, conn, "ipv4_address", []byte{0xC0, 0x00, 0x02, 0x01})
-	p2d2bSetUint(t, conn, "number_of_ipv4_port_ranges", 0x7F)
 	portRange := dynamicpb.NewMessage(rangeMD)
 	p2d2bSetUint(t, portRange, "port_range_low_limit", 0x0102)
 	p2d2bSetUint(t, portRange, "port_range_high_limit", 0x0304)
@@ -526,6 +535,10 @@ func TestPhase2D3CFormalNon3gppDeviceIPv4PublicWire(t *testing.T) {
 	info.Mutable(infoMD.Fields().ByName("devices")).List().Append(protoreflect.ValueOfMessage(dev))
 	msg.Set(md.Fields().ByName("non_3gpp_device_information"), protoreflect.ValueOfMessage(info))
 
+	if _, err := schema.Encode(msg, EncodeOptions{Context: ctx}); !IsCode(err, ErrMissingMandatory) {
+		t.Fatalf("Encode with omitted derived count = %v, want MISSING_MANDATORY", err)
+	}
+	p2d2bSetUint(t, conn, "number_of_ipv4_port_ranges", 0x7F)
 	wire, err := schema.Encode(msg, EncodeOptions{Context: ctx})
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
@@ -584,5 +597,9 @@ func TestPhase2D3CFormalNon3gppDeviceIPv4PublicWire(t *testing.T) {
 	}
 	if !bytes.Equal(again, want) {
 		t.Fatalf("decoded re-encode = %x, want %x", again, want)
+	}
+	bad := mustHex(t, "2e0101c97c000f010d02aabb03c000020001020304")
+	if _, err := schema.Decode(bad, DecodeOptions{Context: ctx}); !IsCode(err, ErrTruncated) {
+		t.Fatalf("Decode with understated derived count = %v, want TRUNCATED", err)
 	}
 }

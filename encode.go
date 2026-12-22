@@ -833,6 +833,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					return false, err
 				}
 				if rule != nil {
+					if err := validateSequentialCountRuleField(rule, step, md); err != nil {
+						return false, err
+					}
 					n, ok := sequentialCountFieldOctets(f)
 					if !ok {
 						return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
@@ -853,6 +856,10 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					}
 					if err := validateScalarRange(f, uint64(derived)); err != nil {
 						return false, annotate(err, func(err *Error) { err.Field = step.Field })
+					}
+					if !sequentialCountFitsWidth(n, derived) {
+						return false, &Error{Code: ErrInvalidLength, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+							Message: fmt.Sprintf("derived count %d does not fit the %d-octet sequential count field", derived, n)}
 					}
 					e.writeUintCursor(uint64(derived), n)
 					e.captureLayoutField(step.Field, n)

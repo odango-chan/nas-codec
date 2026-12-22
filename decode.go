@@ -962,6 +962,9 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					return err
 				}
 				if rule != nil {
+					if err := validateSequentialCountRuleField(rule, step, md); err != nil {
+						return err
+					}
 					n, ok := sequentialCountFieldOctets(f)
 					if !ok {
 						return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),

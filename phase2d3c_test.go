@@ -95,6 +95,24 @@ func runP2D3CPositiveCases(t *testing.T, schema *Schema, cases []p2d3cPositiveCa
 	}
 }
 
+func TestSequentialCountFieldWidthOverflow(t *testing.T) {
+	if !sequentialCountFitsWidth(1, 0) || !sequentialCountFitsWidth(1, 255) {
+		t.Fatal("one-octet count did not accept 0 and 255")
+	}
+	if sequentialCountFitsWidth(1, 256) {
+		t.Fatal("one-octet count accepted 256")
+	}
+	if !sequentialCountFitsWidth(2, 65535) || sequentialCountFitsWidth(2, 65536) {
+		t.Fatal("two-octet count capacity check is wrong")
+	}
+	if !sequentialCountFitsWidth(8, 1<<62) {
+		t.Fatal("eight-octet count rejected a representable int")
+	}
+	if sequentialCountFitsWidth(1, -1) {
+		t.Fatal("negative count accepted")
+	}
+}
+
 func TestPhase2D3CLengthDerivationRoundTrip(t *testing.T) {
 	schema := loadPhase2D3CFixture(t)
 	gateTrue := map[string]bool{"p2d3c_gate": true, "p2d3c_items": false}

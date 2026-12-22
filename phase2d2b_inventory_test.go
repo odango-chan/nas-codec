@@ -441,7 +441,9 @@ func p2d2bEncodeBlockersTail(s *Schema, md protoreflect.MessageDescriptor, steps
 					if err != nil {
 						blockers = append(blockers, fmt.Sprintf("FIELD %s count rule: %v", step.Field, err))
 					} else if rule != nil {
-						if _, ok := sequentialCountFieldOctets(f); !ok {
+						if err := validateSequentialCountRuleField(rule, step, md); err != nil {
+							blockers = append(blockers, fmt.Sprintf("FIELD %s count rule: %v", step.Field, err))
+						} else if _, ok := sequentialCountFieldOctets(f); !ok {
 							blockers = append(blockers, fmt.Sprintf("FIELD %s sequential count width or MSB is not octet-aligned", step.Field))
 						}
 					} else {
