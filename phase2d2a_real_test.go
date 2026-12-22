@@ -3,12 +3,137 @@ package nascodec
 import (
 	"bytes"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/dynamicpb"
 )
+
+// TestPhase2D2AFormalConditionalBlockBindings checks the binding-to-block
+// mapping facts of the 35 formal element-layout rules that contain a
+// conditional block. Every block step must have at least one binding whose
+// message and field both target that block, and the formal registry must not
+// contain a conditional-block binding whose scope excludes one of the two
+// operations (otherwise the scope-aware block gate would change formal
+// behavior).
+func TestPhase2D2AFormalConditionalBlockBindings(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+
+	layoutRules := 0
+	blockSteps := 0
+	scopeCounts := map[int32]int{}
+	conditionalRuleIDs := map[string]bool{}
+	var blockIssues []string
+
+	for id, rule := range schema.rules {
+		if rule.Kind != ruleKindElementLayout || rule.ElementLayout == nil {
+			continue
+		}
+		hasBlock := false
+		var walk func(steps []LayoutStep)
+		walk = func(steps []LayoutStep) {
+			for _, step := range steps {
+				if step.Kind != layoutStepConditionalBlock {
+					if len(step.Steps) > 0 {
+						walk(step.Steps)
+					}
+					continue
+				}
+				hasBlock = true
+				blockSteps++
+				conditionRule, ok := schema.rules[step.ConditionRuleID]
+				if !ok || conditionRule.Kind != ruleKindConditional || conditionRule.Condition == nil {
+					blockIssues = append(blockIssues, id+"/"+step.ID+": condition rule is missing or not conditional")
+					continue
+				}
+				conditionalRuleIDs[conditionRule.ID] = true
+				md, err := schema.resolveMessage(rule.ElementLayout.ElementMessage)
+				if err != nil {
+					blockIssues = append(blockIssues, id+"/"+step.ID+": element message does not resolve")
+					continue
+				}
+				targets := layoutBlockTargetFields(step, md)
+				matched := false
+				for _, binding := range conditionRule.Condition.Bindings {
+					if binding.Field.Message != "" && binding.Field.Message != rule.ElementLayout.ElementMessage {
+						continue
+					}
+					if binding.Field.Field == "" || !targets[binding.Field.Field] {
+						continue
+					}
+					matched = true
+					scopeCounts[binding.Scope]++
+					if binding.Scope != conditionScopeBoth {
+						blockIssues = append(blockIssues, id+"/"+step.ID+": matching binding "+binding.Field.Field+" has scope "+describeConditionScope(binding.Scope))
+					}
+				}
+				if !matched {
+					blockIssues = append(blockIssues, id+"/"+step.ID+": no binding matches the block fields")
+				}
+				if len(step.Steps) > 0 {
+					walk(step.Steps)
+				}
+			}
+		}
+		walk(rule.ElementLayout.Steps)
+		if hasBlock {
+			layoutRules++
+		}
+	}
+
+	if layoutRules != 35 {
+		t.Errorf("layout rules containing a conditional block = %d, want 35", layoutRules)
+	}
+	if blockSteps != 64 {
+		t.Errorf("conditional-block steps = %d, want 64", blockSteps)
+	}
+	if len(blockIssues) != 0 {
+		sort.Strings(blockIssues)
+		for _, issue := range blockIssues {
+			t.Error(issue)
+		}
+	}
+
+	single, multi := 0, 0
+	ids := make([]string, 0, len(conditionalRuleIDs))
+	for id := range conditionalRuleIDs {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		if n := len(schema.rules[id].Condition.Bindings); n == 1 {
+			single++
+		} else {
+			multi++
+		}
+	}
+	if len(ids) != 56 {
+		t.Errorf("distinct conditional rules used by conditional blocks = %d, want 56", len(ids))
+	}
+	t.Logf("formal conditional blocks: %d layout rules, %d block steps, %d distinct conditional rules (%d single-binding, %d multi-binding), matching binding scopes %v",
+		layoutRules, blockSteps, len(ids), single, multi, scopeCounts)
+	if scopeCounts[conditionScopeDecode] != 0 || scopeCounts[conditionScopeEncode] != 0 {
+		t.Errorf("formal conditional-block matching bindings include non-BOTH scopes: %v", scopeCounts)
+	}
+}
+
+func describeConditionScope(scope int32) string {
+	switch scope {
+	case conditionScopeEncode:
+		return "ENCODE"
+	case conditionScopeDecode:
+		return "DECODE"
+	case conditionScopeBoth:
+		return "BOTH"
+	default:
+		return "UNKNOWN"
+	}
+}
 
 // TestPhase2D2AFormalDescriptorConsistencyFacts validates the two consistency
 // rules embedded in the real ca-schemas DescriptorSet, not a synthetic fixture.

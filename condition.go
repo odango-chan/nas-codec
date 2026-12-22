@@ -107,25 +107,32 @@ func (s *Schema) evaluateConditionForOperation(f *Field, msg protoreflect.Messag
 }
 
 // evaluateRuleForBlock evaluates a conditional rule that gates a layout block.
-// A single-binding rule is evaluated through its only binding. When a rule has
-// several bindings, the block's own field steps identify the applicable
-// bindings by the same message+field rule as a field condition; the block is
-// gated when at least one applicable binding is true. A block that cannot be
-// mapped to any binding fails closed instead of using a binding for an
-// unrelated field.
-func (s *Schema) evaluateRuleForBlock(rule *Rule, step LayoutStep, msg protoreflect.Message, ctx *evalContext) (bool, error) {
+//
+// A conditional block is governed by the rule's bindings whose target message
+// and field are both part of the block: the binding's message must be the
+// block's element message (an empty message is contextual) and the binding's
+// field must be one of the fields that the block lays out. The same target
+// match is used whether the rule has one binding or several. A binding only
+// applies to the current operation when its scope covers that operation.
+//
+// The block is selected when at least one applicable binding is true. Bindings
+// that do not target the block, and bindings whose scope does not cover the
+// current operation, are not evaluated at all. If the block has no matching
+// binding, or every matching binding is out of scope for the current operation,
+// the engine cannot decide whether the block is present and fails closed; it
+// never falls back to another binding, evaluates an inapplicable binding, or
+// guesses a block presence.
+func (s *Schema) evaluateRuleForBlock(rule *Rule, step LayoutStep, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, error) {
 	if rule == nil || rule.Condition == nil {
 		return true, nil
-	}
-	if len(rule.Condition.Bindings) == 1 {
-		return s.evaluateExpression(rule.Condition.Bindings[0].Expr, msg, ctx)
 	}
 	targets := layoutBlockTargetFields(step, msg.Descriptor())
 	if len(targets) == 0 {
 		return false, &Error{Code: ErrUnsupportedRule, RuleID: rule.ID, Offset: -1,
-			Message: "conditional block rule with several bindings has no target field in the block"}
+			Message: "conditional block rule has no target field in the block"}
 	}
-	matched := false
+	targetMatched := false
+	applicable := false
 	for _, binding := range rule.Condition.Bindings {
 		if binding.Field.Message != "" && binding.Field.Message != string(msg.Descriptor().FullName()) {
 			continue
@@ -133,7 +140,11 @@ func (s *Schema) evaluateRuleForBlock(rule *Rule, step LayoutStep, msg protorefl
 		if binding.Field.Field == "" || !targets[binding.Field.Field] {
 			continue
 		}
-		matched = true
+		targetMatched = true
+		if !scopeIncludes(binding.Scope, decode) {
+			continue
+		}
+		applicable = true
 		ok, err := s.evaluateExpression(binding.Expr, msg, ctx)
 		if err != nil {
 			return false, err
@@ -142,9 +153,13 @@ func (s *Schema) evaluateRuleForBlock(rule *Rule, step LayoutStep, msg protorefl
 			return true, nil
 		}
 	}
-	if !matched {
+	if !targetMatched {
 		return false, &Error{Code: ErrUnsupportedRule, RuleID: rule.ID, Offset: -1,
 			Message: "conditional block rule has no binding for the fields inside the block"}
+	}
+	if !applicable {
+		return false, &Error{Code: ErrUnsupportedRule, RuleID: rule.ID, Offset: -1,
+			Message: "conditional block rule has no binding whose scope covers this operation"}
 	}
 	return false, nil
 }

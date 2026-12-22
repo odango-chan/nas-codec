@@ -183,8 +183,14 @@ must agree:
 - Fields without a conditional rule are not evaluated by this check, so
   unconditional field behavior is unchanged.
 - A conditional block in an element layout uses the same message+field binding
-  selection; a block of a multi-binding rule is gated by the bindings whose
-  target fields occur in that block.
+  selection whether the rule has one binding or several: a binding applies to
+  the block only when its message is the block's element message (or is
+  contextual) and its field occurs in the block. A binding whose scope does not
+  cover the current operation is not evaluated. The block is selected when at
+  least one applicable binding is true. A block with no matching binding, or
+  with no matching binding in scope for the current operation, fails closed
+  with `UNSUPPORTED_RULE`; the engine never falls back to an unrelated binding
+  or guesses the block presence.
 
 ## Consistency rules
 
@@ -269,6 +275,9 @@ The exact coverage of the full 833-rule v5 registry is recorded in
 | Phase 2-D.2-A synthetic fixture source | [`testdata/schema/phase2d2a.proto`](../testdata/schema/phase2d2a.proto) (original, synthetic, non-normative; registry v5) |
 | Phase 2-D.2-A synthetic fixture descriptor | [`testdata/schema/phase2d2a.descriptor.pb`](../testdata/schema/phase2d2a.descriptor.pb) |
 | Phase 2-D.2-A fixture generator | [`scripts/gen-phase2d2a-fixture.sh`](../scripts/gen-phase2d2a-fixture.sh) |
+| Phase 2-D.2-A conditional-block fixture source | [`testdata/schema/phase2d2a_blocks.proto`](../testdata/schema/phase2d2a_blocks.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-A conditional-block fixture descriptor | [`testdata/schema/phase2d2a_blocks.descriptor.pb`](../testdata/schema/phase2d2a_blocks.descriptor.pb) |
+| Phase 2-D.2-A conditional-block fixture generator | [`scripts/gen-phase2d2a-blocks-fixture.sh`](../scripts/gen-phase2d2a-blocks-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
 | NewNAS common enum dependency | [`examples/newnas/schema/nas_newnas_common.proto`](../examples/newnas/schema/nas_newnas_common.proto) |
 | NewNAS source-fixture rule subset | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), source registry generation 6 (8 of 496 rules; unsupported by the engine) |

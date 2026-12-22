@@ -873,7 +873,7 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 			if err := s.checkRuleExecutable(rule); err != nil {
 				return nil, err
 			}
-			ok, err := s.evaluateRuleForBlock(rule, step, msg, ctx)
+			ok, err := s.evaluateRuleForBlock(rule, step, msg, ctx, false)
 			if err != nil {
 				return nil, err
 			}

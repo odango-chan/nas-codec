@@ -47,10 +47,16 @@ the field is present or absent:
   zero elements still passes.
 - Fields without a conditional rule are untouched by this walk; unconditional
   field behavior is unchanged.
-- For a conditional block in an element layout, a multi-binding conditional
-  rule is now resolved through the message+field bindings of the fields
-  contained in the block. Previously a block using a multi-binding rule failed
-  even though a valid binding existed.
+- For a conditional block in an element layout, single-binding and
+  multi-binding rules use the same target matching: a binding applies to the
+  block only when its message is the block's element message (or is
+  contextual) and its field occurs in the block, and it applies to the current
+  operation only when its scope covers that operation. A binding that does not
+  meet both conditions is not evaluated. The block is selected when at least
+  one applicable binding is true. A block with no matching binding, or no
+  matching binding in scope for the current operation, fails closed with
+  `UNSUPPORTED_RULE`; the engine never evaluates an inapplicable binding,
+  falls back to an unrelated binding, or guesses the block presence.
 
 The change is generic. There is no switch on a NAS message type, IE name or
 field name.
@@ -158,6 +164,20 @@ non-normative) with descriptor
 - Load rejection of malformed consistency payloads, references, list fields,
   discriminators and value sets.
 
+`phase2d2a_blocks_test.go` and the original synthetic fixture
+`testdata/schema/phase2d2a_blocks.proto` cover conditional-block binding
+selection in element layouts:
+
+- a single Decode-only binding, single Encode-only binding and single BOTH
+  binding;
+- a multi-binding rule whose bindings have different scopes, proving that
+  only the binding in scope for the current operation is evaluated;
+- a binding whose field is not inside the block and a binding whose message is
+  not the block's element message, both failing closed before the expression
+  is evaluated;
+- the correct fail-closed behavior when no matching binding is in scope for the
+  current operation.
+
 `phase2d2a_ranges_test.go` mutates the synthetic discriminator's protobuf type
 and declared bounds to cover signed negative values with only `value_max`,
 signed negative values with `value_min`, signed positive bounds, int32, uint32
@@ -180,6 +200,12 @@ checked in the same signed/unsigned domain.
   obtained by encoding the formal header and mandatory part without the tree
   validator, so the public decoder receives a real wire message and reports
   the pairing violation itself.
+- it checks the conditional-block binding facts of the formal descriptor: 35
+  element-layout rules contain 64 `CONDITIONAL_BLOCK` steps referencing 56
+  distinct conditional rules (41 single-binding, 15 multi-binding). Every
+  block step has at least one binding whose message and field target that
+  block, and every matching formal binding has scope `BOTH` (84 matching
+  bindings). No formal conditional-block rule is affected by the scope filter.
 
 Full wire round-trip of `PayloadContainer` remains gated by pre-existing
 layout limitations (conditional-block encoding and message-typed layout field
@@ -221,3 +247,34 @@ registry is classified as:
   callers of schemas with absent conditional fields: Encode/Decode now require
   the caller context decision and report `MISSING_MANDATORY` when a true
   condition has no field.
+
+## 7. Conditional-block binding-scope follow-up
+
+The formal ca-schemas DescriptorSet used for these checks is the external
+descriptor with SHA-256
+`0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`
+(1,241,029 bytes). It was not modified. All commands were run locally from the
+PR branch with `GOWORK=off` and
+`NAS_CODEC_FULL_DESCRIPTOR` pointing at that descriptor; the repository CI
+workflow does not provision the external descriptor and therefore does not
+report a full-descriptor Load as executed.
+
+| Command | Result |
+|---|---|
+| `go test -count=1 -run '^TestFullDescriptor' -v .` | PASS (`TestFullDescriptorLoadFromEnvironment`, `TestFullDescriptorAuthenticationRequestSpotCheck`) |
+| `go test -count=1 -run '^TestPhase2C' -v .` | PASS |
+| `go test -count=1 -run '^TestPhase2D1' -v .` | PASS |
+| `go test -count=1 -run '^TestPhase2D2AFormal' -v .` | PASS |
+| `go test -count=1 -run '^TestPhase2D2AConditionalBlockBindingScope$' -v .` | PASS |
+| `go test -count=1 ./...` (with descriptor) | PASS |
+| `go test -count=1 -race ./...` (with descriptor) | PASS |
+| `go test -count=1 ./...` and `go test -count=1 -race ./...` (without descriptor) | PASS |
+| `go vet ./...` | PASS |
+
+`TestPhase2D2AFormalConditionalBlockBindings` records the formal facts: 35
+element-layout rules contain 64 `CONDITIONAL_BLOCK` steps referencing 56
+distinct conditional rules (41 single-binding and 15 multi-binding); every
+block step has at least one binding whose message and field target the block;
+all 84 matching bindings have scope `BOTH`. No formal conditional-block rule is
+affected by the scope filter. The new synthetic fixture and tests cover the
+latent cases that the formal descriptor does not contain.
