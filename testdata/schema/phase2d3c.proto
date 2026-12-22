@@ -526,6 +526,45 @@ option (nascodec.v1.nas_file) = {
       steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
     }
   }
+
+  rules {
+    id: "R-P2D3C-INCLUSIVE-LENGTH"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "The named length includes the length field itself."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field { message: "nascodec.test.p2d3c.v1.P2D3CInclusive" field: "length" }
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d3c.v1.P2D3CInclusive" field: "payload" }
+      includes_length_field_itself: true
+    }
+  }
+
+  rules {
+    id: "R-P2D3C-INCLUSIVE-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-C fixture, not a specification"
+    summary: "A named length that includes its own octet."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3c.v1.P2D3CInclusive"
+      steps {
+        id: "length"
+        kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        field: "length"
+        length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+        length_derivation_rule_id: "R-P2D3C-INCLUSIVE-LENGTH"
+      }
+      steps {
+        id: "payload"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "payload"
+        length_from_field: "length"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
 };
 
 enum P2D3CEpd {
@@ -548,7 +587,7 @@ message P2D3CMessage {
     direction: "UE to network"
     significance: "dual"
     mandatory_ie_count: 4
-    optional_ie_count: 12
+    optional_ie_count: 13
     schema_version: "1.0.0"
     field_number_policy: "field numbers are a stable ABI namespace"
     mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
@@ -733,6 +772,18 @@ message P2D3CMessage {
   P2D3CRep64 rep64_ie = 16 [(nascodec.v1.nas) = {
     encoding_order: 16
     iei: 0x7C
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3CInclusive inclusive_ie = 17 [(nascodec.v1.nas) = {
+    encoding_order: 17
+    iei: 0x7D
     iei_width_bits: 8
     format: NAS_IE_FORMAT_TLV
     category: NAS_IE_CATEGORY_TYPE_4
@@ -1070,5 +1121,25 @@ message P2D3CRep64 {
     bit_width: 64
     presence: NAS_IE_PRESENCE_MANDATORY
     repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+  }];
+}
+
+message P2D3CInclusive {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3C-INCLUSIVE-LAYOUT" };
+  uint32 length = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3C-INCLUSIVE-LENGTH"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes payload = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
   }];
 }

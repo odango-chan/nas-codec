@@ -149,6 +149,62 @@ func TestPhase2D3CFormalPayloadContainerMultiplePayloads(t *testing.T) {
 	}
 }
 
+// TestPhase2D3CFormalPayloadContainerMultiplePayloadsZeroOptionalIE is the
+// zero-count regression for the count delimiter: number_of_optional_ies is an
+// implicit-presence proto3 scalar, so a legal encoded value of 0 must be
+// readable even though proto presence reports the field as absent.
+func TestPhase2D3CFormalPayloadContainerMultiplePayloadsZeroOptionalIE(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
+	}
+
+	_, msg := p2d2bFormalMessage(t, schema, "ca.protocol.nas.v1.DlNasTransport")
+	containerType := p2d2bFormalChild(t, msg, "payload_container_type")
+	p2d2bSetEnum(t, containerType, "payload_container_type_value", 15)
+	container := p2d2bFormalChild(t, msg, "payload_container")
+	multiple := p2d2bFormalChild(t, container, "multiple_payloads")
+	entries := multiple.Mutable(multiple.Descriptor().Fields().ByName("entries")).List()
+	entry := dynamicpb.NewMessage(multiple.Descriptor().Fields().ByName("entries").Message())
+	p2d2bSetEnum(t, entry, "payload_container_type", 1)
+	p2d2bSetBytes(t, entry, "payload_container_entry_contents", []byte{0xAA, 0xBB})
+	entries.Append(protoreflect.ValueOfMessage(entry))
+	ctx := map[string]bool{"payload_container_contains_uplink_payload_not_forwarded": false}
+
+	wire, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("Encode: %v", err)
+	}
+	want := mustHex(t, "7e00680f000601000301aabb")
+	if !bytes.Equal(wire, want) {
+		t.Fatalf("Encode wire = %x, want %x", wire, want)
+	}
+	decoded, err := schema.Decode(wire, DecodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	gotContainer := p2d2bFormalChild(t, decoded.Message.ProtoReflect(), "payload_container")
+	gotMultiple := p2d2bFormalChild(t, gotContainer, "multiple_payloads")
+	gotEntries := gotMultiple.Get(gotMultiple.Descriptor().Fields().ByName("entries")).List()
+	if gotEntries.Len() != 1 {
+		t.Fatalf("decoded entries = %d, want 1", gotEntries.Len())
+	}
+	gotEntry := gotEntries.Get(0).Message()
+	if optional := gotEntry.Get(gotEntry.Descriptor().Fields().ByName("optional_ies")).List(); optional.Len() != 0 {
+		t.Fatalf("decoded optional IEs = %d, want 0", optional.Len())
+	}
+	if got := gotEntry.Get(gotEntry.Descriptor().Fields().ByName("payload_container_entry_contents")).Bytes(); !bytes.Equal(got, []byte{0xAA, 0xBB}) {
+		t.Errorf("entry contents = %x, want aabb", got)
+	}
+	again, err := schema.Encode(decoded.Message, EncodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("re-Encode: %v", err)
+	}
+	if !bytes.Equal(again, want) {
+		t.Fatalf("Decode->Encode wire = %x, want %x", again, want)
+	}
+}
+
 func TestPhase2D3CFormalExtCagAdditionalInfo(t *testing.T) {
 	schema := loadExternalFullDescriptor(t)
 	if schema == nil {

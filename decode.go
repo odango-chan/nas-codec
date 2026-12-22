@@ -564,7 +564,7 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				if cfd == nil {
 					return newError(ErrInvalidDescriptor, "count source field %q does not exist in %s", f.Meta.CountSourceField, md.FullName())
 				}
-				if !fieldIsPresent(msg, cfd) {
+				if !countSourceFieldAvailable(msg, cfd) {
 					return &Error{Code: ErrMissingMandatory, Offset: dec.cursor, MessageTy: string(md.FullName()),
 						Field: string(cfd.Name()), Message: "repeated list count field is missing"}
 				}
@@ -1088,7 +1088,15 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					return &Error{Code: ErrInvalidLength, Offset: startCursor, MessageTy: string(md.FullName()), Field: step.Field,
 						Message: "named length value is too large"}
 				}
-				if err := d.addNamedLength(measure.measuredField.Field, int(l)); err != nil {
+				namedValue := l
+				if measure.includesSelf {
+					if l < uint64(width) {
+						return &Error{Code: ErrInvalidLength, Offset: startCursor, MessageTy: string(md.FullName()), Field: step.Field,
+							Message: "inclusive named length is smaller than the length field itself"}
+					}
+					namedValue = l - uint64(width)
+				}
+				if err := d.addNamedLength(measure.measuredField.Field, int(namedValue)); err != nil {
 					return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 				}
 			default:
@@ -1331,7 +1339,7 @@ func (s *Schema) decodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 				return &Error{Code: ErrInvalidDescriptor, MessageTy: string(md.FullName()),
 					Message: "count rule count field does not exist"}
 			}
-			if !fieldIsPresent(msg, cfd) {
+			if !countSourceFieldAvailable(msg, cfd) {
 				return &Error{Code: ErrMissingMandatory, Offset: d.cursor, MessageTy: string(md.FullName()), Field: string(cfd.Name()),
 					Message: "element count field is missing before the repeated list"}
 			}
@@ -1538,9 +1546,6 @@ func (s *Schema) resolveListLength(ref FieldRef, msg protoreflect.Message, ctx *
 			return 0, &Error{Code: ErrUnsupportedRule, RuleID: id, Field: ref.Field, MessageTy: ref.Message, Offset: -1,
 				Message: "count rule list field message is not present in the active scope"}
 		}
-		if !present {
-			return 0, nil
-		}
 		fd := md.Fields().ByName(protoreflect.Name(ref.Field))
 		if fd == nil || !fd.IsList() {
 			id := ""
@@ -1549,6 +1554,9 @@ func (s *Schema) resolveListLength(ref FieldRef, msg protoreflect.Message, ctx *
 			}
 			return 0, &Error{Code: ErrUnsupportedRule, RuleID: id, Field: ref.Field, MessageTy: ref.Message, Offset: -1,
 				Message: "count rule list field in another message does not exist or is not repeated"}
+		}
+		if !present {
+			return 0, nil
 		}
 		target = instance
 	}

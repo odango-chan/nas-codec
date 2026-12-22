@@ -114,6 +114,12 @@ func (s *Schema) decodeLayoutFixedBytesField(step LayoutStep, f *Field, md proto
 			e.Field = step.Field
 		})
 	}
+	if err := validateValueOctets(f, n); err != nil {
+		return annotate(err, func(e *Error) {
+			e.MessageTy = string(md.FullName())
+			e.Field = step.Field
+		})
+	}
 	if lengths, ok := d.consumeNamedLength(step.Field); ok {
 		if lengths != n {
 			return &Error{Code: ErrInvalidLength, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),

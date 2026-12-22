@@ -173,7 +173,22 @@ func (s *Schema) recordDerivedLengthScalar(step LayoutStep, f *Field, md protore
 			return &Error{Code: ErrInvalidLength, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
 				Message: "named length value is too large"}
 		}
-		if err := d.addNamedLength(measure.measuredField.Field, int(value)); err != nil {
+		namedValue := value
+		if measure.includesSelf {
+			span, err := layoutScalarEncodedOctets(f)
+			if err != nil {
+				return annotate(err, func(err *Error) {
+					err.Field = step.Field
+					err.MessageTy = string(md.FullName())
+				})
+			}
+			if value < uint64(span) {
+				return &Error{Code: ErrInvalidLength, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+					Message: "inclusive named length is smaller than the length field itself"}
+			}
+			namedValue = value - uint64(span)
+		}
+		if err := d.addNamedLength(measure.measuredField.Field, int(namedValue)); err != nil {
 			return annotate(err, func(err *Error) {
 				err.Field = step.Field
 				err.MessageTy = string(md.FullName())

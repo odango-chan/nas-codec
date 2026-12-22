@@ -272,6 +272,15 @@ func TestPhase2D3CLengthDerivationRoundTrip(t *testing.T) {
 			},
 			wantWire: "7a0000c17c1001020304050607081112131415161718",
 		},
+		{
+			name: "named length includes the length field itself",
+			build: func(t *testing.T, msg protoreflect.Message) {
+				inclusive := p2d3cChild(t, msg, "inclusive_ie")
+				p2d2bSetUint(t, inclusive, "length", 0x7F)
+				p2d2bSetBytes(t, inclusive, "payload", []byte{0xAA, 0xBB})
+			},
+			wantWire: "7a0000c17d0303aabb",
+		},
 	})
 }
 

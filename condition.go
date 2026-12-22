@@ -569,6 +569,20 @@ func fieldIsPresent(msg protoreflect.Message, fd protoreflect.FieldDescriptor) b
 	return implicitScalarNonZero(msg.Get(fd), fd)
 }
 
+// countSourceFieldAvailable reports whether a count/source field can be read.
+// An implicit-presence proto3 scalar always has a value (its default is zero),
+// and zero is a valid element count. Requiring proto presence for such a field
+// would reject legal zero-count layouts whose count field is written as 0.
+func countSourceFieldAvailable(msg protoreflect.Message, fd protoreflect.FieldDescriptor) bool {
+	if fd.IsList() || fd.IsMap() {
+		return fieldIsPresent(msg, fd)
+	}
+	if fd.HasPresence() || fd.Kind() == protoreflect.MessageKind || fd.Kind() == protoreflect.GroupKind {
+		return msg.Has(fd)
+	}
+	return true
+}
+
 // implicitScalarNonZero reports whether an implicit-presence scalar carries a
 // non-default value.
 func implicitScalarNonZero(v protoreflect.Value, fd protoreflect.FieldDescriptor) bool {

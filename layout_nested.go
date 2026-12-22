@@ -433,7 +433,7 @@ func (s *Schema) repeatedLayoutCountForEncode(step LayoutStep, f *Field, md prot
 		if cfd == nil {
 			return 0, false, nil, newError(ErrInvalidDescriptor, "count source field %q does not exist in %s", f.Meta.CountSourceField, md.FullName())
 		}
-		if !fieldIsPresent(msg, cfd) && cfd.HasPresence() {
+		if !countSourceFieldAvailable(msg, cfd) {
 			return 0, false, nil, &Error{Code: ErrMissingMandatory, Field: string(cfd.Name()), Offset: -1,
 				MessageTy: string(md.FullName()), Message: "repeated field count source field is absent"}
 		}
@@ -472,7 +472,7 @@ func (s *Schema) repeatedLayoutCountForDecode(step LayoutStep, f *Field, md prot
 		return 0, false, nil, &Error{Code: ErrInvalidDescriptor, Field: cf.Field, Offset: -1,
 			Message: "count source field does not exist"}
 	}
-	if !fieldIsPresent(msg, cfd) {
+	if !countSourceFieldAvailable(msg, cfd) {
 		return 0, false, nil, &Error{Code: ErrMissingMandatory, Field: string(cfd.Name()), Offset: -1,
 			MessageTy: string(md.FullName()), Message: "repeated field count field is missing before the repeated list"}
 	}

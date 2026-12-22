@@ -222,7 +222,15 @@ func (s *Schema) finalizeLayoutLengths(e *layoutEncoder, md protoreflect.Message
 			measured := captures[0]
 			if p.includesSelf {
 				if p.atBits {
-					measured += (p.bitWidth + 7) / 8
+					span, err := layoutScalarEncodedOctets(p.field)
+					if err != nil {
+						return annotate(err, func(err *Error) {
+							err.Field = string(p.field.Desc.Name())
+							err.Offset = -1
+							err.MessageTy = string(md.FullName())
+						})
+					}
+					measured += span
 				} else {
 					measured += p.byteWidth
 				}
