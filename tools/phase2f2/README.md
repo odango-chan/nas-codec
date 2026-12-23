@@ -1,4 +1,6 @@
-# Phase 2-F.2 explicit presence replay
+# Phase 2-F.2 historical explicit-presence replay
+
+> Historical experiment note: this replay predates the 2026-12-23 Owner decision that removes the public Parse/Validate API. The driver now reports only Decode/Encode behavior; no standalone semantic-validation result is produced.
 
 This tool runs the external Phase 2-E corpus against two code revisions and two
 separately supplied descriptors:
@@ -45,10 +47,10 @@ python tools/phase2f2/replay.py \
 ## Outputs
 
 - `a.jsonl`, `b.jsonl`, `c.jsonl` (and `d.jsonl` when requested): strict
-  Decode/Encode status, first error code/field/rule/message type, Parse and
-  Validate outcome for every row.
+  Decode/Encode status, first error code/field/rule/message type and encoded
+  bytes when Encode succeeds.
 - `comparison.csv`: per-row A/B/C values, including first error fields and rules.
-- `summary.json`: raw, empty and de-duplicated group counts plus A→B, B→C and
+- `summary.json`: raw, empty and deduplicated group counts plus A→B, B→C and
   A→C transition statistics (failure/success changes, error-code and rule
   changes, target-field MISSING_MANDATORY fixes and subsequent errors).
 - A target fix is counted only when the old descriptor produced
