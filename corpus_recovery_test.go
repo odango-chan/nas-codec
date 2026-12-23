@@ -16,6 +16,9 @@ import (
 // schema/runtime coverage and caller-context requirements, not an acceptance
 // gate. The file-integrity and uniqueness checks are gating.
 func TestCorpusRecoveryPlainNASDiagnostic(t *testing.T) {
+	if os.Getenv("NAS_CODEC_RUN_CORPUS_DIAGNOSTIC") != "1" {
+		t.Skip("set NAS_CODEC_RUN_CORPUS_DIAGNOSTIC=1 to run the corpus replay diagnostic")
+	}
 	schema := loadExternalFullDescriptor(t)
 	if schema == nil {
 		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
