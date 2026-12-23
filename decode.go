@@ -1738,12 +1738,24 @@ func annotate(err error, fn func(*Error)) error {
 		before := *e
 		fn(e)
 		// Preserve the most specific location supplied by the inner operation.
-		if before.Field != "" { e.Field = before.Field }
-		if before.RuleID != "" { e.RuleID = before.RuleID }
-		if before.RuleKind != "" { e.RuleKind = before.RuleKind }
-		if before.MessageTy != "" { e.MessageTy = before.MessageTy }
-		if before.ContextKey != "" { e.ContextKey = before.ContextKey }
-		if before.Offset >= 0 { e.Offset = before.Offset }
+		if before.Field != "" {
+			e.Field = before.Field
+		}
+		if before.RuleID != "" {
+			e.RuleID = before.RuleID
+		}
+		if before.RuleKind != "" {
+			e.RuleKind = before.RuleKind
+		}
+		if before.MessageTy != "" {
+			e.MessageTy = before.MessageTy
+		}
+		if before.ContextKey != "" {
+			e.ContextKey = before.ContextKey
+		}
+		if before.Offset >= 0 {
+			e.Offset = before.Offset
+		}
 	}
 	return err
 }
