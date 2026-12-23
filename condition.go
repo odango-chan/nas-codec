@@ -938,6 +938,26 @@ func (s *Schema) fieldConditionHandledBySelfReferentialBlock(f *Field, decode bo
 	return false
 }
 
+func conditionUsesExternalContext(expr *ConditionExpr) bool {
+	if expr == nil {
+		return false
+	}
+	if expr.Operand != nil {
+		return expr.Operand.Kind == operandKindContextFlag
+	}
+	for _, child := range expr.AllOf {
+		if conditionUsesExternalContext(child) {
+			return true
+		}
+	}
+	for _, child := range expr.AnyOf {
+		if conditionUsesExternalContext(child) {
+			return true
+		}
+	}
+	return expr.Not != nil && conditionUsesExternalContext(expr.Not)
+}
+
 func (s *Schema) fieldConditionHasConditionalBlock(f *Field, decode bool) bool {
 	if f == nil || f.Condition == nil || f.Desc == nil {
 		return false
