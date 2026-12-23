@@ -7,11 +7,10 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// EncodeOptions controls a NAS wire encode.
+// EncodeOptions supplies decisions needed only when a conditional NAS wire
+// layout cannot be determined from the current message and its descriptor.
+// It is not a facility for supplying procedure, session or network state.
 type EncodeOptions struct {
-	// Context carries the caller-supplied decisions declared by
-	// EXECUTABLE_WITH_CONTEXT rules. A present IE whose inclusion rule needs a
-	// key the caller did not supply fails with ErrMissingContext.
 	Context map[string]bool
 }
 
