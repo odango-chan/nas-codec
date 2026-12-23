@@ -908,6 +908,15 @@ func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, c
 	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
 		return false, nil
 	}
+	// A field cannot be used to decide whether its own bytes should be read
+	// before those bytes have been decoded. Let the enclosing layout's
+	// self-referential block handling decode the candidate block, then evaluate
+	// the condition against the populated message.
+	if binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode); ok &&
+		scopeIncludes(binding.Scope, decode) &&
+		conditionExprReadsTarget(binding.Expr, map[string]bool{string(f.Desc.Name()): true}, msg.Descriptor()) {
+		return false, nil
+	}
 	applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
 	if err != nil {
 		return false, err
