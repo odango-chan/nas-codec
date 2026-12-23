@@ -1114,6 +1114,9 @@ func (s *Schema) fieldConditionAffectsWireLayout(f *Field) bool {
 }
 
 func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalContext, decode, present bool) (bool, bool, error) {
+	if f.Condition != nil && f.Condition.Readiness == readinessSemanticOnly {
+		return true, present, nil
+	}
 	b, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
 	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == advisory || b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {
 		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
