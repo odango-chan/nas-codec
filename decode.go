@@ -197,10 +197,10 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 	}
 
 	return &parseSession{
-		ctx:     ctx,
-		mt:      mt,
-		msg:     msg,
-		wire:   append([]byte(nil), nas...),
+		ctx:  ctx,
+		mt:   mt,
+		msg:  msg,
+		wire: append([]byte(nil), nas...),
 	}, nil
 }
 
