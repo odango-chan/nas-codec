@@ -1075,19 +1075,19 @@ func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalC
 	}
 	if ok && scopeIncludes(b.Scope, decode) {
 		if s.fieldConditionAffectsWireLayout(f) {
-		applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
-		if err != nil || !applies {
-			return applies, satisfied, err
+			applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
+			if err != nil || !applies {
+				return applies, satisfied, err
+			}
+			// A proto3 implicit-presence scalar always has a wire value, including
+			// its default zero. That value satisfies a true layout condition, but
+			// the default zero alone does not mean the caller explicitly supplied
+			// a field when the condition is false.
+			if satisfied && implicitScalarValueAvailable(f.Desc) {
+				present = true
+			}
+			return true, satisfied, nil
 		}
-		// A proto3 implicit-presence scalar always has a wire value, including
-		// its default zero. That value satisfies a true layout condition, but
-		// the default zero alone does not mean the caller explicitly supplied
-		// a field when the condition is false.
-		if satisfied && implicitScalarValueAvailable(f.Desc) {
-			present = true
-		}
-		return true, satisfied, nil
-	}
 		satisfied, known, err := s.evaluatePresenceExpression(b.Expr, msg, ctx)
 		if err != nil {
 			return true, false, err
