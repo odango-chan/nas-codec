@@ -48,7 +48,13 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 	}
 	defer sess.close()
 
-	if err := s.validateMessageConditions(sess.mt, sess.msg, sess.ctx, true); err != nil {
+	validate := hooks.validate
+	if validate == nil {
+		validate = func(mt *MessageType, msg protoreflect.Message, ctx *evalContext) error {
+			return s.validateMessageConditions(mt, msg, ctx, true)
+		}
+	}
+	if err := validate(sess.mt, sess.msg, sess.ctx); err != nil {
 		return nil, err
 	}
 
@@ -71,7 +77,7 @@ type parseSession struct {
 	mt      *MessageType
 	msg     protoreflect.Message
 	wire    []byte
-	}
+}
 
 func (p *parseSession) close() {
 	if p != nil && p.ctx != nil {
