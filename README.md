@@ -8,16 +8,18 @@ The only protocol model it uses is a Protocol Buffers `FileDescriptorSet` that
 the caller supplies and that carries NAS wire metadata in the typed custom
 options declared by this repository's public contract.
 
-The engine is generic: message dispatch, information-element framing, bit
-layout, conditional presence, counts and derived lengths are all interpreted
-from descriptor metadata. Adding a message or information element that conforms
-to the contract does not require message-specific Go code.
+The engine is message-generic within 5GS NAS: message dispatch, information-element
+framing, bit layout, conditional presence, counts and derived lengths are
+interpreted from descriptor metadata. Adding a NAS message or information
+element that conforms to the NAS contract does not require message-specific Go
+code. This repository does not define a cross-protocol DSL or claim that NAS
+metadata is reusable unchanged for PFCP, NGAP or other protocols.
 
 - Module: `github.com/odango-chan/nas-codec`
 - License: [0BSD](LICENSE)
 - Public contract: [`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
 - Rule registry: **v7 only** (the engine rejects v1 and unknown generations with `UNSUPPORTED_REGISTRY_VERSION`).
-- Phase 2-B Loader report: [phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md)
+- Historical Phase 2-B Loader report: [phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md) (its v5 label is historical; current main is Registry v7).
 - Phase 2-C generic wire report: [phase2c-generic-wire.md](docs/phase2c-generic-wire.md)
 - Phase 2-D.1 LENGTH_WIDTH / cross-message report: [phase2d1-length-width-crossref.md](docs/phase2d1-length-width-crossref.md)
 - Phase 2-D.2-A conditional presence / consistency report: [phase2d2a-conditional-presence-consistency.md](docs/phase2d2a-conditional-presence-consistency.md)
@@ -28,7 +30,7 @@ to the contract does not require message-specific Go code.
 - Round 5 alternate-IEI report: [phase2d3-round5-alternate-iei.md](docs/phase2d3-round5-alternate-iei.md)
 - Round 6 shared-discriminator-octet report: [phase2d3-round6-shared-discriminator-octet.md](docs/phase2d3-round6-shared-discriminator-octet.md)
 - Phase 2-F.1 Parse / Validate report: [phase2f1-parse-validation-report.md](docs/phase2f1-parse-validation-report.md)
-- Status: migrated, tested, not released. See [PROVENANCE.md](PROVENANCE.md).
+- Status: migrated and tested; not released. R1/R2 API simplification is tracked by [Issue #19](https://github.com/odango-chan/nas-codec/issues/19) and [Issue #20](https://github.com/odango-chan/nas-codec/issues/20). See [PROVENANCE.md](PROVENANCE.md).
 - Round 1 report: [full-schema-round1-report.md](docs/full-schema-round1-report.md)
 - Round 1.1 report: [full-schema-round1-1-report.md](docs/full-schema-round1-1-report.md)
 - Round 1.2 report: [full-schema-round1-2-report.md](docs/full-schema-round1-2-report.md)
@@ -76,8 +78,7 @@ vendor protocol model. Its only third-party dependency is
 
 Schema 2.4.0 declares the presence relation on each conditional binding. See [Phase 2-F.3](docs/phase2f3.md).
 
-This implementation delivers the Phase 2-B Loader work. It is **not** a claim that the
-whole Phase 2 capability upgrade is complete.
+The current main branch contains cumulative Loader and wire-capability work through the Phase 2-D.3 rounds. This is **not** a claim that every declared rule or every 5GS NAS message is executable.
 
 - The engine natively supports **only rule registry v7**. There is no registry
   v1 compatibility interpreter. `LoadOptions.SupportedRegistryVersions` can only
@@ -104,9 +105,7 @@ whole Phase 2 capability upgrade is complete.
   actually needs them. Rule payloads, field references and nested layout
   references are resolved at Load; layout cycles are rejected.
 
-Contract, Schema and Registry are distinct versions: `nascodec.v1` and registry
-v5 are unchanged by Phase 2-B; the schema version follows the ca-schemas
-package's own rules. See [docs/phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md).
+Contract, Schema and Registry are distinct versions: `nascodec.v1` names the public Options package; `schema_version` belongs to the schema author; `rules_registry_version` identifies the NAS rule vocabulary generation. Current main accepts Registry v7 only. Schema versioning follows the ca-schemas package's own rules. See the historical [Phase 2-B report](docs/phase2b-loader-registry-v5.md) and the later [Phase 2-F.3 report](docs/phase2f3.md).
 
 The engine has no dependency on any NAS runtime, 5G core implementation, or
 vendor protocol model. Its only third-party dependency is
@@ -144,11 +143,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	schema, err := nascodec.Load(descriptorSet, nascodec.LoadOptions{
-		// Optional: pin the exact descriptor bytes. The engine has no default
-		// digest binding; when the field is empty the digest is not checked.
-		ExpectedSHA256: "",
-	})
+	schema, err := nascodec.Load(descriptorSet, nascodec.LoadOptions{})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -197,74 +192,42 @@ rejected by this v7-only engine with `UNSUPPORTED_REGISTRY_VERSION`. The example
 is retained for schema study and future cross-validation; NewNAS Decode/Encode
 is `NOT_RUN`.
 
-## Public API
+## Public API and migration status
 
-| Symbol | Purpose |
+The intended public workflow is deliberately small:
+
+| Operation | Responsibility |
 |---|---|
-| `Load(descriptorSet []byte, opts LoadOptions) (*Schema, error)` | Parse and validate a `FileDescriptorSet`, derive the immutable schema. |
-| `LoadOptions.ExpectedSHA256` | Optional expected descriptor SHA-256. Empty means "do not pin"; a supplied value is verified strictly and case-insensitively. |
-| `LoadOptions.SupportedSchemaVersions` | Optional caller restriction on the `schema_version` declared by the schema files. Empty accepts the declared version. |
-| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts the engine's closed set `{5}`. A caller list can only narrow that set; it cannot enable an unimplemented version. |
-| `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one plain NAS message. |
-| `(*Schema).Parse(nas []byte, opts DecodeOptions) (*Parsed, error)` | Consume the complete NAS wire structure and return the dynamic message snapshot. Post-parse presence semantics are not run yet. A context that affects structural decisions is still required during Parse. |
-| `(*Schema).Validate(p *Parsed, opts DecodeOptions) error` | Run the independent post-parse presence/consistency walk on a Parsed snapshot. `opts.Context` may add keys; a value that conflicts with the parse-time snapshot returns `CONTEXT_CONFLICT` and requires re-parsing. Missing keys return `MISSING_CONTEXT`. |
-| `DecodeOptions.Context` | Caller decisions for conditional rules (`map[string]bool`). A conditional field is evaluated even when absent; missing keys fail closed. |
-| `Decoded.MessageType` | Resolved message descriptor metadata (EPD, message type, direction, ...). |
-| `Decoded.Message` | `proto.Message` (dynamic message) described by the supplied descriptor set. |
-| `Decoded.DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion` | Provenance of the loaded schema. |
-| `Parsed.Message()`, `Parsed.Wire()`, `Parsed.Context()` | Independent copies of the parsed dynamic message, the exact input octets and the context recorded by Parse. Mutating them cannot change the stored snapshot or a later Validate result. |
-| `Parsed.MessageType()`, `Parsed.Schema()`, `Parsed.DescriptorSHA256()`, `SchemaVersion()`, `RulesRegistryVersion()` | Parse provenance and the resolved message type. |
-| `(*Schema).Encode(message proto.Message, opts EncodeOptions) ([]byte, error)` | Encode a message built from the same descriptor set. |
-| `EncodeOptions.Context` | Caller decisions for conditional rules. |
-| `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule`, `Rules` | Schema inspection. `MessageType.Dispatchable` separates normal EPD/message-type dispatch from a non-dispatchable outer message; `MessageType.Mandatory` exposes the mandatory imperative part after the selector; `MessageType.Optional` and `MessageType.Conditional` expose the two IEI-bearing presence classes. |
-| `*Error`, `ErrorCode`, `IsCode`, `CodeOf` | Structured errors: `Code`, octet `Offset`, `RuleID`, `Field`, `ContextKey`, `MessageTy`. |
+| `Load` | Load and validate the caller-supplied NAS `FileDescriptorSet`. |
+| `Decode` | Convert one complete plain NAS wire message into a dynamic ProtoBuf message, including the structural checks needed to interpret that message. |
+| `Encode` | Convert a message described by the same loaded Schema back into NAS wire octets. |
 
-Error codes are stable strings (for example `MISSING_CONTEXT`, `UNKNOWN_IEI`,
-`INCOMPLETE_RULE`, `UNSUPPORTED_RULE`, `DESCRIPTOR_DIGEST_MISMATCH`). Branch on
-`Code`, not on the message text.
+The current `main` branch is still in the R1/R2 transition. It retains public
+`Parse` / `Validate`, `DecodeOptions.Context` / `EncodeOptions.Context`, and the
+optional `LoadOptions.ExpectedSHA256` compatibility surface. These are **not**
+the target usage model: R1 (#19) is reducing the public workflow to Load / Decode
+/ Encode and removing business-state Context dependencies; R2 (#20) is removing
+runtime SHA-256 artifact binding. Until those code changes are merged, the
+current Go signatures still accept option structs. New examples should not add
+SHA-256 pins or depend on Parse / Validate as separate application operations.
 
-## Parse and Validate
+The current branch still has the following transitional option fields:
 
-`Decode` is the strict one-step entry point: it parses the wire and then runs
-the post-parse presence walk with the supplied context. The same two stages are
-also available separately:
+- `LoadOptions.SupportedRegistryVersions` can only narrow the engine's native
+  Registry v7 support; it cannot enable another generation.
+- `LoadOptions.SupportedSchemaVersions` is an optional caller restriction, not
+  a schema migration or compatibility mechanism.
+- `DecodeOptions.Context` / `EncodeOptions.Context` remain temporarily available
+  for wire-layout conditions that the current schema cannot derive from the
+  current message. R1 is auditing each dependency and removing unrelated
+  historical/business-state requirements.
+- `LoadOptions.ExpectedSHA256` remains optional in current code only; callers
+  are not required to supply it and the target Codec API will not expose it.
 
-```go
-parsed, err := schema.Parse(wire, nascodec.DecodeOptions{})
-if err != nil {
-	// The wire structure is incomplete or a structural rule could not be
-	// decided. No partial parsed result is returned.
-}
-err = schema.Validate(parsed, nascodec.DecodeOptions{
-	Context: map[string]bool{"sample_feature_requested": true},
-})
-switch {
-case err == nil:
-	// Complete post-parse validation passed for this snapshot and context.
-case nascodec.IsCode(err, nascodec.ErrMissingContext):
-	// Validation is incomplete: a caller decision is still missing.
-case nascodec.IsCode(err, nascodec.ErrContextConflict):
-	// The supplied value conflicts with the context recorded by Parse.
-	// Parse the wire again with the desired context.
-default:
-	// A condition, consistency or required-presence rule was violated.
-}
-```
-
-`Parsed` is deliberately not `Decoded`. A successful `Parse` proves only that
-the wire structure was consumed under the recorded context; it is not a claim
-that the message passes protocol semantics. `Validate` may be called repeatedly
-on the same snapshot with additional context. It never modifies the snapshot:
-`Parsed.Message()`, `Wire()` and `Context()` return copies, and the validation
-walk uses an independent message clone with a fresh root scope. A `Parsed`
-snapshot is bound to the `Schema` instance and message type that produced it;
-validating it with another `Schema` fails with `INVALID_PARSED`.
-
-Context that is needed for a structural decision (for example a conditional
-block, oneof discriminator, count or derived length) is evaluated during
-`Parse` and fails there when missing. Only the post-parse presence and
-consistency walk is deferred to `Validate`. `Encode` remains strict and never
-returns bytes after a failed validation.
+`Schema` is immutable after Load and safe for concurrent Decode / Encode calls.
+`Decoded.Message` is a dynamic `proto.Message` described by the supplied
+DescriptorSet. Structured errors should be inspected by stable error code, not
+by parsing error text.
 
 ## The codec flow
 
@@ -280,12 +243,13 @@ returns bytes after a failed validation.
    descriptors and `google/protobuf/descriptor.proto` from the descriptor set
    itself, so no generated Go code for the schema is needed.
 
-2. Load the descriptor set, optionally pinning its SHA-256.
+2. Load the descriptor set. No artifact digest or identity pin is required.
 3. Decode NAS octets into a dynamic ProtoBuf message.
 4. Exchange the message as ProtoBuf binary data if required
    (`proto.Marshal`/`proto.Unmarshal` on the dynamic message).
-5. Encode the message back to NAS octets with the same schema and the
-   caller-supplied context.
+5. Encode the message back to NAS octets with the same schema. Current main
+   still accepts a transitional Context option for the small set of wire-layout
+   conditions not yet derivable from the current message.
 
 Canonical encoding follows the schema's `encoding_order`; decoding accepts any
 order the schema permits and rejects unknown, duplicate or direction-forbidden
@@ -294,7 +258,7 @@ occurrences.
 ## Custom options contract
 
 [`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
-is the public, neutral protocol-extension contract:
+is the public NAS-specific protocol-description contract:
 
 - package `nascodec.v1` with the extensions `nas_file`, `nas_message`, `nas_ie`,
   `nas_wire` and `nas`;
@@ -397,16 +361,18 @@ Not supported (fails closed with an explicit error):
   outside this mechanism.
 - Condition operands `SEQUENCE_PREDECESSOR` / `SEQUENCE_SUCCESSOR`.
 - Mandatory IEI occurrences (rejected at Load) and optional/conditional
-  non-IEI occurrences. Cross-message COUNT and LENGTH_DERIVATION references
-  remain explicitly unsupported.
+  non-IEI occurrences. Cross-message COUNT list-field references resolve only through the live message
+  scope stack; the count field itself remains same-message. Cross-message
+  LENGTH_DERIVATION field references remain unsupported.
 - IEI-bearing LV/LV-E occurrences (LV/LV-E remain supported for the mandatory
   no-IEI imperative part); string-typed value fields other than terminal
   unframed UTF-8 strings.
 - Dispatch of a non-dispatchable message (for example the security-protected
   wrapper) or any message-type inference for it.
 - A default descriptor digest, a default schema version, or any built-in NAS
-  schema. Nothing is inferred from field names or free-form `notes`/`summary`
-  text.
+  schema. The current optional SHA-256 compatibility field is not required and
+  is scheduled for removal under R2. Nothing is inferred from field names or
+  free-form `notes`/`summary` text.
 
 NAS message coverage is exactly the coverage of the schema the caller supplies.
 The library ships no built-in schema. The repository includes one optional,
