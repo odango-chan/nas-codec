@@ -27,6 +27,9 @@ type evalContext struct {
 	context     map[string]bool
 	scopes      []messageScope
 	layoutDepth int
+	// phase2e is nil in the production build. The phase2ediag build installs an
+	// observer to record the exact stage at which a MISSING_CONTEXT occurs.
+	phase2e phase2eObserver
 }
 
 func (c *evalContext) pushScope(msg protoreflect.Message) {
@@ -55,11 +58,13 @@ func (c *evalContext) withMessage(msg protoreflect.Message, fn func() error) err
 
 func (c *evalContext) lookupContext(key string) (bool, error) {
 	if c.context == nil {
+		c.noteMissingContext(key)
 		return false, &Error{Code: ErrMissingContext, ContextKey: key, Offset: -1,
 			Message: "conditional rule requires caller-supplied context, which was not provided"}
 	}
 	v, ok := c.context[key]
 	if !ok {
+		c.noteMissingContext(key)
 		return false, &Error{Code: ErrMissingContext, ContextKey: key, Offset: -1,
 			Message: "conditional rule requires a context key that the caller did not supply"}
 	}
@@ -100,6 +105,7 @@ func (s *Schema) evaluateConditionForOperation(f *Field, msg protoreflect.Messag
 	if !scopeIncludes(binding.Scope, decode) {
 		return false, true, nil
 	}
+	ctx.noteCondition(f.Condition.ID, string(f.Desc.Name()), string(msg.Descriptor().FullName()), decode)
 	result, err := s.evaluateExpression(binding.Expr, msg, ctx)
 	if err != nil {
 		return true, false, err
@@ -132,6 +138,7 @@ func (s *Schema) evaluateRuleForBlock(rule *Rule, step LayoutStep, msg protorefl
 		return false, &Error{Code: ErrUnsupportedRule, RuleID: rule.ID, Offset: -1,
 			Message: "conditional block rule has no target field in the block"}
 	}
+	ctx.noteCondition(rule.ID, step.Field, string(msg.Descriptor().FullName()), decode)
 	targetMatched := false
 	applicable := false
 	for _, binding := range rule.Condition.Bindings {

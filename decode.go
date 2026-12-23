@@ -34,6 +34,13 @@ type Decoded struct {
 // is resolved from the wire EPD and message type through the descriptor index;
 // there is no message-type switch in the engine.
 func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
+	return s.decode(nas, opts, decodeHooks{})
+}
+
+// decode is the shared implementation behind Decode. hooks are empty in the
+// production build; the Phase 2-E experiment build can install an observer and
+// a post-parse validation callback without changing Decode's behavior.
+func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Decoded, error) {
 	if len(nas) == 0 {
 		return nil, &Error{Code: ErrTruncated, Offset: 0, Message: "empty NAS input"}
 	}
@@ -58,6 +65,7 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 		messageType: mt,
 		direction:   messageDirection(mt.Meta.Direction),
 		context:     opts.Context,
+		phase2e:     hooks.observer,
 	}
 	r := newWireReader(nas)
 	msg := dynamicpb.NewMessage(mt.Desc)
@@ -133,7 +141,13 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 	// Presence conditions and REPEATED_REQUIRED are validated after the whole
 	// message exists, so a condition may read a sibling or ancestor field that
 	// appears later in the wire order. The same walk validates Encode.
-	if err := s.validateMessageConditions(mt, msg, ctx, true); err != nil {
+	validate := hooks.validate
+	if validate == nil {
+		validate = func(mt *MessageType, msg protoreflect.Message, ctx *evalContext) error {
+			return s.validateMessageConditions(mt, msg, ctx, true)
+		}
+	}
+	if err := validate(mt, msg, ctx); err != nil {
 		return nil, err
 	}
 
