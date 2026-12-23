@@ -48,10 +48,11 @@ ca-schemas 侧除此之外还为空的 `NoIdentity` 变体补充了
 | A | `d1a7528` | 旧 `0dc3c79c...` | 基线 |
 | B | `d1a7528` | 新 `520273ad...` | 验证 Descriptor 效果 |
 | C | 本轮 head | 新 `520273ad...` | 验证新 Codec |
-| D（附加） | 本轮 head | 旧 `0dc3c79c...` | 未作为交付结论；可用于反向隔离 |
+| D（附加） | 本轮 head | 旧 `0dc3c79c...` | 已执行，与 A 完全一致 |
 
-B 与 C 的全部状态、错误码、规则、字段、消息类型和统计逐项一致，因此本轮
-Codec 运行时代码没有行为变化。C 组最终固定 head 的回放结果与下表相同。
+B 与 C 的全部状态、错误码、规则、字段、消息类型和统计逐项一致；A 与 D 也逐项
+一致。因此本轮 Codec 运行时代码没有行为变化。固定 head `5421ee3` 的 C 组
+回放结果与下表相同。
 
 ### 408 原始空上下文
 
@@ -134,15 +135,15 @@ A→B（以及 A→C）在 408 原始、299 去重、848 历史三组口径下�
 
 ## 4. 自动化验证
 
-实现完成后执行：
+执行结果（完整 Descriptor 由环境变量提供）：
 
-- `go test -count=1 ./...`
-- `go test -count=1 -race ./...`
-- `go test -tags phase2ediag ./...`
-- `go vet ./...`
-- `gofmt -l .`
+- `go test -count=1 ./...`：通过
+- `go test -count=1 -race ./...`：通过
+- `go test -tags phase2ediag ./...`：通过
+- `go vet ./...`：通过
+- `gofmt -l .`：无输出
 
-结果与 CI 状态在最终提交上记录。新增测试覆盖：optional bool 的
+CI 与两仓 PR 的提交状态以最终提交为准。新增测试覆盖：optional bool 的
 false/true/absent、optional uint32 的 0/非零/absent、optional enum 的
 0/非零/absent、条件成立与不成立下的存在/缺失、合法零值的 Parse / Validate /
 Decode / Encode、ProtoBuf Marshal/Unmarshal presence 保持、synthetic oneof
