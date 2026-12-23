@@ -930,12 +930,66 @@ func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, c
 	return false, nil
 }
 
+func layoutStepsContainField(steps []LayoutStep, fieldName string) bool {
+	for _, step := range steps {
+		if step.Field == fieldName || layoutStepsContainField(step.Steps, fieldName) {
+			return true
+		}
+	}
+	return false
+}
+
+func layoutStepsBindConditionToField(steps []LayoutStep, ruleID, fieldName string) bool {
+	for _, step := range steps {
+		if step.ConditionRuleID == ruleID && (step.Field == fieldName || layoutStepsContainField(step.Steps, fieldName)) {
+			return true
+		}
+		if layoutStepsBindConditionToField(step.Steps, ruleID, fieldName) {
+			return true
+		}
+	}
+	return false
+}
+
+// fieldConditionAffectsWireLayout identifies field conditions that are also
+// consumed by a wire-layout program, or whose field has explicit bit/variable
+// positioning. These are structural decisions and must remain fail-closed.
+func (s *Schema) fieldConditionAffectsWireLayout(f *Field) bool {
+	if f == nil {
+		return false
+	}
+	if f.Meta.VariablePosition || f.Meta.BitOctet != nil || f.Meta.BitMSB != nil || f.Meta.BitWidth != nil ||
+		f.Meta.ElementLayoutRuleID != "" || f.Meta.LengthDerivationRuleID != "" || f.Meta.CountRuleID != "" {
+		return true
+	}
+	if f.Condition == nil {
+		return false
+	}
+	fieldName := string(f.Desc.Name())
+	messageName := string(f.Desc.ContainingMessage().FullName())
+	for _, rule := range s.rules {
+		if rule.ElementLayout == nil {
+			continue
+		}
+		if rule.ElementLayout.ElementMessage != "" && rule.ElementLayout.ElementMessage != messageName {
+			continue
+		}
+		if layoutStepsBindConditionToField(rule.ElementLayout.Steps, f.Condition.ID, fieldName) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalContext, decode, present bool) (bool, bool, error) {
 	b, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
 	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == advisory || b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {
 		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
 	}
 	if ok && scopeIncludes(b.Scope, decode) {
+		if s.fieldConditionAffectsWireLayout(f) {
+			return s.evaluateConditionForOperation(f, msg, ctx, decode)
+		}
 		satisfied, known, err := s.evaluatePresenceExpression(b.Expr, msg, ctx)
 		if err != nil {
 			return true, false, err
