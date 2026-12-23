@@ -1122,7 +1122,7 @@ func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalC
 				// Proto3 implicit-presence scalars always contribute their wire
 				// value, including zero. Reflection presence is not mandatory
 				// when the wire value is already defined by the scalar default.
-				return true, false, nil
+				return true, true, nil
 			}
 			return true, satisfied, nil
 		}
