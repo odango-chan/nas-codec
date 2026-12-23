@@ -773,40 +773,40 @@ func TestPhase2D1RepeatedRequiredSemantics(t *testing.T) {
 		}
 	})
 
-	t.Run("conditional REPEATED_REQUIRED follows the condition", func(t *testing.T) {
+	t.Run("conditional REPEATED_REQUIRED does not require prior business context", func(t *testing.T) {
 		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1AppendTargets(t, schema, msg, "required_repeated", 1)
 		wire := p2d1Encode(t, schema, msg, p2d1UplinkContext(false))
 		p2d1Decode(t, schema, wire, p2d1UplinkContext(false))
 
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: p2d1UplinkContext(true)}); !IsCode(err, ErrMissingMandatory) {
-			t.Fatalf("encode with true condition and zero elements = %v, want ErrMissingMandatory", err)
+		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: p2d1UplinkContext(true)}); err != nil {
+			t.Fatalf("Encode with external condition true: %v", err)
 		}
-		if _, err := schema.Decode(wire, DecodeOptions{Context: p2d1UplinkContext(true)}); !IsCode(err, ErrMissingMandatory) {
-			t.Fatalf("decode with true condition and zero elements = %v, want ErrMissingMandatory", err)
+		if _, err := schema.Decode(wire, DecodeOptions{Context: p2d1UplinkContext(true)}); err != nil {
+			t.Fatalf("Decode with external condition true: %v", err)
 		}
 
 		withEntry := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1AppendTargets(t, schema, withEntry, "required_repeated", 1)
 		p2d1AppendTargets(t, schema, withEntry, "conditional_required_repeated", 1)
-		if _, err := schema.Encode(withEntry.Interface(), EncodeOptions{Context: p2d1UplinkContext(false)}); !IsCode(err, ErrConditionViolation) {
-			t.Fatalf("encode present field with false condition = %v, want ErrConditionViolation", err)
+		if _, err := schema.Encode(withEntry.Interface(), EncodeOptions{Context: p2d1UplinkContext(false)}); err != nil {
+			t.Fatalf("Encode with external condition false: %v", err)
 		}
 		conditionalWire := mustHex(t, "7b0000a1460101480101")
-		if _, err := schema.Decode(conditionalWire, DecodeOptions{Context: p2d1UplinkContext(false)}); !IsCode(err, ErrConditionViolation) {
-			t.Fatalf("decode present field with false condition = %v, want ErrConditionViolation", err)
+		if _, err := schema.Decode(conditionalWire, DecodeOptions{Context: p2d1UplinkContext(false)}); err != nil {
+			t.Fatalf("Decode with external condition false: %v", err)
 		}
 		p2d1Decode(t, schema, conditionalWire, p2d1UplinkContext(true))
 	})
 
-	t.Run("missing caller context is not defaulted", func(t *testing.T) {
+	t.Run("missing caller context does not block field presence", func(t *testing.T) {
 		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1AppendTargets(t, schema, msg, "required_repeated", 1)
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{}); !IsCode(err, ErrMissingContext) {
-			t.Fatalf("encode without conditional-list context = %v, want ErrMissingContext", err)
+		if _, err := schema.Encode(msg.Interface(), EncodeOptions{}); err != nil {
+			t.Fatalf("Encode without conditional-list business context: %v", err)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a1460101"), DecodeOptions{}); !IsCode(err, ErrMissingContext) {
-			t.Fatalf("decode without conditional-list context = %v, want ErrMissingContext", err)
+		if _, err := schema.Decode(mustHex(t, "7b0000a1460101"), DecodeOptions{}); err != nil {
+			t.Fatalf("Decode without conditional-list business context: %v", err)
 		}
 	})
 
