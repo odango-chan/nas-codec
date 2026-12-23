@@ -736,7 +736,7 @@ func TestRejectSemanticOnlyWireRules(t *testing.T) {
 		id     string
 	}{
 		{"wrong kind", framingDescriptorSetPath, framingSchemaFile, "R-FRAMING-LENGTH-WIDTH"},
-		{"nested block", phase2d2bFixtureDescriptorPath, "testdata/schema/phase2d2b.proto", "R-P2D2B-NESTED-INNER"},
+		{"nested block", phase2d2bFixtureDescriptorPath, "phase2d2b.proto", "R-P2D2B-NESTED-INNER"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data, err := os.ReadFile(tc.path)

@@ -74,6 +74,11 @@ vendor protocol model. Its only third-party dependency is
 
 ## Loader / Registry v8
 
+Registry v8 keeps 258 `SEMANTIC_ONLY` conditions available for inspection.
+Decode and Encode skip each such rule as a whole, including mixed expressions.
+Load rejects semantic-only conditions used to select wire layout blocks.
+Message-local constraints and required wire boundaries remain enforced.
+
 Schema 2.4.0 declares the presence relation on each conditional binding. See [Phase 2-F.3](docs/phase2f3.md).
 
 This implementation delivers the Phase 2-B Loader work. It is **not** a claim that the
@@ -159,13 +164,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// The synthetic schema has context-gated fields. The caller declares the
-	// external preconditions explicitly; a missing key is never defaulted.
-	context := map[string]bool{
-		"sample_feature_requested": false,
-		"sample_feature_forced":    true,
-	}
-	decoded, err := schema.Decode(wire, nascodec.DecodeOptions{Context: context})
+	decoded, err := schema.Decode(wire, nascodec.DecodeOptions{})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -174,11 +173,7 @@ func main() {
 	// The decoded message is an ordinary proto.Message built from the
 	// descriptor set, so it can be exchanged as Protocol Buffers binary data.
 	// Encode it back to NAS only through the engine.
-	encoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{
-		// Context carries the caller decisions required by
-		// EXECUTABLE_WITH_CONTEXT rules. Missing keys are an error.
-		Context: context,
-	})
+	encoded, err := schema.Encode(decoded.Message, nascodec.EncodeOptions{})
 	if err != nil {
 		log.Fatal(err)
 	}

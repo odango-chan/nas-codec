@@ -423,7 +423,7 @@ func TestPhase2D3AMessageFieldOpenBoundary(t *testing.T) {
 	})
 	t.Run("non-terminal open-ended child fails closed on Decode", func(t *testing.T) {
 		_, err := schema.Decode(mustHex(t, "7c0000c17406aabbccdd0000"), DecodeOptions{})
-		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "bad_open_ie", "nascodec.test.p2d3a.v1.P2D3ABadOpenRoot")
+		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "open", "nascodec.test.p2d3a.v1.P2D3ABadOpenRoot")
 	})
 }
 

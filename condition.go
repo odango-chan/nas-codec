@@ -98,7 +98,7 @@ func (s *Schema) conditionBindingFor(rule *Rule, fieldName protoreflect.Name, ms
 // scope covers decode or encode. The boolean reports whether the condition
 // applies to this operation at all.
 func (s *Schema) evaluateConditionForOperation(f *Field, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, bool, error) {
-	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
+	if f == nil || f.Condition == nil || f.Condition.Readiness == readinessSemanticOnly || f.Condition.Condition == nil {
 		return false, true, nil
 	}
 	binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
@@ -838,79 +838,6 @@ const (
 	advisory       int32 = 4
 )
 
-// evaluatePresenceExpression evaluates the parts of a field-presence
-// condition that are derivable from the current message. Caller-supplied
-// context flags are unknown rather than false: a known false local clause can
-// still reject a contradictory field, while an unresolved external clause
-// cannot make presence mandatory or forbidden.
-func (s *Schema) evaluatePresenceExpression(expr *ConditionExpr, msg protoreflect.Message, ctx *evalContext) (value, known bool, err error) {
-	if expr == nil {
-		return false, false, &Error{Code: ErrInvalidDescriptor, Offset: -1, Message: "empty condition expression"}
-	}
-	switch {
-	case expr.Operand != nil:
-		if expr.Operand.Kind == operandKindContextFlag {
-			return false, false, nil
-		}
-		value, err := s.evaluateOperand(expr.Operand, msg, ctx)
-		return value, true, err
-	case expr.AllOf != nil:
-		unknown := false
-		for _, child := range expr.AllOf {
-			value, known, err := s.evaluatePresenceExpression(child, msg, ctx)
-			if err != nil {
-				return false, false, err
-			}
-			if known && !value {
-				return false, true, nil
-			}
-			if !known {
-				unknown = true
-			}
-		}
-		if unknown {
-			return false, false, nil
-		}
-		return true, true, nil
-	case expr.AnyOf != nil:
-		unknown := false
-		for _, child := range expr.AnyOf {
-			value, known, err := s.evaluatePresenceExpression(child, msg, ctx)
-			if err != nil {
-				return false, false, err
-			}
-			if known && value {
-				return true, true, nil
-			}
-			if !known {
-				unknown = true
-			}
-		}
-		if unknown {
-			return false, false, nil
-		}
-		return false, true, nil
-	case expr.Not != nil:
-		value, known, err := s.evaluatePresenceExpression(expr.Not, msg, ctx)
-		if err != nil || !known {
-			return false, known, err
-		}
-		return !value, true, nil
-	default:
-		return false, false, &Error{Code: ErrUnsupportedRule, Offset: -1, Message: "unknown condition expression node"}
-	}
-}
-
-// requiredPresence checks constraints that can be determined from the current
-// message. Caller-supplied procedure/network flags are deliberately not
-// interpreted as Codec semantics: the actual wire presence is preserved.
-// REPEATED_REQUIRED and message-local conditions remain enforced.
-// checkLayoutFieldCondition evaluates a field's presence condition only when
-// the field is part of an executable wire layout. In that position the
-// condition determines whether bytes are consumed or emitted, so external
-// context remains mandatory and fail-closed. Ordinary IE presence conditions
-// are handled separately by evaluatePresenceExpression and do not require
-// caller-owned business state.
 func (s *Schema) fieldConditionHandledBySelfReferentialBlock(f *Field, decode bool) bool {
 	if f == nil || f.Condition == nil || f.Desc == nil {
 		return false
@@ -993,7 +920,9 @@ func (s *Schema) fieldConditionHasConditionalBlock(f *Field, decode bool) bool {
 		var visit func([]LayoutStep) bool
 		visit = func(steps []LayoutStep) bool {
 			for _, step := range steps {
-				if step.Kind == layoutStepConditionalBlock && step.ConditionRuleID == f.Condition.ID {
+				// A nested length field may use the conjunction of its parent
+				// and child gates instead of the child gate alone.
+				if step.Kind == layoutStepConditionalBlock && (step.ConditionRuleID == f.Condition.ID || f.LengthDeriv != nil) {
 					targets := layoutBlockTargetFields(step, md)
 					if targets[fieldName] {
 						return true
@@ -1013,7 +942,7 @@ func (s *Schema) fieldConditionHasConditionalBlock(f *Field, decode bool) bool {
 }
 
 func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, error) {
-	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
+	if f == nil || f.Condition == nil || f.Condition.Readiness == readinessSemanticOnly || f.Condition.Condition == nil {
 		return false, nil
 	}
 	// A conditional block may decide its own presence from fields contained
@@ -1084,7 +1013,7 @@ func layoutStepsBindConditionToField(steps []LayoutStep, ruleID, fieldName strin
 // consumed by a wire-layout program, or whose field has explicit bit/variable
 // positioning. These are structural decisions and must remain fail-closed.
 func (s *Schema) fieldConditionAffectsWireLayout(f *Field) bool {
-	if f == nil || f.Condition == nil {
+	if f == nil || f.Condition == nil || f.Condition.Readiness == readinessSemanticOnly {
 		return false
 	}
 	// An IEI-bearing field is self-framed by its IEI and length metadata. Its
@@ -1123,30 +1052,16 @@ func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalC
 	}
 	if ok && scopeIncludes(b.Scope, decode) {
 		if s.fieldConditionAffectsWireLayout(f) {
-			applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
-			if err != nil || !applies {
-				return applies, satisfied, err
-			}
-			// A proto3 implicit-presence scalar always has a wire value, including
-			// its default zero. That value satisfies a true layout condition, but
-			// the default zero alone does not mean the caller explicitly supplied
-			// a field when the condition is false.
-			if satisfied && implicitScalarValueAvailable(f.Desc) {
-				// Proto3 implicit-presence scalars always contribute their wire
-				// value, including zero. Reflection presence is not mandatory
-				// when the wire value is already defined by the scalar default.
-				return true, true, nil
-			}
-			return true, satisfied, nil
+			return s.evaluateConditionForOperation(f, msg, ctx, decode)
 		}
-		satisfied, known, err := s.evaluatePresenceExpression(b.Expr, msg, ctx)
+		// Non-layout caller decisions do not constrain the wire. Never
+		// evaluate just the local portion of a mixed expression.
+		if conditionUsesExternalContext(b.Expr) {
+			return true, present, nil
+		}
+		satisfied, err := s.evaluateExpression(b.Expr, msg, ctx)
 		if err != nil {
 			return true, false, err
-		}
-		if !known {
-			// Preserve actual presence when only external business context
-			// remains unknown. A locally false clause is still enforceable.
-			satisfied = present
 		}
 		if f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired {
 			satisfied = satisfied || present

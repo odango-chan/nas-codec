@@ -399,8 +399,8 @@ func TestNewNASExampleRuleProvenance(t *testing.T) {
 
 // TestNewNASExampleEngineLoadRejected covers R12-T05 through R12-T08. A v6
 // descriptor must fail with the structured UNSUPPORTED_REGISTRY_VERSION code
-// under the default options, an explicit {7} request, an attempted {6} force,
-// and a mixed {7,6} request. Unrelated errors are not accepted as a pass.
+// under the default options, an explicit {8} request, an attempted {6} force,
+// and a mixed {8,6} request. Unrelated errors are not accepted as a pass.
 func TestNewNASExampleEngineLoadRejected(t *testing.T) {
 	raw, _, _ := loadNewNASDescriptor(t)
 	cases := []struct {
@@ -408,9 +408,9 @@ func TestNewNASExampleEngineLoadRejected(t *testing.T) {
 		opts LoadOptions
 	}{
 		{name: "R12-T05 default LoadOptions", opts: LoadOptions{}},
-		{name: "R12-T06 explicit v7", opts: LoadOptions{SupportedRegistryVersions: []uint32{7}}},
+		{name: "R12-T06 explicit v8", opts: LoadOptions{SupportedRegistryVersions: []uint32{8}}},
 		{name: "R12-T07 attempted v6 force", opts: LoadOptions{SupportedRegistryVersions: []uint32{6}}},
-		{name: "R12-T08 mixed v7 and v6", opts: LoadOptions{SupportedRegistryVersions: []uint32{7, 6}}},
+		{name: "R12-T08 mixed v8 and v6", opts: LoadOptions{SupportedRegistryVersions: []uint32{8, 6}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
