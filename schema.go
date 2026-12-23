@@ -480,11 +480,21 @@ func (s *Schema) loadRuleRegistry() error {
 			if !validRuleReadiness(rule.Readiness) {
 				return newError(ErrInvalidDescriptor, "rule %s declares unknown readiness %d", rule.ID, rule.Readiness)
 			}
+			if rule.Readiness == readinessSemanticOnly && rule.Kind != ruleKindConditional {
+				return newError(ErrInvalidDescriptor, "semantic-only rule %s must be conditional", rule.ID)
+			}
 			if _, exists := s.rules[rule.ID]; exists {
 				return newError(ErrInvalidDescriptor, "duplicate rule id %q", rule.ID)
 			}
 			s.rules[rule.ID] = rule
 			decoded++
+		}
+	}
+	for _, rule := range s.rules {
+		if rule.ElementLayout != nil {
+			if err := s.checkLayoutReadiness(rule.ElementLayout.Steps); err != nil {
+				return err
+			}
 		}
 	}
 	if decoded == 0 {
@@ -493,6 +503,18 @@ func (s *Schema) loadRuleRegistry() error {
 	for _, fm := range s.filesMeta {
 		if fm.RuleCount != 0 && fm.RuleCount != decoded {
 			return newError(ErrInvalidDescriptor, "declared rule count %d differs from decoded registry %d", fm.RuleCount, decoded)
+		}
+	}
+	return nil
+}
+
+func (s *Schema) checkLayoutReadiness(steps []LayoutStep) error {
+	for _, step := range steps {
+		if r := s.rules[step.ConditionRuleID]; r != nil && r.Readiness == readinessSemanticOnly {
+			return newError(ErrInvalidDescriptor, "semantic-only rule %s cannot determine wire layout", r.ID)
+		}
+		if err := s.checkLayoutReadiness(step.Steps); err != nil {
+			return err
 		}
 	}
 	return nil

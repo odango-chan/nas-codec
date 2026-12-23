@@ -27,7 +27,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "nascodec.test.container.v1.container"
   field_number_policy: "ProtoBuf field numbers are stable test ABI identifiers; they are not NAS IEI values."
   iei_mapping_policy: "IEIs live only in the field option (nas).iei."
-  rules_registry_version: 7
+  rules_registry_version: 8
   rules_registry_description: "Generic synthetic container-layout rules; independent of the NewNAS example."
 
   rules {
