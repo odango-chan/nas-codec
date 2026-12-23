@@ -664,10 +664,12 @@ func fieldNumeric(msg protoreflect.Message, fd protoreflect.FieldDescriptor) int
 	return 0
 }
 
-// validateMessageConditions walks the complete decoded or to-be-encoded
-// message tree and validates every field condition with the true active scope
-// chain. Decode and Encode use the same walk, so the same condition rule has
-// the same semantics in both directions.
+// validateMessageConditions performs the internal message-local constraint
+// walk used by Decode and Encode. It preserves the live scope chain, checks
+// repeated-required fields and evaluates conditions derivable from the current
+// message. Caller-owned procedure/network flags do not become field-presence
+// requirements; conditional wire-layout blocks are still evaluated by the
+// wire interpreter at the point where their boundaries are needed.
 //
 // A conditional field is always checked, whether it is present or absent: an
 // absent field cannot skip the condition that controls its presence. The
