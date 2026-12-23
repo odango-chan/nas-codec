@@ -938,6 +938,41 @@ func (s *Schema) fieldConditionHandledBySelfReferentialBlock(f *Field, decode bo
 	return false
 }
 
+func (s *Schema) fieldConditionHasConditionalBlock(f *Field, decode bool) bool {
+	if f == nil || f.Condition == nil || f.Desc == nil {
+		return false
+	}
+	md := f.Desc.ContainingMessage()
+	fieldName := string(f.Desc.Name())
+	for _, layoutRule := range s.rules {
+		if layoutRule.ElementLayout == nil {
+			continue
+		}
+		if layoutRule.ElementLayout.ElementMessage != "" && layoutRule.ElementLayout.ElementMessage != string(md.FullName()) {
+			continue
+		}
+		var visit func([]LayoutStep) bool
+		visit = func(steps []LayoutStep) bool {
+			for _, step := range steps {
+				if step.Kind == layoutStepConditionalBlock && step.ConditionRuleID == f.Condition.ID {
+					targets := layoutBlockTargetFields(step, md)
+					if targets[fieldName] {
+						return true
+					}
+				}
+				if visit(step.Steps) {
+					return true
+				}
+			}
+			return false
+		}
+		if visit(layoutRule.ElementLayout.Steps) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, error) {
 	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
 		return false, nil
@@ -949,6 +984,15 @@ func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, c
 	// evaluates the condition against the populated message.
 	if s.fieldConditionHandledBySelfReferentialBlock(f, decode) {
 		return false, nil
+	}
+	binding, hasBinding := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
+	if hasBinding && scopeIncludes(binding.Scope, decode) &&
+		conditionUsesExternalContext(binding.Expr) &&
+		(f.Desc.Kind() == protoreflect.MessageKind || f.Desc.Kind() == protoreflect.BytesKind) &&
+		!s.fieldConditionHasConditionalBlock(f, decode) {
+		return false, &Error{Code: ErrUnsupportedRule, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
+			MessageTy: string(msg.Descriptor().FullName()),
+			Message: "external context controls a message/bytes field outside an explicit conditional layout block"}
 	}
 	applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
 	if err != nil {
