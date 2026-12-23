@@ -12,6 +12,13 @@
 //     Protocol Buffers message described by the same descriptor set;
 //   - Schema.Encode turns such a message back into NAS wire octets.
 //
+// Schema.Parse and Schema.Validate expose the two Decode stages separately.
+// Parse consumes the complete wire structure and keeps a private snapshot of
+// the message, input octets and context; it does not run the post-parse
+// presence walk. Validate runs that existing walk against the snapshot and may
+// add caller context that was not supplied during Parse. A successful Parse is
+// therefore not a claim that the protocol semantics of the message hold.
+//
 // No generated Go NAS message structs and no third-party NAS runtime are used.
 // Message dispatch is derived from descriptor metadata (extended protocol
 // discriminator plus message type), so adding a message that conforms to the
