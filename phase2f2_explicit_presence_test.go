@@ -309,7 +309,7 @@ func TestPhase2F2FiveGsMobileIdentityConditionalPresence(t *testing.T) {
 	})
 }
 
-func TestPhase2F2IdentityResponseZeroFieldsParseDecodeEncode(t *testing.T) {
+func TestPhase2F2IdentityResponseZeroFieldsDecodeEncode(t *testing.T) {
 	schema := loadExternalFullDescriptor(t)
 	if schema == nil {
 		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
