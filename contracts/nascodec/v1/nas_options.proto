@@ -205,10 +205,10 @@ enum NasRuleReadiness {
   NAS_RULE_READINESS_UNSPECIFIED = 0;
   // Every input the engine needs is present in the descriptor set.
   NAS_RULE_READINESS_EXECUTABLE = 1;
-  // Executable, but the predicate depends on caller-supplied context (for
-  // example whether the UE requests a feature). The context keys are declared
-  // in the rule; a caller that does not supply them must get an explicit
-  // error, never a default answer.
+  // Legacy classification for rules whose execution needs caller-supplied
+  // context. New structural Codec integrations must not use this to evaluate
+  // protocol procedure state; use SEMANTIC_ONLY for field-applicability
+  // conditions that are retained as metadata.
   NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT = 2;
   // The wire boundary is fully expressed, but the payload bytes belong to
   // another specification and are carried as typed octets. The engine can
@@ -217,6 +217,10 @@ enum NasRuleReadiness {
   // Not executable: the descriptor set records an explicit gap. A strict
   // engine must fail closed for the affected message/field.
   NAS_RULE_READINESS_INCOMPLETE = 4;
+  // Protocol applicability condition only. The complete expression and its
+  // external context keys remain in the descriptor for higher-level procedure
+  // validation, but the base structural Codec does not evaluate it.
+  NAS_RULE_READINESS_SEMANTIC_ONLY = 5;
 }
 
 // Dispatch role of a top-level NAS message that is an envelope rather than a
@@ -339,9 +343,9 @@ enum NasConditionPresenceRelation {
 // What an operand reads.
 enum NasConditionOperandKind {
   NAS_CONDITION_OPERAND_KIND_UNSPECIFIED = 0;
-  // Boolean flag supplied by the caller through a stable context key, for
-  // example "ue_requests_5gsm_capability". The flag is not inferable from the
-  // wire and must never default to true/false silently.
+  // Boolean protocol-state flag supplied by a caller through a stable context
+  // key. It is not inferable from the wire. It is retained for semantic
+  // applicability checks; the base structural Codec does not evaluate it.
   NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG = 1;
   // Value of a field (sibling or named message) compared with integer_values
   // or enum_values.
@@ -426,11 +430,9 @@ message NasConditionAnyOf {
 //   SUFFICIENT_ONLY      C -> P   (condition requires inclusion)
 //   BICONDITIONAL        P <-> C  (both directions)
 //
-// The relationship is part of the rule contract. An engine must not infer it
-// from a rule summary, a note, a field name or the presence requirement of the
-// containing table. The relationship applies to the field-presence check. A
-// CONDITIONAL_BLOCK layout step still evaluates the stored expression to decide
-// whether the block is present and does not apply the presence relationship.
+// The relationship is part of the protocol-semantic metadata. The base
+// structural Codec preserves it but does not evaluate it. A wire
+// CONDITIONAL_BLOCK must use a wire-executable rule, never a SEMANTIC_ONLY rule.
 message NasConditionBinding {
   NasFieldReference field = 1;
   NasConditionExpression expression = 2;
@@ -438,7 +440,7 @@ message NasConditionBinding {
   // Documentation only; never parsed.
   optional string note = 4;
   // Required relationship between the target field's presence and the
-  // condition. Registry generation 7 requires an explicit value; UNSPECIFIED
+  // condition. Registry generation 8 requires an explicit value; UNSPECIFIED
   // and unknown values are invalid. For registry generation 6 and earlier this
   // field does not exist, so those descriptors are rejected by version.
   NasConditionPresenceRelation presence_relation = 5;
@@ -479,8 +481,10 @@ message NasEnvelopeMetadata {
 
 message NasConditionRule {
   repeated NasConditionBinding bindings = 1;
-  // Documentation of the external context keys used by the bindings; never
-  // parsed to derive a predicate.
+  // Documentation of the external context keys used by the bindings. For
+  // SEMANTIC_ONLY rules these keys and expressions are retained for a
+  // higher-level procedure validator; the base structural Codec does not
+  // require or evaluate them.
   optional string context_description = 2;
 }
 
