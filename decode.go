@@ -37,9 +37,10 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 	return s.decode(nas, opts, decodeHooks{})
 }
 
-// decode is the shared implementation behind Decode. hooks are empty in the
-// production build; the Phase 2-E experiment build can install an observer and
-// a post-parse validation callback without changing Decode's behavior.
+// decode is the shared implementation behind Decode. The complete NAS message
+// is parsed and its message-internal structural constraints are checked before
+// a Decoded value is returned. No independent business-semantic validation API
+// or post-decode validation phase exists.
 func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Decoded, error) {
 	sess, err := s.beginParse(nas, opts.Context, hooks.observer)
 	if err != nil {
@@ -47,16 +48,7 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 	}
 	defer sess.close()
 
-	// Presence conditions and REPEATED_REQUIRED are validated after the whole
-	// message exists, so a condition may read a sibling or ancestor field that
-	// appears later in the wire order. The same walk validates Encode.
-	validate := hooks.validate
-	if validate == nil {
-		validate = func(mt *MessageType, msg protoreflect.Message, ctx *evalContext) error {
-			return s.validateMessageConditions(mt, msg, ctx, true)
-		}
-	}
-	if err := validate(sess.mt, sess.msg, sess.ctx); err != nil {
+	if err := s.validateMessageConditions(sess.mt, sess.msg, sess.ctx, true); err != nil {
 		return nil, err
 	}
 
@@ -71,18 +63,15 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 	}, nil
 }
 
-// parseSession is the internal result of structural NAS parsing. The root
-// message scope stays pushed on ctx until close is called, so the strict Decode
-// walk can reuse the original scope instead of pushing the root a second time.
-// A Parse snapshot takes ownership of the freshly built message, wire copy and
-// context copy from this session.
+// parseSession is the internal result of decoding one NAS message. The root
+// message scope stays pushed on ctx until close is called, so the final
+// message-internal constraint walk can reuse the original scope.
 type parseSession struct {
 	ctx     *evalContext
 	mt      *MessageType
 	msg     protoreflect.Message
 	wire    []byte
-	context map[string]bool
-}
+	}
 
 func (p *parseSession) close() {
 	if p != nil && p.ctx != nil {
@@ -96,9 +85,8 @@ func (p *parseSession) close() {
 // wire. It deliberately stops before the post-parse presence walk. On success
 // the returned session owns the pushed root scope; the caller must call close.
 //
-// The context is copied at entry so a caller mutation after Parse returns
-// cannot change the recorded parse-time decisions or the snapshot kept by
-// Parsed.
+// The context is copied at entry so caller mutation cannot change decisions
+// made while interpreting a conditional wire-layout rule.
 func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2eObserver) (sess *parseSession, err error) {
 	if len(nas) == 0 {
 		return nil, &Error{Code: ErrTruncated, Offset: 0, Message: "empty NAS input"}
@@ -207,8 +195,7 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		mt:      mt,
 		msg:     msg,
 		wire:    append([]byte(nil), nas...),
-		context: contextSnapshot,
-	}, nil
+		}, nil
 }
 
 // cloneDecodeContext preserves a nil context as nil and returns an independent
