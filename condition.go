@@ -727,19 +727,18 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 		fd := f.Desc
 		present := fieldIsPresent(msg, fd)
 		requiredRepeated := fd.IsList() && f.Meta.Repetition == repetitionRepeatedRequired
-		externalPresenceCondition := s.fieldConditionUsesExternalContext(f, msg, decode)
 		if present || requiredRepeated {
-			if err := s.checkFieldRulesExecutable(f, msg, decode); err != nil {
+			if err := s.checkFieldRulesExecutable(f); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
 					e.Field = string(fd.Name())
 				})
 			}
 		}
-		if f.Condition != nil && !externalPresenceCondition {
-			// Message-local conditions are checked even when the field is
-			// absent. Caller-owned business-state conditions are not Codec
-			// presence constraints; structural consumers check them separately.
+		if f.Condition != nil {
+			// Message-local parts of the condition are checked even when the
+			// field is absent. Caller-owned context flags remain unknown here;
+			// structural consumers evaluate them only when they affect layout.
 			if err := s.checkRuleExecutable(f.Condition); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
@@ -807,31 +806,17 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 	return s.validateMessageConsistency(msg, ctx)
 }
 
-// checkFieldRulesExecutable checks every rule a present field references. The
-// rules that only constrain presence/values are checked when the field is
-// actually present; a rule on an absent optional field is not needed for the
-// operation. In particular, CONSISTENCY rules are intentionally outside the
-// type-level preflight over reachable oneof branches and are enforced here.
-func (s *Schema) fieldConditionUsesExternalContext(f *Field, msg protoreflect.Message, decode bool) bool {
-	if f == nil || f.Condition == nil || msg == nil {
-		return false
-	}
-	binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
-	return ok && scopeIncludes(binding.Scope, decode) && conditionUsesExternalContext(binding.Expr)
-}
-
-func (s *Schema) checkFieldRulesExecutable(f *Field, msg protoreflect.Message, decode bool) error {
+// checkFieldRulesExecutable checks every rule a present field references.
+// Rules that only constrain presence/values are checked when the field is
+// actually present; a rule on an absent optional field is not needed.
+func (s *Schema) checkFieldRulesExecutable(f *Field) error {
 	if f == nil {
 		return nil
 	}
-	rules := []*Rule{
-		f.ElementLayout, f.Count, f.LengthDeriv, f.Delegation,
+	for _, rule := range []*Rule{
+		f.Condition, f.ElementLayout, f.Count, f.LengthDeriv, f.Delegation,
 		f.Placement, f.Consistency, f.LengthWidth,
-	}
-	if !s.fieldConditionUsesExternalContext(f, msg, decode) {
-		rules = append(rules, f.Condition)
-	}
-	for _, rule := range rules {
+	} {
 		if err := s.checkRuleExecutable(rule); err != nil {
 			return err
 		}
@@ -846,30 +831,67 @@ const (
 	advisory       int32 = 4
 )
 
-// conditionUsesExternalContext reports whether an expression depends on a
-// caller-supplied flag. Such flags describe procedure or network state, not the
-// current message's wire representation. They must not make a structurally
-// complete message fail the post-decode field-presence walk. Conditional layout
-// blocks still evaluate their expressions while consuming/producing wire bytes,
-// because those decisions can change the boundary and cannot be guessed.
-func conditionUsesExternalContext(expr *ConditionExpr) bool {
+// evaluatePresenceExpression evaluates the parts of a field-presence
+// condition that are derivable from the current message. Caller-supplied
+// context flags are unknown rather than false: a known false local clause can
+// still reject a contradictory field, while an unresolved external clause
+// cannot make presence mandatory or forbidden.
+func (s *Schema) evaluatePresenceExpression(expr *ConditionExpr, msg protoreflect.Message, ctx *evalContext) (value, known bool, err error) {
 	if expr == nil {
-		return false
+		return false, false, &Error{Code: ErrInvalidDescriptor, Offset: -1, Message: "empty condition expression"}
 	}
-	if expr.Operand != nil {
-		return expr.Operand.Kind == operandKindContextFlag
-	}
-	for _, child := range expr.AllOf {
-		if conditionUsesExternalContext(child) {
-			return true
+	switch {
+	case expr.Operand != nil:
+		if expr.Operand.Kind == operandKindContextFlag {
+			return false, false, nil
 		}
-	}
-	for _, child := range expr.AnyOf {
-		if conditionUsesExternalContext(child) {
-			return true
+		value, err := s.evaluateOperand(expr.Operand, msg, ctx)
+		return value, true, err
+	case expr.AllOf != nil:
+		unknown := false
+		for _, child := range expr.AllOf {
+			value, known, err := s.evaluatePresenceExpression(child, msg, ctx)
+			if err != nil {
+				return false, false, err
+			}
+			if known && !value {
+				return false, true, nil
+			}
+			if !known {
+				unknown = true
+			}
 		}
+		if unknown {
+			return false, false, nil
+		}
+		return true, true, nil
+	case expr.AnyOf != nil:
+		unknown := false
+		for _, child := range expr.AnyOf {
+			value, known, err := s.evaluatePresenceExpression(child, msg, ctx)
+			if err != nil {
+				return false, false, err
+			}
+			if known && value {
+				return true, true, nil
+			}
+			if !known {
+				unknown = true
+			}
+		}
+		if unknown {
+			return false, false, nil
+		}
+		return false, true, nil
+	case expr.Not != nil:
+		value, known, err := s.evaluatePresenceExpression(expr.Not, msg, ctx)
+		if err != nil || !known {
+			return false, known, err
+		}
+		return !value, true, nil
+	default:
+		return false, false, &Error{Code: ErrUnsupportedRule, Offset: -1, Message: "unknown condition expression node"}
 	}
-	return conditionUsesExternalContext(expr.Not)
 }
 
 // requiredPresence checks constraints that can be determined from the current
@@ -881,8 +903,20 @@ func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalC
 	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == advisory || b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {
 		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
 	}
-	if ok && scopeIncludes(b.Scope, decode) && conditionUsesExternalContext(b.Expr) {
-		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
+	if ok && scopeIncludes(b.Scope, decode) {
+		satisfied, known, err := s.evaluatePresenceExpression(b.Expr, msg, ctx)
+		if err != nil {
+			return true, false, err
+		}
+		if !known {
+			// Preserve actual presence when only external business context
+			// remains unknown. A locally false clause is still enforceable.
+			satisfied = present
+		}
+		if f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired {
+			satisfied = satisfied || present
+		}
+		return true, satisfied, nil
 	}
 	return s.evaluateConditionForOperation(f, msg, ctx, decode)
 }
