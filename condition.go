@@ -827,6 +827,7 @@ const (
 	necessaryOnly  int32 = 1
 	sufficientOnly int32 = 2
 	biconditional  int32 = 3
+	advisory       int32 = 4
 )
 
 // requiredPresence returns the expected presence for this occurrence.
@@ -834,7 +835,7 @@ const (
 // Structural consumers still evaluate the raw expression.
 func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalContext, decode, present bool) (bool, bool, error) {
 	b, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
-	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {
+	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == advisory || b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {
 		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
 	}
 	return s.evaluateConditionForOperation(f, msg, ctx, decode)

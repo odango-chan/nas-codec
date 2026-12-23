@@ -1360,7 +1360,7 @@ func convertConditionRule(m protoreflect.Message) (*ConditionRule, error) {
 		if b.PresenceRelation, err = getEnum(item, "presence_relation"); err != nil {
 			return nil, err
 		}
-		if b.PresenceRelation < necessaryOnly || b.PresenceRelation > biconditional {
+		if b.PresenceRelation < necessaryOnly || b.PresenceRelation > advisory {
 			return nil, newError(ErrInvalidDescriptor, "invalid presence relation %d", b.PresenceRelation)
 		}
 		exprMsg, ok, err := subMessage(item, "expression")

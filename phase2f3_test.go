@@ -17,21 +17,21 @@ func TestPresenceImplications(t *testing.T) {
 		t.Fatal("missing feature")
 	}
 	b := &f.Condition.Condition.Bindings[0]
-	for _, rel := range []int32{necessaryOnly, sufficientOnly, biconditional} {
+	for _, rel := range []int32{necessaryOnly, sufficientOnly, biconditional, advisory} {
 		b.PresenceRelation = rel
 		for _, present := range []bool{false, true} {
 			for _, decode := range []bool{false, true} {
 				ctx := &evalContext{schema: s, messageType: p.mt}
 				ctx.pushScope(m)
 				_, _, err := s.requiredPresence(f, m, ctx, decode, present)
-				skip := rel == necessaryOnly && !present || rel == sufficientOnly && present
+				skip := rel == advisory || rel == necessaryOnly && !present || rel == sufficientOnly && present
 				if skip && err != nil || !skip && !IsCode(err, ErrMissingContext) {
 					t.Fatalf("relation %d present %t missing context: %v", rel, present, err)
 				}
 				for _, c := range []bool{false, true} {
 					ctx.context = map[string]bool{alphaFullContextKey: c}
 					applies, want, err := s.requiredPresence(f, m, ctx, decode, present)
-					valid := map[int32]bool{necessaryOnly: !present || c, sufficientOnly: !c || present, biconditional: present == c}[rel]
+					valid := map[int32]bool{advisory: true, necessaryOnly: !present || c, sufficientOnly: !c || present, biconditional: present == c}[rel]
 					if err != nil || !applies || (want == present) != valid {
 						t.Fatalf("relation %d P=%t C=%t decode=%t err=%v", rel, present, c, decode, err)
 					}

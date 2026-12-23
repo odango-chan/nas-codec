@@ -18,7 +18,7 @@ out.mkdir(exist_ok=True, parents=True)
 samples, contexts = corpus / "samples.csv", corpus / "contexts.csv"
 for path, digest in [(samples, base.SAMPLES_SHA), (contexts, base.CONTEXTS_SHA),
                      (v5, "520273add0f33b7f72fa9397eb0d24687445ec4a3711878462935c1e8d29a5f6"),
-                     (v7, "bf5a3a2d6592c48f73deea278d1ab37f5feb3723f001b8bd37e746a66cef0b82")]:
+                     (v7, "a491e4043069496f92829e358a674cd48d487e8b3cf05cec8a3729b58cffed08")]:
     if base.sha(path) != digest:
         sys.exit(f"SHA mismatch: {path}")
 cases = base.build_cases(base.read_csv(samples), base.read_csv(contexts))
