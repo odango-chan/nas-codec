@@ -331,6 +331,9 @@ enum NasConditionPresenceRelation {
   // P <-> C: both directions. The condition requires presence and the field is
   // forbidden while the condition is false.
   NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL = 3;
+  // Recommendation only. All four presence states pass this binding.
+  // Does not waive structural checks or independent field constraints.
+  NAS_CONDITION_PRESENCE_RELATION_ADVISORY = 4;
 }
 
 // What an operand reads.
