@@ -27,3 +27,11 @@ The two OxiRush TSV files are reproduced from an Apache-2.0 project. See `OxiRus
 - Recovered TSV bytes: verbatim source text; wire bytes are hex strings and should be decoded before byte-level deduplication.
 - Full historical 408-row corpus: **not restored**. This subset is not interchangeable with the historical 408 rows / 299 SHA-256 groups.
 - No NAS Codec runtime replay or current-main acceptance is claimed by this recovery commit.
+
+## free5GC wire-vector extraction (2026-12-23)
+
+- Source: `free5gc/nas` at pinned commit `ff5ea67383b7b5841247aab712889890b4c67d55`.
+- `free5gc-extracted.tsv` consolidates the 151 historical ledger rows, with the source file, line, label, recorded SHA-256, extraction status and any byte literals found.
+- Exact source-byte SHA-256 matches: 110 / 151.
+- Rows not yet verified against the historical fingerprint: 41. These include symbolic Go byte constants and/or byte literals whose computed SHA-256 differs from the historical ledger. A non-empty `wire_hex` on a non-match row may be partial or from a different upstream test-vector revision; do not treat it as a recovered historical sample without resolving the mismatch.
+- This is a source-pinned extraction aid, not proof that all 151 historical bytes were recovered. Only rows marked `SHA256_MATCH` are linked to their historical fingerprint.
