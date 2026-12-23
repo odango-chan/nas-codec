@@ -726,8 +726,15 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 		}
 		fd := f.Desc
 		present := fieldIsPresent(msg, fd)
+		conditionPresent := present
+		if f.Condition != nil && s.fieldConditionAffectsWireLayout(f) && implicitScalarValueAvailable(fd) {
+			// An implicit-presence scalar always contributes a wire value, even
+			// when its default is zero. It satisfies a true layout condition but
+			// does not count as explicitly set when that condition is false.
+			conditionPresent = true
+		}
 		requiredRepeated := fd.IsList() && f.Meta.Repetition == repetitionRepeatedRequired
-		if present || requiredRepeated {
+		if conditionPresent || requiredRepeated {
 			if err := s.checkFieldRulesExecutable(f); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
@@ -754,7 +761,7 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 			}
 			if applies {
 				switch {
-				case satisfied && !present:
+				case satisfied && !conditionPresent:
 					return &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, MessageTy: string(md.FullName()),
 						Field: string(fd.Name()), Offset: -1,
 						Message: "conditional field is absent while its condition requires presence"}

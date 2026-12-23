@@ -609,7 +609,7 @@ func TestPhase2D2BConditionalBlockEncodeUnsupportedStep(t *testing.T) {
 		if wire != nil {
 			t.Errorf("Encode returned partial wire %x with error %v", wire, err)
 		}
-		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "unsupported_ie", "")
+		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "child", "")
 		if !strings.Contains(err.Error(), "message field boundary cannot be determined") {
 			t.Errorf("error does not retain the specific blocking reason: %v", err)
 		}
@@ -627,6 +627,6 @@ func TestPhase2D2BConditionalBlockEncodeUnsupportedStep(t *testing.T) {
 		if wire != nil {
 			t.Errorf("Encode returned partial wire %x with error %v", wire, err)
 		}
-		p2d2bRequireCode(t, err, ErrConditionViolation, "R-P2D2B-UNSUPPORTED", "unsupported_ie", "nascodec.test.p2d2b.v1.P2D2BUnsupportedGate")
+		p2d2bRequireCode(t, err, ErrConditionViolation, "R-P2D2B-UNSUPPORTED", "child", "nascodec.test.p2d2b.v1.P2D2BUnsupportedGate")
 	})
 }
