@@ -47,7 +47,7 @@ PR #23（语料恢复 Draft，未合并）报告在 168 条去重 plain NAS 样�
 
 ### 2.3 外部状态来源
 
-Phase 2-E 报告明确将 Context Key 的独立来源与调用者责任标记为 unknown；不得通过被条件控制字段的存在性反推 Context。特别是 EAP 相关条件，不能由 NAS 报文单独确定。
+Schema 原始说明已经明确标记 Context Key 的来源为调用方提供的外部状态；不得通过被条件控制字段的存在性反推 Context。特别是 UE 能力、历史协商和 EAP 相关条件，不能由 NAS 报文单独确定。
 
 ## 3. 收敛裁决（依据 Schema 原始说明逐项核对）
 
