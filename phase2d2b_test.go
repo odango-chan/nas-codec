@@ -204,6 +204,7 @@ func TestPhase2D2BConditionalBlockEncodeSingleField(t *testing.T) {
 			context: trueCtx,
 			build: func(t *testing.T, e protoreflect.Message) {
 				p2d2bSetUint(t, e, "base", 0xA1)
+				p2d2bSetUint(t, e, "gated", 0)
 			},
 			wantWire: "7d0000c17102a100",
 		},

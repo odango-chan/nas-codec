@@ -919,7 +919,7 @@ func (s *Schema) fieldConditionHandledBySelfReferentialBlock(f *Field, decode bo
 		var visit func([]LayoutStep) bool
 		visit = func(steps []LayoutStep) bool {
 			for _, step := range steps {
-				if step.Kind == layoutStepConditionalBlock && step.ConditionRuleID == f.Condition.ID {
+				if step.Kind == layoutStepConditionalBlock {
 					rule := s.rules[step.ConditionRuleID]
 					if conditionRuleReferencesBlockTargets(rule, step, md, decode) {
 						return true
@@ -1018,14 +1018,12 @@ func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, c
 		return false, nil
 	}
 	binding, hasBinding := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
-	if hasBinding && scopeIncludes(binding.Scope, decode) &&
+	unframedExternalValue := hasBinding && scopeIncludes(binding.Scope, decode) &&
 		conditionUsesExternalContext(binding.Expr) &&
 		(f.Desc.Kind() == protoreflect.MessageKind || f.Desc.Kind() == protoreflect.BytesKind) &&
-		!s.fieldConditionHasConditionalBlock(f, decode) {
-		return false, &Error{Code: ErrUnsupportedRule, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
-			MessageTy: string(msg.Descriptor().FullName()),
-			Message:   "external context controls a message/bytes field outside an explicit conditional layout block"}
-	}
+		!s.fieldConditionHasConditionalBlock(f, decode) &&
+		f.LengthDeriv == nil && f.Meta.LengthDerivationRuleID == "" &&
+		f.Meta.CountRuleID == "" && f.Meta.ElementLayoutRuleID == ""
 	applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
 	if err != nil {
 		return false, err
@@ -1035,6 +1033,11 @@ func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, c
 	}
 	hasExplicitValue := fieldIsPresent(msg, f.Desc)
 	valueAvailable := hasExplicitValue || implicitScalarValueAvailable(f.Desc)
+	if unframedExternalValue && !satisfied && !hasExplicitValue {
+		return false, &Error{Code: ErrUnsupportedRule, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
+			MessageTy: string(msg.Descriptor().FullName()),
+			Message:   "an unframed message/bytes field cannot be skipped by an external condition outside a conditional layout block"}
+	}
 	if !satisfied {
 		if !decode && hasExplicitValue {
 			return false, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
