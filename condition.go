@@ -1065,9 +1065,17 @@ func (s *Schema) fieldConditionAffectsWireLayout(f *Field) bool {
 	if f == nil {
 		return false
 	}
-	if f.Meta.VariablePosition || f.Meta.BitOctet != nil || f.Meta.BitMSB != nil || f.Meta.BitWidth != nil ||
-		f.Meta.ElementLayoutRuleID != "" || f.Meta.LengthDerivationRuleID != "" || f.Meta.CountRuleID != "" {
+	if f.Meta.VariablePosition || f.Meta.BitOctet != nil || f.Meta.BitMSB != nil || f.Meta.BitWidth != nil {
 		return true
+	}
+	if f.Desc.Kind() == protoreflect.MessageKind || f.Desc.Kind() == protoreflect.BytesKind {
+		// Skipping an unframed variable-length value changes the boundary of
+		// following fields. Such a decision remains structural and fail-closed.
+		hasBoundary := f.LengthDeriv != nil || f.Meta.LengthDerivationRuleID != "" ||
+			f.Meta.CountRuleID != "" || f.Meta.ElementLayoutRuleID != ""
+		if !hasBoundary {
+			return true
+		}
 	}
 	if f.Condition == nil {
 		return false
@@ -1104,7 +1112,10 @@ func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalC
 			// the default zero alone does not mean the caller explicitly supplied
 			// a field when the condition is false.
 			if satisfied && implicitScalarValueAvailable(f.Desc) {
-				present = true
+				// Proto3 implicit-presence scalars always contribute their wire
+				// value, including zero. Reflection presence is not mandatory
+				// when the wire value is already defined by the scalar default.
+				return true, false, nil
 			}
 			return true, satisfied, nil
 		}
