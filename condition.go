@@ -1012,7 +1012,7 @@ func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, c
 		!s.fieldConditionHasConditionalBlock(f, decode) {
 		return false, &Error{Code: ErrUnsupportedRule, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
 			MessageTy: string(msg.Descriptor().FullName()),
-			Message: "external context controls a message/bytes field outside an explicit conditional layout block"}
+			Message:   "external context controls a message/bytes field outside an explicit conditional layout block"}
 	}
 	applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
 	if err != nil {
