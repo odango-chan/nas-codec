@@ -190,11 +190,8 @@
       "source": "free5gc-nas",
       "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationFailure",
       "wire_hex": "7e005900300e000102030405060708090a0b0c0d",
-      "expect": "reject",
-      "error": "CONDITION_VIOLATION",
-      "expected_rule_id": "R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER",
-      "context": {"procedure_is_5g_aka_authentication": true},
-      "note": "Phase 2-D.1 resolves the cross-message condition. The seed has 5GMM cause 0, not the required cause 21, so the message is still rejected, now by the condition rule itself."
+      "expect": "accept",
+      "note": "The complete wire message is decoded without prior-procedure context. Whether it is valid in the current 5G-AKA procedure is outside the Codec boundary."
     },
     {
       "id": "free5gc-registration-request-range",
