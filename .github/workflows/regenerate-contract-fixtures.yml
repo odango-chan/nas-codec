@@ -30,7 +30,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
           echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
           echo "PROTOC_INCLUDE=$RUNNER_TEMP/protoc/include" >> "$GITHUB_ENV"
-          protoc --version
+          "$RUNNER_TEMP/protoc/bin/protoc" --version
       - name: Regenerate all synthetic descriptor fixtures
         run: |
           set -euo pipefail
