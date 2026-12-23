@@ -904,17 +904,50 @@ func (s *Schema) evaluatePresenceExpression(expr *ConditionExpr, msg protoreflec
 // context remains mandatory and fail-closed. Ordinary IE presence conditions
 // are handled separately by evaluatePresenceExpression and do not require
 // caller-owned business state.
+func (s *Schema) fieldConditionHandledBySelfReferentialBlock(f *Field, decode bool) bool {
+	if f == nil || f.Condition == nil || f.Desc == nil {
+		return false
+	}
+	md := f.Desc.ContainingMessage()
+	for _, layoutRule := range s.rules {
+		if layoutRule.ElementLayout == nil {
+			continue
+		}
+		if layoutRule.ElementLayout.ElementMessage != "" && layoutRule.ElementLayout.ElementMessage != string(md.FullName()) {
+			continue
+		}
+		var visit func([]LayoutStep) bool
+		visit = func(steps []LayoutStep) bool {
+			for _, step := range steps {
+				if step.Kind == layoutStepConditionalBlock && step.ConditionRuleID == f.Condition.ID {
+					rule := s.rules[step.ConditionRuleID]
+					if conditionRuleReferencesBlockTargets(rule, step, md, decode) {
+						return true
+					}
+				}
+				if visit(step.Steps) {
+					return true
+				}
+			}
+			return false
+		}
+		if visit(layoutRule.ElementLayout.Steps) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, error) {
 	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
 		return false, nil
 	}
-	// A field cannot be used to decide whether its own bytes should be read
-	// before those bytes have been decoded. Let the enclosing layout's
-	// self-referential block handling decode the candidate block, then evaluate
-	// the condition against the populated message.
-	if binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode); ok &&
-		scopeIncludes(binding.Scope, decode) &&
-		conditionExprReadsTarget(binding.Expr, map[string]bool{string(f.Desc.Name()): true}, msg.Descriptor()) {
+	// A conditional block may decide its own presence from fields contained
+	// in that block (for example, two fields whose presence is paired). Such a
+	// condition cannot be evaluated before the block has been decoded. Defer it
+	// to the block's two-pass handling, which reads the candidate block and then
+	// evaluates the condition against the populated message.
+	if s.fieldConditionHandledBySelfReferentialBlock(f, decode) {
 		return false, nil
 	}
 	applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
