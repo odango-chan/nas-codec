@@ -1,0 +1,60 @@
+name: Regenerate Contract Test Fixtures
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "contracts/nascodec/v1/nas_options.proto"
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+      - name: Install pinned protoc 37.0
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error \
+            https://github.com/protocolbuffers/protobuf/releases/download/v37.0/protoc-37.0-linux-x86_64.zip \
+            --output "$RUNNER_TEMP/protoc.zip"
+          echo "afa8f4004b4c8f446c03359258f6819d57bf061e6a92d5d52b42949a28c6ba88  $RUNNER_TEMP/protoc.zip" | sha256sum --check --strict
+          unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+          echo "PROTOC_INCLUDE=$RUNNER_TEMP/protoc/include" >> "$GITHUB_ENV"
+          protoc --version
+      - name: Regenerate all synthetic descriptor fixtures
+        run: |
+          set -euo pipefail
+          bash scripts/gen-test-fixture.sh testdata/schema/example.descriptor.pb
+          bash scripts/gen-framing-fixture.sh testdata/schema/framing.descriptor.pb
+          bash scripts/gen-container-fixture.sh testdata/schema/container.descriptor.pb
+          bash scripts/gen-wire-fixture.sh testdata/schema/wire.descriptor.pb
+          bash scripts/gen-phase2d1-fixture.sh testdata/schema/phase2d1.descriptor.pb
+          bash scripts/gen-phase2d2a-fixture.sh testdata/schema/phase2d2a.descriptor.pb
+          bash scripts/gen-phase2d2a-blocks-fixture.sh testdata/schema/phase2d2a_blocks.descriptor.pb
+          bash scripts/gen-phase2d2b-fixture.sh testdata/schema/phase2d2b.descriptor.pb
+          bash scripts/gen-phase2d3a-fixture.sh testdata/schema/phase2d3a.descriptor.pb
+          bash scripts/gen-phase2d3b-fixture.sh testdata/schema/phase2d3b.descriptor.pb
+          bash scripts/gen-phase2d3c-fixture.sh testdata/schema/phase2d3c.descriptor.pb
+      - name: Commit regenerated fixtures to this PR branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add testdata/schema/*.descriptor.pb
+          if git diff --cached --quiet; then
+            echo "Synthetic descriptor fixtures are already current."
+            exit 0
+          fi
+          git commit -m "test(contract): regenerate synthetic descriptor fixtures"
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
