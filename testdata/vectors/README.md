@@ -76,5 +76,5 @@ NAS_CODEC_FULL_DESCRIPTOR=/path/to/nas_schema.descriptor.pb \
 
 When the environment variable is absent the test skips; it never reports a pass
 without executing. The manifest pins the descriptor identity
-(`0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`), schema
-version `2.2.0`, registry version `5`, 58 messages and 833 rules.
+(`520273add0f33b7f72fa9397eb0d24687445ec4a3711878462935c1e8d29a5f6`), schema
+version `2.3.0`, registry version `5`, 58 messages and 833 rules.

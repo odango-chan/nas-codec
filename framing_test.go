@@ -22,7 +22,7 @@ const (
 // by the round-1 acceptance run. The descriptor itself is not committed to this
 // repository; TestFullDescriptorLoadFromEnvironment runs only when a caller
 // provides its path.
-const fullDescriptorSHA256 = "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"
+const fullDescriptorSHA256 = "520273add0f33b7f72fa9397eb0d24687445ec4a3711878462935c1e8d29a5f6"
 
 func framingBytes(t *testing.T) []byte {
 	t.Helper()
@@ -523,8 +523,8 @@ func TestFullDescriptorLoadFromEnvironment(t *testing.T) {
 	if got := schema.DescriptorSHA256(); got != fullDescriptorSHA256 {
 		t.Errorf("descriptor SHA-256 = %s, want %s", got, fullDescriptorSHA256)
 	}
-	if got := schema.SchemaVersion(); got != "2.2.0" {
-		t.Errorf("schema version = %q, want 2.2.0", got)
+	if got := schema.SchemaVersion(); got != "2.3.0" {
+		t.Errorf("schema version = %q, want 2.3.0", got)
 	}
 	if got := schema.RulesRegistryVersion(); got != 5 {
 		t.Errorf("registry version = %d, want 5", got)
