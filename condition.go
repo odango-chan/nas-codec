@@ -898,6 +898,38 @@ func (s *Schema) evaluatePresenceExpression(expr *ConditionExpr, msg protoreflec
 // message. Caller-supplied procedure/network flags are deliberately not
 // interpreted as Codec semantics: the actual wire presence is preserved.
 // REPEATED_REQUIRED and message-local conditions remain enforced.
+// checkLayoutFieldCondition evaluates a field's presence condition only when
+// the field is part of an executable wire layout. In that position the
+// condition determines whether bytes are consumed or emitted, so external
+// context remains mandatory and fail-closed. Ordinary IE presence conditions
+// are handled separately by evaluatePresenceExpression and do not require
+// caller-owned business state.
+func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, error) {
+	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
+		return false, nil
+	}
+	applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
+	if err != nil {
+		return false, err
+	}
+	if !applies {
+		return false, nil
+	}
+	present := fieldIsPresent(msg, f.Desc) || implicitScalarValueAvailable(f.Desc)
+	if !satisfied {
+		if !decode && present {
+			return false, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
+				MessageTy: string(msg.Descriptor().FullName()), Message: "layout field is present although its wire condition is false"}
+		}
+		return true, nil
+	}
+	if !decode && !present {
+		return false, &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
+			MessageTy: string(msg.Descriptor().FullName()), Message: "layout field is absent although its wire condition is true"}
+	}
+	return false, nil
+}
+
 func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalContext, decode, present bool) (bool, bool, error) {
 	b, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
 	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == advisory || b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {

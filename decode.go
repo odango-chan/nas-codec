@@ -1054,14 +1054,12 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return &Error{Code: ErrInvalidDescriptor, Offset: d.cursor, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
 			}
-			if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() && f.Condition != nil && f.Condition.Condition != nil {
-				applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, true)
-				if err != nil {
-					return annotate(err, func(err *Error) { err.Field = step.Field; err.MessageTy = string(md.FullName()) })
-				}
-				if applies && !satisfied {
-					continue
-				}
+			skip, err := s.checkLayoutFieldCondition(f, msg, ctx, true)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+			}
+			if skip {
+				continue
 			}
 			if f.Desc.IsList() {
 				if err := s.decodeLayoutRepeatedField(step, f, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
@@ -1737,7 +1735,15 @@ func annotate(err error, fn func(*Error)) error {
 		return nil
 	}
 	if e, ok := err.(*Error); ok {
+		before := *e
 		fn(e)
+		// Preserve the most specific location supplied by the inner operation.
+		if before.Field != "" { e.Field = before.Field }
+		if before.RuleID != "" { e.RuleID = before.RuleID }
+		if before.RuleKind != "" { e.RuleKind = before.RuleKind }
+		if before.MessageTy != "" { e.MessageTy = before.MessageTy }
+		if before.ContextKey != "" { e.ContextKey = before.ContextKey }
+		if before.Offset >= 0 { e.Offset = before.Offset }
 	}
 	return err
 }

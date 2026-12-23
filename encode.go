@@ -879,22 +879,12 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return false, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
 			}
-			if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() && f.Condition != nil && f.Condition.Condition != nil {
-				applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, false)
-				if err != nil {
-					return false, annotate(err, func(err *Error) { err.Field = step.Field; err.MessageTy = string(md.FullName()) })
-				}
-				if applies && !satisfied {
-					if fieldIsPresent(msg, f.Desc) {
-						return false, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: step.Field, Offset: -1,
-							MessageTy: string(md.FullName()), Message: "oneof member layout field is present although its condition is false"}
-					}
-					continue
-				}
-				if applies && satisfied && !fieldIsPresent(msg, f.Desc) {
-					return false, &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, Field: step.Field, Offset: -1,
-						MessageTy: string(md.FullName()), Message: "oneof member layout field is absent although its condition is true"}
-				}
+			skip, err := s.checkLayoutFieldCondition(f, msg, ctx, false)
+			if err != nil {
+				return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+			}
+			if skip {
+				continue
 			}
 			terminal := tail && layoutSequenceEndsAtStep(steps, i)
 			if f.Desc.IsList() {
