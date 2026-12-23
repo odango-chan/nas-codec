@@ -70,9 +70,9 @@ jobs:
           set -euo pipefail
           descriptor="$RUNNER_TEMP/nas_schema.descriptor.pb"
           curl --fail --location --silent --show-error --retry 3 --max-time 90 \
-            https://raw.githubusercontent.com/odango-chan/ca-schemas/707d8132b5e28478589402410ceaae26f230e263/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/8b181d751ab0fc2b75648af4cc202e8abe574849/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
             --output "$descriptor"
-          echo "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6  $descriptor" | sha256sum --check
+          echo "520273add0f33b7f72fa9397eb0d24687445ec4a3711878462935c1e8d29a5f6  $descriptor" | sha256sum --check
           echo "NAS_CODEC_FULL_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
           echo "CA_NAS_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
       - name: Require formal descriptor tests to pass without skips
@@ -133,6 +133,12 @@ jobs:
             TestPhase2D6ServiceLevelAaMalformedSharedOctet
             TestPhase2D6UnsupportedSharedShapeFailsClosed
             TestPhase2D6ServiceLevelAaLengthPresence
+            TestPhase2F2ExplicitPresenceDescriptor
+            TestPhase2F2OptionalScalarPresenceStates
+            TestPhase2F2FiveGsMobileIdentityZeroWire
+            TestPhase2F2FiveGsMobileIdentityConditionalPresence
+            TestPhase2F2IdentityResponseZeroFieldsParseDecodeEncode
+            TestPhase2F2IdentityResponseMissingMandatoryStillRejected
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"
