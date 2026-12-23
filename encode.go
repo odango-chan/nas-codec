@@ -1088,6 +1088,11 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			e.registerLayoutPendingLength(pending)
 
 		case layoutStepOneofVariant:
+			// A preceding length step already resolved conditional sharing:
+			// sharedOneofs holds the embedded case; other values start fresh.
+			if i > 0 && steps[i-1].Kind == layoutStepLengthField {
+				step.SharesDiscriminatorOctet = false
+			}
 			if err := s.encodeOneofVariant(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
 				return false, err
 			}
