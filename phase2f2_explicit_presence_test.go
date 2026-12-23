@@ -102,6 +102,19 @@ func TestPhase2F2ExplicitPresenceDescriptor(t *testing.T) {
 	if got := schema.RulesRegistryVersion(); got != 8 {
 		t.Fatalf("registry version = %d, want 8", got)
 	}
+	semantic := 0
+	for _, r := range schema.Rules() {
+		if r.Readiness == readinessSemanticOnly {
+			semantic++
+		}
+	}
+	if semantic != 258 {
+		t.Fatalf("semantic-only rules = %d, want 258", semantic)
+	}
+	r, ok := schema.Rule("R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER")
+	if !ok || r.Readiness != readinessSemanticOnly || r.Condition == nil {
+		t.Fatal("expected retained semantic-only Authentication Failure condition")
+	}
 	md, err := schema.resolveMessage("ca.protocol.nas.v1.FiveGsMobileIdentity")
 	if err != nil {
 		t.Fatal(err)

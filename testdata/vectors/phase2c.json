@@ -190,10 +190,10 @@
       "source": "free5gc-nas",
       "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationFailure",
       "wire_hex": "7e005900300e000102030405060708090a0b0c0d",
-      "expect": "reject",
-      "error": "CONDITION_VIOLATION",
-      "expected_rule_id": "R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER",
-      "note": "The current Authentication Failure message carries cause 0, which contradicts the message-local condition for authentication_failure_parameter. The Codec rejects this from the current message itself; it does not need prior-procedure context."
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.AuthenticationFailure",
+      "strict_round_trip": true,
+      "note": "Registry v8 marks the complete mixed rule SEMANTIC_ONLY. Preserve the IE bytes without making a procedure-level decision."
     },
     {
       "id": "free5gc-registration-request-range",

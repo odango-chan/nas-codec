@@ -727,3 +727,41 @@ func loadExternalFullDescriptor(t *testing.T) *Schema {
 	}
 	return schema
 }
+
+func TestRejectSemanticOnlyWireRules(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		path   string
+		source string
+		id     string
+	}{
+		{"wrong kind", framingDescriptorSetPath, framingSchemaFile, "R-FRAMING-LENGTH-WIDTH"},
+		{"nested block", phase2d2bFixtureDescriptorPath, "testdata/schema/phase2d2b.proto", "R-P2D2B-NESTED-INNER"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := os.ReadFile(tc.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			base, err := Load(data, LoadOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := mutateDescriptorFileOption(t, base, data, tc.source, func(meta protoreflect.Message) {
+				rules := meta.Get(meta.Descriptor().Fields().ByName("rules")).List()
+				for i := 0; i < rules.Len(); i++ {
+					r := rules.Get(i).Message()
+					fields := r.Descriptor().Fields()
+					if r.Get(fields.ByName("id")).String() == tc.id {
+						r.Set(fields.ByName("readiness"), protoreflect.ValueOfEnum(protoreflect.EnumNumber(readinessSemanticOnly)))
+						return
+					}
+				}
+				t.Fatalf("missing fixture rule %s", tc.id)
+			})
+			if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), tc.id) {
+				t.Fatalf("expected invalid descriptor identifying %s, got %v", tc.id, err)
+			}
+		})
+	}
+}
