@@ -958,6 +958,18 @@ func conditionUsesExternalContext(expr *ConditionExpr) bool {
 	return expr.Not != nil && conditionUsesExternalContext(expr.Not)
 }
 
+func conditionRuleUsesExternalContext(rule *ConditionRule) bool {
+	if rule == nil {
+		return false
+	}
+	for _, binding := range rule.Bindings {
+		if conditionUsesExternalContext(binding.Expr) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Schema) fieldConditionHasConditionalBlock(f *Field, decode bool) bool {
 	if f == nil || f.Condition == nil || f.Desc == nil {
 		return false
@@ -1084,7 +1096,7 @@ func (s *Schema) fieldConditionAffectsWireLayout(f *Field) bool {
 		// leaves the decoder unable to determine the next boundary. Do not guess.
 		hasBoundary := f.LengthDeriv != nil || f.Meta.LengthDerivationRuleID != "" ||
 			f.Meta.CountRuleID != "" || f.Meta.ElementLayoutRuleID != ""
-		if !hasBoundary && conditionUsesExternalContext(f.Condition.Condition) {
+		if !hasBoundary && conditionRuleUsesExternalContext(f.Condition.Condition) {
 			return true
 		}
 	}
