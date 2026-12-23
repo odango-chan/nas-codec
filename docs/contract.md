@@ -340,19 +340,19 @@ the available vocabulary; the executable subset above is the runtime boundary.
 | Fixture source | [`testdata/schema/example.proto`](../testdata/schema/example.proto) (original, synthetic, non-normative; registry v7) |
 | Fixture descriptor | [`testdata/schema/example.descriptor.pb`](../testdata/schema/example.descriptor.pb) |
 | Generator | [`scripts/gen-test-fixture.sh`](../scripts/gen-test-fixture.sh) |
-| Framing fixture source | [`testdata/schema/framing.proto`](../testdata/schema/framing.proto) (original, synthetic, non-normative; registry v5) |
+| Framing fixture source | [`testdata/schema/framing.proto`](../testdata/schema/framing.proto) (original, synthetic, non-normative; registry v7) |
 | Framing fixture descriptor | [`testdata/schema/framing.descriptor.pb`](../testdata/schema/framing.descriptor.pb) |
 | Framing fixture generator | [`scripts/gen-framing-fixture.sh`](../scripts/gen-framing-fixture.sh) |
-| Container fixture source | [`testdata/schema/container.proto`](../testdata/schema/container.proto) (original, synthetic, non-normative; registry v5) |
+| Container fixture source | [`testdata/schema/container.proto`](../testdata/schema/container.proto) (original, synthetic, non-normative; registry v7) |
 | Container fixture descriptor | [`testdata/schema/container.descriptor.pb`](../testdata/schema/container.descriptor.pb) |
 | Container fixture generator | [`scripts/gen-container-fixture.sh`](../scripts/gen-container-fixture.sh) |
-| Phase 2-D.2-A synthetic fixture source | [`testdata/schema/phase2d2a.proto`](../testdata/schema/phase2d2a.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-A synthetic fixture source | [`testdata/schema/phase2d2a.proto`](../testdata/schema/phase2d2a.proto) (original, synthetic, non-normative; registry v7) |
 | Phase 2-D.2-A synthetic fixture descriptor | [`testdata/schema/phase2d2a.descriptor.pb`](../testdata/schema/phase2d2a.descriptor.pb) |
 | Phase 2-D.2-A fixture generator | [`scripts/gen-phase2d2a-fixture.sh`](../scripts/gen-phase2d2a-fixture.sh) |
-| Phase 2-D.2-A conditional-block fixture source | [`testdata/schema/phase2d2a_blocks.proto`](../testdata/schema/phase2d2a_blocks.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-A conditional-block fixture source | [`testdata/schema/phase2d2a_blocks.proto`](../testdata/schema/phase2d2a_blocks.proto) (original, synthetic, non-normative; registry v7) |
 | Phase 2-D.2-A conditional-block fixture descriptor | [`testdata/schema/phase2d2a_blocks.descriptor.pb`](../testdata/schema/phase2d2a_blocks.descriptor.pb) |
 | Phase 2-D.2-A conditional-block fixture generator | [`scripts/gen-phase2d2a-blocks-fixture.sh`](../scripts/gen-phase2d2a-blocks-fixture.sh) |
-| Phase 2-D.2-B synthetic fixture source | [`testdata/schema/phase2d2b.proto`](../testdata/schema/phase2d2b.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-B synthetic fixture source | [`testdata/schema/phase2d2b.proto`](../testdata/schema/phase2d2b.proto) (original, synthetic, non-normative; registry v7) |
 | Phase 2-D.2-B synthetic fixture descriptor | [`testdata/schema/phase2d2b.descriptor.pb`](../testdata/schema/phase2d2b.descriptor.pb) |
 | Phase 2-D.2-B fixture generator | [`scripts/gen-phase2d2b-fixture.sh`](../scripts/gen-phase2d2b-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
