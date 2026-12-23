@@ -41,6 +41,65 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 // production build; the Phase 2-E experiment build can install an observer and
 // a post-parse validation callback without changing Decode's behavior.
 func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Decoded, error) {
+	sess, err := s.beginParse(nas, opts.Context, hooks.observer)
+	if err != nil {
+		return nil, err
+	}
+	defer sess.close()
+
+	// Presence conditions and REPEATED_REQUIRED are validated after the whole
+	// message exists, so a condition may read a sibling or ancestor field that
+	// appears later in the wire order. The same walk validates Encode.
+	validate := hooks.validate
+	if validate == nil {
+		validate = func(mt *MessageType, msg protoreflect.Message, ctx *evalContext) error {
+			return s.validateMessageConditions(mt, msg, ctx, true)
+		}
+	}
+	if err := validate(sess.mt, sess.msg, sess.ctx); err != nil {
+		return nil, err
+	}
+
+	return &Decoded{
+		Schema:               s,
+		MessageType:          sess.mt,
+		Message:              sess.msg.Interface(),
+		Wire:                 append([]byte(nil), sess.wire...),
+		DescriptorSHA256:     s.sha256,
+		SchemaVersion:        s.schemaVersion,
+		RulesRegistryVersion: s.registryVersion,
+	}, nil
+}
+
+// parseSession is the internal result of structural NAS parsing. The root
+// message scope stays pushed on ctx until close is called, so the strict Decode
+// walk can reuse the original scope instead of pushing the root a second time.
+// A Parse snapshot takes ownership of the freshly built message, wire copy and
+// context copy from this session.
+type parseSession struct {
+	ctx     *evalContext
+	mt      *MessageType
+	msg     protoreflect.Message
+	wire    []byte
+	context map[string]bool
+}
+
+func (p *parseSession) close() {
+	if p != nil && p.ctx != nil {
+		p.ctx.popScope()
+	}
+}
+
+// beginParse performs the structural part of Decode: EPD/message dispatch,
+// header, mandatory imperative part, IEI framing and every layout, length,
+// boundary, range, oneof and conditional-block decision needed to consume the
+// wire. It deliberately stops before the post-parse presence walk. On success
+// the returned session owns the pushed root scope; the caller must call close.
+//
+// The context is copied at entry so a caller mutation after Parse returns
+// cannot change the recorded parse-time decisions or the snapshot kept by
+// Parsed.
+func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2eObserver) (sess *parseSession, err error) {
 	if len(nas) == 0 {
 		return nil, &Error{Code: ErrTruncated, Offset: 0, Message: "empty NAS input"}
 	}
@@ -60,12 +119,13 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 			Message: fmt.Sprintf("EPD 0x%02X message type 0x%02X is not declared by the descriptor set", epd, mtCode)}
 	}
 
+	contextSnapshot := cloneDecodeContext(context)
 	ctx := &evalContext{
 		schema:      s,
 		messageType: mt,
 		direction:   messageDirection(mt.Meta.Direction),
-		context:     opts.Context,
-		phase2e:     hooks.observer,
+		context:     contextSnapshot,
+		phase2e:     observer,
 	}
 	r := newWireReader(nas)
 	msg := dynamicpb.NewMessage(mt.Desc)
@@ -73,7 +133,11 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 	// themselves while they are decoded, so a rule can resolve explicitly named
 	// ancestor, current or direct-child message instances from the live path.
 	ctx.pushScope(msg)
-	defer ctx.popScope()
+	defer func() {
+		if err != nil {
+			ctx.popScope()
+		}
+	}()
 
 	// Mandatory header (V format). Field positions come from the derived bit
 	// layout, so two half-octet fields may share one octet and the selector is
@@ -138,28 +202,26 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 		}
 	}
 
-	// Presence conditions and REPEATED_REQUIRED are validated after the whole
-	// message exists, so a condition may read a sibling or ancestor field that
-	// appears later in the wire order. The same walk validates Encode.
-	validate := hooks.validate
-	if validate == nil {
-		validate = func(mt *MessageType, msg protoreflect.Message, ctx *evalContext) error {
-			return s.validateMessageConditions(mt, msg, ctx, true)
-		}
-	}
-	if err := validate(mt, msg, ctx); err != nil {
-		return nil, err
-	}
-
-	return &Decoded{
-		Schema:               s,
-		MessageType:          mt,
-		Message:              msg,
-		Wire:                 append([]byte(nil), nas...),
-		DescriptorSHA256:     s.sha256,
-		SchemaVersion:        s.schemaVersion,
-		RulesRegistryVersion: s.registryVersion,
+	return &parseSession{
+		ctx:     ctx,
+		mt:      mt,
+		msg:     msg,
+		wire:    append([]byte(nil), nas...),
+		context: contextSnapshot,
 	}, nil
+}
+
+// cloneDecodeContext preserves a nil context as nil and returns an independent
+// copy otherwise.
+func cloneDecodeContext(context map[string]bool) map[string]bool {
+	if context == nil {
+		return nil
+	}
+	out := make(map[string]bool, len(context))
+	for key, value := range context {
+		out[key] = value
+	}
+	return out
 }
 
 // decodeHeader decodes the fixed mandatory V header through the derived bit
