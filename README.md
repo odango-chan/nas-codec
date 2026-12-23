@@ -201,70 +201,32 @@ is `NOT_RUN`.
 
 | Symbol | Purpose |
 |---|---|
-| `Load(descriptorSet []byte, opts LoadOptions) (*Schema, error)` | Parse and validate a `FileDescriptorSet`, derive the immutable schema. |
-| `LoadOptions.ExpectedSHA256` | Optional expected descriptor SHA-256. Empty means "do not pin"; a supplied value is verified strictly and case-insensitively. |
-| `LoadOptions.SupportedSchemaVersions` | Optional caller restriction on the `schema_version` declared by the schema files. Empty accepts the declared version. |
-| `LoadOptions.SupportedRegistryVersions` | Optional caller restriction on the embedded rule registry version. Empty accepts the engine's closed set `{5}`. A caller list can only narrow that set; it cannot enable an unimplemented version. |
-| `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one plain NAS message. |
-| `(*Schema).Parse(nas []byte, opts DecodeOptions) (*Parsed, error)` | Consume the complete NAS wire structure and return the dynamic message snapshot. Post-parse presence semantics are not run yet. A context that affects structural decisions is still required during Parse. |
-| `(*Schema).Validate(p *Parsed, opts DecodeOptions) error` | Run the independent post-parse presence/consistency walk on a Parsed snapshot. `opts.Context` may add keys; a value that conflicts with the parse-time snapshot returns `CONTEXT_CONFLICT` and requires re-parsing. Missing keys return `MISSING_CONTEXT`. |
-| `DecodeOptions.Context` | Caller decisions for conditional rules (`map[string]bool`). A conditional field is evaluated even when absent; missing keys fail closed. |
+| `Load(descriptorSet []byte, opts LoadOptions) (*Schema, error)` | Load and structurally check the protocol descriptor, then derive an immutable schema. |
+| `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one complete plain NAS message into its dynamic ProtoBuf representation. Required wire-layout decisions are checked as part of decoding. |
+| `(*Schema).Encode(message proto.Message, opts EncodeOptions) ([]byte, error)` | Encode a ProtoBuf message into NAS wire bytes. Required wire-layout decisions and message-internal constraints are checked as part of encoding. |
+| `DecodeOptions.Context` | Optional caller decisions only for conditional wire layouts that genuinely cannot be determined from the current message and schema. Historical procedure/session/network state must not be supplied to validate business semantics. |
+| `EncodeOptions.Context` | The same narrow purpose for conditional wire layouts during encoding. |
 | `Decoded.MessageType` | Resolved message descriptor metadata (EPD, message type, direction, ...). |
 | `Decoded.Message` | `proto.Message` (dynamic message) described by the supplied descriptor set. |
 | `Decoded.DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion` | Provenance of the loaded schema. |
-| `Parsed.Message()`, `Parsed.Wire()`, `Parsed.Context()` | Independent copies of the parsed dynamic message, the exact input octets and the context recorded by Parse. Mutating them cannot change the stored snapshot or a later Validate result. |
-| `Parsed.MessageType()`, `Parsed.Schema()`, `Parsed.DescriptorSHA256()`, `SchemaVersion()`, `RulesRegistryVersion()` | Parse provenance and the resolved message type. |
-| `(*Schema).Encode(message proto.Message, opts EncodeOptions) ([]byte, error)` | Encode a message built from the same descriptor set. |
-| `EncodeOptions.Context` | Caller decisions for conditional rules. |
 | `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule`, `Rules` | Schema inspection. `MessageType.Dispatchable` separates normal EPD/message-type dispatch from a non-dispatchable outer message; `MessageType.Mandatory` exposes the mandatory imperative part after the selector; `MessageType.Optional` and `MessageType.Conditional` expose the two IEI-bearing presence classes. |
 | `*Error`, `ErrorCode`, `IsCode`, `CodeOf` | Structured errors: `Code`, octet `Offset`, `RuleID`, `Field`, `ContextKey`, `MessageTy`. |
 
+The public operation surface is intentionally limited to `Load`, `Decode` and
+`Encode`. There is no public `Parse`, `Validate` or `Validator` API. Decode
+and Encode perform the structural checks required to consume or produce the
+wire message. They do not validate a Registration/PDU Session procedure,
+historical message sequence, session state or other external business state.
+
+Caller context is not a general semantic-validation facility. It is retained
+only where a conditional layout decision genuinely changes the wire boundary
+and cannot be derived from the current message and its descriptor. Missing
+context for such a structural decision remains an explicit error; the engine
+never guesses a wire boundary or silently supplies a default.
+
 Error codes are stable strings (for example `MISSING_CONTEXT`, `UNKNOWN_IEI`,
-`INCOMPLETE_RULE`, `UNSUPPORTED_RULE`, `DESCRIPTOR_DIGEST_MISMATCH`). Branch on
-`Code`, not on the message text.
-
-## Parse and Validate
-
-`Decode` is the strict one-step entry point: it parses the wire and then runs
-the post-parse presence walk with the supplied context. The same two stages are
-also available separately:
-
-```go
-parsed, err := schema.Parse(wire, nascodec.DecodeOptions{})
-if err != nil {
-	// The wire structure is incomplete or a structural rule could not be
-	// decided. No partial parsed result is returned.
-}
-err = schema.Validate(parsed, nascodec.DecodeOptions{
-	Context: map[string]bool{"sample_feature_requested": true},
-})
-switch {
-case err == nil:
-	// Complete post-parse validation passed for this snapshot and context.
-case nascodec.IsCode(err, nascodec.ErrMissingContext):
-	// Validation is incomplete: a caller decision is still missing.
-case nascodec.IsCode(err, nascodec.ErrContextConflict):
-	// The supplied value conflicts with the context recorded by Parse.
-	// Parse the wire again with the desired context.
-default:
-	// A condition, consistency or required-presence rule was violated.
-}
-```
-
-`Parsed` is deliberately not `Decoded`. A successful `Parse` proves only that
-the wire structure was consumed under the recorded context; it is not a claim
-that the message passes protocol semantics. `Validate` may be called repeatedly
-on the same snapshot with additional context. It never modifies the snapshot:
-`Parsed.Message()`, `Wire()` and `Context()` return copies, and the validation
-walk uses an independent message clone with a fresh root scope. A `Parsed`
-snapshot is bound to the `Schema` instance and message type that produced it;
-validating it with another `Schema` fails with `INVALID_PARSED`.
-
-Context that is needed for a structural decision (for example a conditional
-block, oneof discriminator, count or derived length) is evaluated during
-`Parse` and fails there when missing. Only the post-parse presence and
-consistency walk is deferred to `Validate`. `Encode` remains strict and never
-returns bytes after a failed validation.
+`INCOMPLETE_RULE`, `UNSUPPORTED_RULE`). Branch on `Code`, not on the message
+text.
 
 ## The codec flow
 
