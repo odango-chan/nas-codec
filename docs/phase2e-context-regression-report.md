@@ -47,6 +47,8 @@
 
 结论：PR #12 相对 PR #11 在本语料上未出现 `MATCH → 非 MATCH` 回归；新增 2 条 MATCH。但 66 条错误码变化主要反映校验顺序/校验路径变化，不能直接当作能力提升。
 
+将本轮重放与修正前同输入的 replay 结果逐项比对，408/299 的状态计数、状态转移与错误码变化均未发生变化；本轮的配对口径修正只影响 context key 的边际统计。
+
 ## 2. 408 条逐样本差异
 
 完整逐样本文件由 `tools/phase2e/analyze.py` 生成：
@@ -69,32 +71,52 @@
 
 ## 4. Context Key 影响排名
 
-跨 408 空上下文、440 历史候选上下文与诊断事件，共观测到 81 个 context key。空上下文中作为首个缺失键出现的有 28 个。以下按 PR #12 空上下文阻塞记录数排序，展示前 20：
+跨 408 空上下文、440 历史候选上下文与诊断事件，共观测到 81 个 context key。空上下文中作为首个缺失键出现的有 28 个。同一 id 下仅允许新增一个键、且所有共有键的值与类型完全相同的有效单变量配对共 440 对（涉及 36 个 key、133 个样本 id；原 618 对中剔除 178 对）。408/299 空上下文基础统计与第 1 节一致，不受配对口径影响。以下按 PR #12 空上下文阻塞记录数排序，展示前 20：
 
-| Context Key | 408 阻塞 | 299 去重阻塞 | 有效配对数 | 操作 | 实际阶段 |
-| --- | ---: | ---: | ---: | --- | --- |
-| `procedure_is_5g_aka_authentication` | 55 | 46 | 100 | DECODE | POST_PARSE_PRESENCE |
-| `eap_success_sent_as_part_of_eap_based_primary_authentication` | 35 | 13 | 4 | DECODE | POST_PARSE_PRESENCE |
-| `network_provides_new_configured_nssai_for_current_plmn_or_snpn` | 26 | 19 | 4 | DECODE | POST_PARSE_PRESENCE |
-| `ue_transmits_protocol_data` | 17 | 16 | 0 | ENCODE | ENCODE_PRECHECK |
-| `general_nas_level_mm_congestion_control_active` | 14 | 10 | 18 | DECODE | POST_PARSE_PRESENCE |
-| `network_assigns_new_allowed_nssai` | 12 | 12 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `message_conveys_eap_failure` | 8 | 5 | 28 | DECODE | POST_PARSE_PRESENCE |
-| `network_transmits_protocol_data` | 7 | 6 | 0 | ENCODE | ENCODE_PRECHECK |
-| `ue_event_makes_ue_unavailable_for_period` | 7 | 5 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_indicates_error_with_mandatory_ie_in_release_command` | 7 | 6 | 0 | ENCODE | ENCODE_PRECHECK |
-| `ue_needs_to_indicate_active_pdu_sessions_for_3gpp_access_over_non_3gpp_access` | 6 | 3 | 6 | ENCODE | ENCODE_PRECHECK |
-| `ue_needs_to_send_uplink_small_data_sms_or_location_services_not_more_than_254_bytes` | 6 | 4 | 4 | DECODE | POST_PARSE_PRESENCE |
-| `service_accept_sent_to_ue_registered_for_emergency_services` | 6 | 2 | 4 | DECODE | POST_PARSE_PRESENCE |
-| `sender_is_wagf_acting_on_behalf_of_fn_rg` | 6 | 6 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_has_uplink_user_data_pending_to_be_sent` | 6 | 5 | 0 | ENCODE | ENCODE_PRECHECK |
-| `external_dn_reauthentication_completed_unsuccessfully` | 5 | 5 | 4 | DECODE | POST_PARSE_PRESENCE |
-| `network_performs_psa_relocation_for_ssc_mode_3` | 5 | 3 | 6 | DECODE | POST_PARSE_PRESENCE |
-| `ue_needs_to_indicate_requested_nssai` | 5 | 3 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_not_registered_for_onboarding_services_in_snpn` | 5 | 5 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_wishes_to_renegotiate_ip_header_compression` | 5 | 4 | 0 | DECODE | POST_PARSE_PRESENCE |
+| Context Key | 408 阻塞 | 299 去重阻塞 | 有效配对数 | 边际变化 | 转 MATCH | 操作 | 实际阶段 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| `procedure_is_5g_aka_authentication` | 55 | 46 | 100 | 53 | 1 | DECODE | POST_PARSE_PRESENCE |
+| `eap_success_sent_as_part_of_eap_based_primary_authentication` | 35 | 13 | 4 | 4 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `network_provides_new_configured_nssai_for_current_plmn_or_snpn` | 26 | 19 | 4 | 2 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_transmits_protocol_data` | 17 | 16 | 0 | 0 | 0 | ENCODE | ENCODE_PRECHECK |
+| `general_nas_level_mm_congestion_control_active` | 14 | 10 | 18 | 9 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `network_assigns_new_allowed_nssai` | 12 | 12 | 0 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `message_conveys_eap_failure` | 8 | 5 | 28 | 15 | 4 | DECODE | POST_PARSE_PRESENCE |
+| `network_transmits_protocol_data` | 7 | 6 | 0 | 0 | 0 | ENCODE | ENCODE_PRECHECK |
+| `ue_event_makes_ue_unavailable_for_period` | 7 | 5 | 0 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_indicates_error_with_mandatory_ie_in_release_command` | 7 | 6 | 0 | 0 | 0 | ENCODE | ENCODE_PRECHECK |
+| `ue_needs_to_indicate_active_pdu_sessions_for_3gpp_access_over_non_3gpp_access` | 6 | 3 | 6 | 6 | 3 | ENCODE | ENCODE_PRECHECK |
+| `ue_needs_to_send_uplink_small_data_sms_or_location_services_not_more_than_254_bytes` | 6 | 4 | 4 | 4 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `service_accept_sent_to_ue_registered_for_emergency_services` | 6 | 2 | 4 | 1 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `sender_is_wagf_acting_on_behalf_of_fn_rg` | 6 | 6 | 0 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_has_uplink_user_data_pending_to_be_sent` | 6 | 5 | 0 | 0 | 0 | ENCODE | ENCODE_PRECHECK |
+| `external_dn_reauthentication_completed_unsuccessfully` | 5 | 5 | 4 | 2 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `network_performs_psa_relocation_for_ssc_mode_3` | 5 | 3 | 6 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_needs_to_indicate_requested_nssai` | 5 | 3 | 0 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_not_registered_for_onboarding_services_in_snpn` | 5 | 5 | 0 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_wishes_to_renegotiate_ip_header_compression` | 5 | 4 | 0 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
 
-复核修正（2026-12-23）：同一 id 下仅允许新增一个键，所有共有键的值和类型必须相同。原 618 对中剔除 178 对，保留 440 对。有效配对数由 contexts.csv 重算，表示比较机会。撤回原边际变化和转 MATCH 数，待用两版 replay JSONL 重新计算。空上下文统计独立于配对。
+按 PR #12 边际变化与转 MATCH 排序（15 个发生边际变化的 key；表按转 MATCH 降序、边际变化降序）：
+
+| Context Key | 有效配对数 | 边际变化 | 转 MATCH |
+| --- | ---: | ---: | ---: |
+| `message_conveys_eap_failure` | 28 | 15 | 4 |
+| `ue_needs_to_indicate_active_pdu_sessions_for_3gpp_access_over_non_3gpp_access` | 6 | 6 | 3 |
+| `eap_request_received_in_related_authentication_request` | 4 | 4 | 2 |
+| `procedure_is_5g_aka_authentication` | 100 | 53 | 1 |
+| `amf_received_eap_success_message_from_ausf` | 2 | 2 | 1 |
+| `general_nas_level_mm_congestion_control_active` | 18 | 9 | 0 |
+| `congestion_control_for_control_plane_user_data_active` | 14 | 4 | 0 |
+| `eap_success_sent_as_part_of_eap_based_primary_authentication` | 4 | 4 | 0 |
+| `ue_needs_to_send_uplink_small_data_sms_or_location_services_not_more_than_254_bytes` | 4 | 4 | 0 |
+| `ue_supports_control_plane_ciot_5gs_optimizations` | 14 | 4 | 0 |
+| `eap_message_contains_eap_success` | 12 | 3 | 0 |
+| `external_dn_reauthentication_completed_unsuccessfully` | 4 | 2 | 0 |
+| `network_provides_new_configured_nssai_for_current_plmn_or_snpn` | 4 | 2 | 0 |
+| `ue_not_registering_or_registered_for_onboarding_sn` | 4 | 2 | 0 |
+| `service_accept_sent_to_ue_registered_for_emergency_services` | 4 | 1 | 0 |
+
+表中“边际变化”为同一有效配对中 PR #12 状态或错误码发生变化的对数，“转 MATCH”为较大的上下文变为 MATCH 的对数；二者只用于诊断，不作为协议正确性的证明，也不根据 MATCH 反向选择 context。PR #11 同口径下为 11 个 key 发生边际变化、共 104 对，转 MATCH 10 对；PR #12 为 15 个 key、115 对、11 对。空上下文统计独立于配对。
 
 每个 key 的消息类型、规则 ID、字段、调用位置、Decode/Encode、wire 结构标志、语义标志与调用者依赖见 `context-keys.csv`；每一次 MISSING_CONTEXT 的完整栈和阶段见 `stage-events.csv`。
 
@@ -181,6 +203,8 @@
 - Draft PR：<https://github.com/odango-chan/nas-codec/pull/13>，base 为 PR #12 分支 `feat/phase2d3-generic-codec-overnight-20261222`。
 - 工具/诊断提交：`ab697a2cd50608ed50d253771b6aeacc65ad1cb7`。
 - 该提交 CI：`test` 通过（1m39s），run <https://github.com/odango-chan/nas-codec/actions/runs/51220618356>。
+- 成对统计口径修正提交：`0f24976e73122c02e3f1d74657bdf4ed44ed5195`。
+- 该提交 CI：`test` 通过（1m27s），run <https://github.com/odango-chan/nas-codec/actions/runs/51222668196>。
 - 本报告提交为文档提交；最终 head commit 与 CI 状态以 PR #13 当前 checks 为准。
 
 ### 复现命令
