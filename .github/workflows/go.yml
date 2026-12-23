@@ -154,6 +154,22 @@ jobs:
           done
       - name: Test
         run: go test -count=1 ./...
+      - name: Build standalone Linux replay driver for external NAS samples
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/nas-replay"
+          mkdir -p "$out"
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$out/replay" ./tools/phase2f2/driver
+          cp "$NAS_CODEC_FULL_DESCRIPTOR" "$out/nas_schema.descriptor.pb"
+          cd "$out"
+          sha256sum replay nas_schema.descriptor.pb | tee SHA256SUMS
+      - name: Save replay driver and pinned public descriptor
+        uses: actions/upload-artifact@v4
+        with:
+          name: nas-replay-linux-amd64
+          path: ${{ runner.temp }}/nas-replay/
+          if-no-files-found: error
+          retention-days: 3
       - name: Race test
         run: go test -count=1 -race ./...
       - name: Ensure tracked files were not modified
