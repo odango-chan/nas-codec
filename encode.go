@@ -48,9 +48,8 @@ func (s *Schema) encode(message proto.Message, opts EncodeOptions, observer phas
 	}
 	ctx.pushScope(m)
 	defer ctx.popScope()
-	// Validate the complete ProtoBuf tree before writing any octet. This uses
-	// the same scope-aware condition walk as Decode and covers value structures,
-	// nested IEs and REPEATED_REQUIRED symmetrically.
+	// Check message-internal constraints before writing any octet. The shared
+	// walk deliberately does not enforce caller-owned procedure/network state.
 	if err := s.validateMessageConditions(mt, m, ctx, false); err != nil {
 		return nil, err
 	}
