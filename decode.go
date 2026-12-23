@@ -200,7 +200,7 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		ctx:     ctx,
 		mt:      mt,
 		msg:     msg,
-		wire: append([]byte(nil), nas...),
+		wire:   append([]byte(nil), nas...),
 	}, nil
 }
 
