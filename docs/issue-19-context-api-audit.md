@@ -49,13 +49,17 @@ PR #23（语料恢复 Draft，未合并）报告在 168 条去重 plain NAS 样�
 
 Phase 2-E 报告明确将 Context Key 的独立来源与调用者责任标记为 unknown；不得通过被条件控制字段的存在性反推 Context。特别是 EAP 相关条件，不能由 NAS 报文单独确定。
 
-## 3. 收敛裁决
+## 3. 收敛裁决（以 2026-12-23 Owner 决策为准）
 
-1. **保留消息树内部上下文。** `evalContext.scopes` 是当前解码/编码消息实例链，用于当前消息、祖先和直接子消息实例的显式引用；不得删除、扁平化为全局查找或按字段名近似匹配。
-2. **移除基础 Codec 对外部业务 Context 的强制依赖。** 对静态审计确认仅用于顶层条件 presence 的 Context，不再作为基础 Decode / Encode 的阻断输入。Codec 不从字段存在性推断业务状态，也不声称已完成这些业务条件的语义验证。
-3. **保留真正的结构性 fail-closed。** 若后续 Schema 中出现 Context 参与 conditional block、oneof、length/count、布局或其他 wire 消歧，不能默认跳过；必须提供最小报文例子、对应规则及无法唯一解析的证据，单独裁决。
-4. **Decode 是完整单入口。** 将结构解析与当前可由报文本身确定的必要检查收敛在 `Schema.Decode`；不再公开 Parse / Validate / Parsed，也不增加新 Validator / Serialize。
-5. **Encode 对称处理。** 按调用者提供的 Protobuf 消息及 Schema 编码，不要求调用者重放历史业务状态；仍拒绝非法字段值、布局、长度、位宽、必需结构和不支持的编码规则。
+1. **保留消息树内部作用域。** `evalContext.scopes` 跟踪当前消息、祖先、子消息和重复消息实例；它是字段引用与嵌套规则求值的必要机制，不等同于调用方 Context，必须保留。
+2. **逐条区分可由当前消息推导的条件与外部状态。** 对每个 `CONTEXT_FLAG` 条件，先检查完整当前 Protobuf 消息及其嵌套字段是否已包含足以判定该条件的信息。若能确定，应优先由现有字段值、字段存在性或明确的消息内部引用求值；若不能确定，再依据规范条款和 Schema 证据确认它是否确属历史流程、UE 能力、网络状态等外部信息。
+3. **不得按本次静态计数一刀切忽略 Context。** Phase 2-E 证明当前 Descriptor 的 Context Key 没有参与 wire 结构、Length/Count、Oneof/Discriminator 或 Conditional Block 决策；但它没有证明所有 256 个 key 都是外部状态，也没有证明它们都可以安全忽略。必须形成逐 key 的来源、当前消息可推导性、是否影响 wire、处理方式和证据清单。
+4. **外部业务状态不属于基础 Codec 的阻断条件。** 对经逐项确认确实依赖历史消息、会话状态或外部业务状态、且不影响当前报文边界与结构解析的条件，基础 Decode / Encode 不应要求调用方传入状态，也不应伪装成完成了业务流程验证。保留字段本身的结构、类型、长度、位宽及边界检查。
+5. **结构性依赖继续 fail-closed。** 若某条件确实参与 wire 布局、conditional block、oneof、长度 / 数量或边界判定，只有在当前报文和协议描述能无歧义确定时才可解析；否则明确报错，不默认值、不猜测。
+6. **公共入口只保留 Load / Decode / Encode。** Decode 一次完成完整报文结构解析及 Codec 职责内可确定的必要检查；不公开 Parse / Validate / Parsed，也不另建 Validator。
+7. **Encode 对称处理。** 按调用方提供的 Protobuf 消息与协议描述生成字节，校验 Codec 能确定的结构约束；不要求调用方重放历史业务状态。
+
+当前 Owner 冻结的依据是 Google Docs《结绳｜NAS Codec Engine Phase 2 能力升级设计》v0.5（2026-12-23 补充决策），第 8.1、8.2、8.5、8.7、9.2 节。Phase 2-E 报告只作为执行阶段和静态依赖的证据，不能替代逐 key 的业务来源审计。
 
 ## 4. 预期公共 API
 
@@ -79,17 +83,18 @@ packet, err = schema.Encode(message)
 
 ## 5. 实施与验收拆分
 
-- R1-A：把上述静态 Context 分类固化为可重复审计测试/报告；补充对结构阶段 Context 依赖的守门检查。
-- R1-B：移除公开 Parse / Validate / Parsed；保留现有 `beginParse` 作为 Decode 内部实现，不复制解码器。
-- R1-C：移除基础 API 的 DecodeOptions / EncodeOptions 外部 Context 输入；顶层外部条件缺失不再阻断基础 Codec，结构性条件仍 fail-closed。
-- R1-D：迁移所有调用者、README、doc.go、examples、普通测试和 phase2e 诊断工具。
-- R1-E：在同一正式 Descriptor 与 168 条去重语料上重放；分别报告 Decode、Encode、逐字节往返、错误分类；执行完整 Go test、race、vet 与 CI。
+- R1-A：建立逐 Context Key 审计表。每条记录至少包含 key、rule ID、字段 / message、规范条款、当前消息是否可推导、推导字段路径、是否影响 wire、最终归类（消息内可判定 / 外部状态 / 未决）和证据。未决项不得静默忽略。
+- R1-B：根据 R1-A 审计结果，先调整能够由当前消息字段确定的条件表达或求值路径；不得按字段名猜测，也不得从被条件控制字段的存在性反推条件。
+- R1-C：移除公开 Parse / Validate / Parsed，保留 `beginParse` 等内部实现；Decode 作为单一公开入口。
+- R1-D：将 Decode / Encode 公共签名收敛为无需调用方业务 Context 的入口。只对已确认属于外部业务状态、且不参与结构解析的条件解除阻断；结构性条件保持 fail-closed。
+- R1-E：迁移全部调用者、README、doc.go、examples、普通测试及 Phase 2-E 诊断工具。
+- R1-F：使用同一正式 Descriptor 与 168 条去重语料重放；分别报告 Decode、Encode、逐字节往返、错误分类与未决 Context；执行完整 Go test、race、vet 与 CI。
 
 ## 6. 验收门槛
 
 - 默认构建公开的核心操作只有 Load / Decode / Encode（必要查询 API 另行列明）。
-- 完整且结构自描述的 plain NAS 样本不因历史业务 Context 缺失而无法构造 Protobuf。
-- Decode 不把未执行的业务语义条件伪装为“已验证”；文档明确 Codec 只负责 wire/结构层。
+- 完整且结构自描述的 plain NAS 样本不因已确认属于历史业务状态的 Context 缺失而无法构造 Protobuf；逐 key 审计中的未决项必须单独报告。
+- Decode 不把未执行的外部业务条件伪装为“已验证”；文档明确 Codec 只负责当前报文可确定的结构约束。
 - Encode 不因缺少历史业务状态阻断对已给定 Protobuf 消息的结构编码。
 - 截断、非法长度、未知 IEI、歧义布局、无法确定的结构仍返回明确错误。
 - 对所有被跳过的外部条件保留规则 ID、字段和原因的可追踪审计，不修改 ca-schemas 协议语义。
