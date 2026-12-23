@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           descriptor="$RUNNER_TEMP/nas_schema.descriptor.pb"
           curl --fail --location --silent --show-error --retry 3 --max-time 90 \
-            https://raw.githubusercontent.com/odango-chan/ca-schemas/e9cd8698c39bd6067fc67e3c4fbec5ebfe2b02b2/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/41bba366801cc1b97960a928f0f64fe4ee70838b/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
             --output "$descriptor"
           echo "bf5a3a2d6592c48f73deea278d1ab37f5feb3723f001b8bd37e746a66cef0b82  $descriptor" | sha256sum --check
           echo "NAS_CODEC_FULL_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"

@@ -2,7 +2,7 @@
 
 基线 65a75d21088a5dae3318d84806f5fe8dc0c81a9a。新契约来自
 [ca-schemas #47](https://github.com/odango-chan/ca-schemas/pull/47)
-的 e9cd8698c39bd6067fc67e3c4fbec5ebfe2b02b2，Schema 2.4.0。
+的 41bba366801cc1b97960a928f0f64fe4ee70838b，Schema 2.4.0。
 引擎仅接受 Registry 7。6 已供 NewNAS 示例使用。不得将本次结果
 视为对全部规则原始条款的独立确认。
 
