@@ -200,8 +200,8 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		ctx:     ctx,
 		mt:      mt,
 		msg:     msg,
-		wire:    append([]byte(nil), nas...),
-		}, nil
+		wire: append([]byte(nil), nas...),
+	}, nil
 }
 
 // cloneDecodeContext preserves a nil context as nil and returns an independent
