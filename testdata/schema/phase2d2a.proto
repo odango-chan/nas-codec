@@ -23,7 +23,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "nascodec.test.p2d2a.v1.phase2d2a"
   field_number_policy: "field numbers are a stable ABI namespace"
   iei_mapping_policy: "IEIs live only in the field option (nas).iei"
-  rules_registry_version: 5
+  rules_registry_version: 7
   rules_registry_description: "Rules used by the synthetic Phase 2-D.2-A fixture."
 
   rules {
@@ -34,6 +34,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2a.v1.P2D2AMessage"
           field: "cond_ie"
@@ -58,6 +59,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2a.v1.P2D2AMessage"
           field: "cond_repeated"
@@ -82,6 +84,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2a.v1.P2D2AMessage"
           field: "conditional_required_repeated"
@@ -106,6 +109,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2a.v1.P2D2AMessage"
           field: "encode_only_ie"

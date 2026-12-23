@@ -16,7 +16,7 @@ to the contract does not require message-specific Go code.
 - Module: `github.com/odango-chan/nas-codec`
 - License: [0BSD](LICENSE)
 - Public contract: [`contracts/nascodec/v1/nas_options.proto`](contracts/nascodec/v1/nas_options.proto)
-- Rule registry: **v5 only** (the engine rejects v1 and unknown generations with `UNSUPPORTED_REGISTRY_VERSION`).
+- Rule registry: **v7 only** (the engine rejects v1 and unknown generations with `UNSUPPORTED_REGISTRY_VERSION`).
 - Phase 2-B Loader report: [phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md)
 - Phase 2-C generic wire report: [phase2c-generic-wire.md](docs/phase2c-generic-wire.md)
 - Phase 2-D.1 LENGTH_WIDTH / cross-message report: [phase2d1-length-width-crossref.md](docs/phase2d1-length-width-crossref.md)
@@ -72,12 +72,14 @@ The engine has no dependency on any NAS runtime, 5G core implementation, or
 vendor protocol model. Its only third-party dependency is
 `google.golang.org/protobuf`.
 
-## Phase 2-B Loader / Registry v5
+## Loader / Registry v7
+
+Schema 2.4.0 declares the presence relation on each conditional binding. See [Phase 2-F.3](docs/phase2f3.md).
 
 This implementation delivers the Phase 2-B Loader work. It is **not** a claim that the
 whole Phase 2 capability upgrade is complete.
 
-- The engine natively supports **only rule registry v5**. There is no registry
+- The engine natively supports **only rule registry v7**. There is no registry
   v1 compatibility interpreter. `LoadOptions.SupportedRegistryVersions` can only
   narrow the native set; a caller cannot enable a version this build does not
   implement.
@@ -191,7 +193,7 @@ A source-fixture example exists in [`examples/newnas`](examples/newnas/README.md
 It preserves a project-owned, vendor-specific NewNAS Draft extension; it is not
 a 3GPP standard and is never loaded automatically by the library. Its extracted
 eight-rule registry comes from source Registry generation 6 and is intentionally
-rejected by this v5-only engine with `UNSUPPORTED_REGISTRY_VERSION`. The example
+rejected by this v7-only engine with `UNSUPPORTED_REGISTRY_VERSION`. The example
 is retained for schema study and future cross-validation; NewNAS Decode/Encode
 is `NOT_RUN`.
 
@@ -429,7 +431,7 @@ paths listed above, plus fail-closed behavior, context decisions and the
 "add a message without Go changes" property.
 
 [`testdata/schema/framing.proto`](testdata/schema/framing.proto) is a second
-original synthetic schema with a v5 registry. It exercises shared half-octet
+original synthetic schema with a v7 registry. It exercises shared half-octet
 headers, mandatory V and LV/LV-E parts, message-typed half-octet mandatory
 fields, metadata-declared spare ranges and a non-dispatchable wrapper.
 
@@ -506,7 +508,7 @@ Decode/Encode is `NOT_RUN`; the retained UERANSIM vector and documented DL
 example are future cross-validation materials, not current codec acceptance
 results.
 
-An independent synthetic Registry-v5 container fixture in
+An independent synthetic Registry-v7 container fixture in
 [`testdata/schema/container.proto`](testdata/schema/container.proto) preserves
 the generic engine coverage that the unsupported NewNAS example can no longer
 execute: a count-less container-end element list, nested Entry layouts with a

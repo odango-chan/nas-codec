@@ -308,6 +308,34 @@ enum NasConditionScope {
   NAS_CONDITION_SCOPE_BOTH = 3;
 }
 
+// Logical relationship between one conditional binding's target-field presence
+// (P) and its condition expression (C). The closed truth table is:
+//
+//   C      P      NECESSARY_ONLY  SUFFICIENT_ONLY  BICONDITIONAL
+//   false  false  PASS            PASS             PASS
+//   false  true   VIOLATION       PASS             VIOLATION
+//   true   false  PASS            MISSING          MISSING
+//   true   true   PASS            PASS             PASS
+//
+// VIOLATION is CONDITION_VIOLATION and MISSING is MISSING_MANDATORY. The
+// relationship is an explicit contract fact: an engine never derives it from a
+// summary, a note, a field name or a table presence requirement.
+enum NasConditionPresenceRelation {
+  NAS_CONDITION_PRESENCE_RELATION_UNSPECIFIED = 0;
+  // P -> C: the field may be present only while the condition holds. The
+  // condition does not require the field to be present.
+  NAS_CONDITION_PRESENCE_RELATION_NECESSARY_ONLY = 1;
+  // C -> P: the condition requires the field to be present. When the condition
+  // is false, this binding alone does not forbid the field.
+  NAS_CONDITION_PRESENCE_RELATION_SUFFICIENT_ONLY = 2;
+  // P <-> C: both directions. The condition requires presence and the field is
+  // forbidden while the condition is false.
+  NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL = 3;
+  // Recommendation only. All four presence states pass this binding.
+  // Does not waive structural checks or independent field constraints.
+  NAS_CONDITION_PRESENCE_RELATION_ADVISORY = 4;
+}
+
 // What an operand reads.
 enum NasConditionOperandKind {
   NAS_CONDITION_OPERAND_KIND_UNSPECIFIED = 0;
@@ -390,12 +418,30 @@ message NasConditionAnyOf {
 // One bound target field of a conditional rule. A rule may bind several
 // fields (for example the two halves of a presence pairing); the binding whose
 // field equals the field that carries condition_rule_id applies.
+//
+// A binding declares both the boolean condition and the logical relationship
+// between the target field's presence (P) and the condition (C):
+//
+//   NECESSARY_ONLY       P -> C   (condition is an inclusion guard)
+//   SUFFICIENT_ONLY      C -> P   (condition requires inclusion)
+//   BICONDITIONAL        P <-> C  (both directions)
+//
+// The relationship is part of the rule contract. An engine must not infer it
+// from a rule summary, a note, a field name or the presence requirement of the
+// containing table. The relationship applies to the field-presence check. A
+// CONDITIONAL_BLOCK layout step still evaluates the stored expression to decide
+// whether the block is present and does not apply the presence relationship.
 message NasConditionBinding {
   NasFieldReference field = 1;
   NasConditionExpression expression = 2;
   NasConditionScope scope = 3;
   // Documentation only; never parsed.
   optional string note = 4;
+  // Required relationship between the target field's presence and the
+  // condition. Registry generation 7 requires an explicit value; UNSPECIFIED
+  // and unknown values are invalid. For registry generation 6 and earlier this
+  // field does not exist, so those descriptors are rejected by version.
+  NasConditionPresenceRelation presence_relation = 5;
 }
 
 // One term of a composite envelope selector. Every term of the selector must

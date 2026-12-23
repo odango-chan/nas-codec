@@ -74,10 +74,11 @@ func (c *evalContext) lookupContext(key string) (bool, error) {
 // conditionBindingFor finds the binding that targets fieldName of msg. A
 // conditional rule may bind several fields; the binding must match both the
 // message and the field, never just the field name.
-func (s *Schema) conditionBindingFor(rule *Rule, fieldName protoreflect.Name, msg protoreflect.Message) (ConditionBinding, bool) {
+func (s *Schema) conditionBindingFor(rule *Rule, fieldName protoreflect.Name, msg protoreflect.Message, decode bool) (ConditionBinding, bool) {
 	if rule == nil || rule.Condition == nil || msg == nil {
 		return ConditionBinding{}, false
 	}
+	var other ConditionBinding
 	for _, binding := range rule.Condition.Bindings {
 		if binding.Field.Message != "" && binding.Field.Message != string(msg.Descriptor().FullName()) {
 			continue
@@ -85,9 +86,12 @@ func (s *Schema) conditionBindingFor(rule *Rule, fieldName protoreflect.Name, ms
 		if binding.Field.Field != "" && binding.Field.Field != string(fieldName) {
 			continue
 		}
-		return binding, true
+		if scopeIncludes(binding.Scope, decode) {
+			return binding, true
+		}
+		other = binding
 	}
-	return ConditionBinding{}, false
+	return other, other.Expr != nil
 }
 
 // evaluateConditionForOperation evaluates a field condition when its declared
@@ -97,7 +101,7 @@ func (s *Schema) evaluateConditionForOperation(f *Field, msg protoreflect.Messag
 	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
 		return false, true, nil
 	}
-	binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg)
+	binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
 	if !ok {
 		return false, false, &Error{Code: ErrInvalidDescriptor, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
 			Message: "conditional rule has no binding for the target field"}
@@ -738,7 +742,7 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 					e.Field = string(fd.Name())
 				})
 			}
-			applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
+			applies, satisfied, err := s.requiredPresence(f, msg, ctx, decode, present)
 			if err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
@@ -817,4 +821,22 @@ func (s *Schema) checkFieldRulesExecutable(f *Field) error {
 		}
 	}
 	return nil
+}
+
+const (
+	necessaryOnly  int32 = 1
+	sufficientOnly int32 = 2
+	biconditional  int32 = 3
+	advisory       int32 = 4
+)
+
+// requiredPresence returns the expected presence for this occurrence.
+// A satisfied implication preserves actual presence without consulting C.
+// Structural consumers still evaluate the raw expression.
+func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalContext, decode, present bool) (bool, bool, error) {
+	b, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
+	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == advisory || b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {
+		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
+	}
+	return s.evaluateConditionForOperation(f, msg, ctx, decode)
 }

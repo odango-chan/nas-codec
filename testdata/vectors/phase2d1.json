@@ -1,9 +1,9 @@
 {
   "format": "nas-codec phase2d1 vector manifest v1",
   "schema": {
-    "schema_version": "2.3.0",
-    "rules_registry_version": 5,
-    "descriptor_sha256": "520273add0f33b7f72fa9397eb0d24687445ec4a3711878462935c1e8d29a5f6",
+    "schema_version": "2.4.0",
+    "rules_registry_version": 7,
+    "descriptor_sha256": "a491e4043069496f92829e358a674cd48d487e8b3cf05cec8a3729b58cffed08",
     "nas_messages": 58,
     "rules": 833
   },
@@ -28,13 +28,11 @@
       "source_path": "message/pdu_session_modification_reject_test.go Case 1 input",
       "license": "Apache-2.0",
       "wire_hex": "2e0501ca003701067b000d80000d04080808080010020578",
-      "expect": "reject",
-      "error": "MISSING_MANDATORY",
-      "expected_rule_id": "R-PDUSESSMODREJ-RE-ATTEMPT-INDICATOR",
-      "context": {
-        "network_transmits_protocol_data": true
-      },
-      "note": "The back-off timer is present and the 5GSM cause is not one of the clause 8.3.8.4 exclusion codes, so the corrected conditional-presence rule requires re_attempt_indicator. This seed omits it and is now rejected instead of silently accepted."
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.PduSessionModificationReject",
+      "strict_round_trip": true,
+      "context": {"network_transmits_protocol_data": true},
+      "note": "TS 24.501 8.3.8.4 permits the re-attempt indicator under these conditions. Its absence is legal (P implies C)."
     },
     {
       "id": "free5gc-authentication-failure-cross-message-condition",

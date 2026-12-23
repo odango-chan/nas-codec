@@ -10,11 +10,11 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-// TestRegistryV5IsNativeAndCannotBeExpanded verifies the D-01 gate: the engine
-// implements only registry v5 and LoadOptions can narrow, never widen, that set.
-func TestRegistryV5IsNativeAndCannotBeExpanded(t *testing.T) {
-	if ContractRulesRegistryVersion != 5 {
-		t.Fatalf("native registry version = %d, want 5", ContractRulesRegistryVersion)
+// TestRegistryV7IsNativeAndCannotBeExpanded verifies the D-01 gate: the engine
+// implements only registry v7 and LoadOptions can narrow, never widen, that set.
+func TestRegistryV7IsNativeAndCannotBeExpanded(t *testing.T) {
+	if ContractRulesRegistryVersion != 7 {
+		t.Fatalf("native registry version = %d, want 7", ContractRulesRegistryVersion)
 	}
 	base := loadFixture(t)
 	data := fixtureBytes(t)
@@ -24,8 +24,8 @@ func TestRegistryV5IsNativeAndCannotBeExpanded(t *testing.T) {
 		ok   bool
 	}{
 		{"default", LoadOptions{}, true},
-		{"native v5", LoadOptions{SupportedRegistryVersions: []uint32{5}}, true},
-		{"narrow with native", LoadOptions{SupportedRegistryVersions: []uint32{5}}, true},
+		{"native v7", LoadOptions{SupportedRegistryVersions: []uint32{7}}, true},
+		{"narrow with native", LoadOptions{SupportedRegistryVersions: []uint32{7}}, true},
 		{"caller cannot enable v1", LoadOptions{SupportedRegistryVersions: []uint32{1}}, false},
 		{"caller cannot enable v4", LoadOptions{SupportedRegistryVersions: []uint32{4}}, false},
 	} {

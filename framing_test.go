@@ -22,7 +22,7 @@ const (
 // by the round-1 acceptance run. The descriptor itself is not committed to this
 // repository; TestFullDescriptorLoadFromEnvironment runs only when a caller
 // provides its path.
-const fullDescriptorSHA256 = "520273add0f33b7f72fa9397eb0d24687445ec4a3711878462935c1e8d29a5f6"
+const fullDescriptorSHA256 = "a491e4043069496f92829e358a674cd48d487e8b3cf05cec8a3729b58cffed08"
 
 func framingBytes(t *testing.T) []byte {
 	t.Helper()
@@ -112,46 +112,46 @@ func mutateDescriptorFileOption(t *testing.T, base *Schema, raw []byte, schemaFi
 	return out
 }
 
-// TestRegistryV5LoadsByDefault verifies native acceptance of the v5 registry
+// TestRegistryV7LoadsByDefault verifies native acceptance of the v7 registry
 // generation and that the caller's list can only narrow, never bypass, the
 // engine's supported set.
-func TestRegistryV5LoadsByDefault(t *testing.T) {
+func TestRegistryV7LoadsByDefault(t *testing.T) {
 	base := loadFramingFixture(t)
 	if got := base.SchemaVersion(); got != "5.0.0" {
 		t.Errorf("schema version = %q, want 5.0.0", got)
 	}
-	if got := base.RulesRegistryVersion(); got != 5 {
-		t.Errorf("rule registry version = %d, want 5", got)
+	if got := base.RulesRegistryVersion(); got != 7 {
+		t.Errorf("rule registry version = %d, want 7", got)
 	}
 	if got := len(base.Rules()); got != 3 {
 		t.Fatalf("rule registry length = %d, want 3", got)
 	}
 	if _, ok := base.Rule("R-FRAMING-OPTIONAL-IE"); !ok {
-		t.Error("v5 registry rule is not available")
+		t.Error("v7 registry rule is not available")
 	}
 	widthRule, ok := base.Rule("R-FRAMING-LENGTH-WIDTH")
 	if !ok {
-		t.Fatal("v5 length-width rule is not available")
+		t.Fatal("v7 length-width rule is not available")
 	}
 	if widthRule.LengthWidth == nil || widthRule.LengthWidth.DefaultWidth != lengthIndicatorOne {
-		t.Errorf("v5 length-width payload was not decoded: %+v", widthRule.LengthWidth)
+		t.Errorf("v7 length-width payload was not decoded: %+v", widthRule.LengthWidth)
 	}
 	lengthRule, ok := base.Rule("R-FRAMING-LENGTH-DERIVATION")
 	if !ok {
-		t.Fatal("v5 length-derivation rule is not available")
+		t.Fatal("v7 length-derivation rule is not available")
 	}
 	if lengthRule.LengthDeriv == nil || lengthRule.LengthDeriv.LengthWidthRuleID != "R-FRAMING-LENGTH-WIDTH" {
-		t.Errorf("v5 length-derivation width dependency = %+v, want R-FRAMING-LENGTH-WIDTH", lengthRule.LengthDeriv)
+		t.Errorf("v7 length-derivation width dependency = %+v, want R-FRAMING-LENGTH-WIDTH", lengthRule.LengthDeriv)
 	}
 
 	data := framingBytes(t)
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{5}}); err != nil {
-		t.Fatalf("explicit v5 acceptance: %v", err)
+	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{7}}); err != nil {
+		t.Fatalf("explicit v7 acceptance: %v", err)
 	}
 	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{1}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
 		t.Fatalf("caller narrowed to v1 = %v, want ErrUnsupportedRegistryVersion", err)
 	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{5, 99}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
+	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{7, 99}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
 		t.Fatalf("caller requested an unimplemented version = %v, want ErrUnsupportedRegistryVersion", err)
 	}
 
@@ -202,10 +202,10 @@ func TestRegistryRejectsUnknownRuleKind(t *testing.T) {
 	}
 }
 
-// TestRegistryRejectsInvalidV5RuleFieldReference verifies that a v5 rule's
+// TestRegistryRejectsInvalidV7RuleFieldReference verifies that a v7 rule's
 // explicit field reference is validated while loading, not only when a message
 // applies the rule.
-func TestRegistryRejectsInvalidV5RuleFieldReference(t *testing.T) {
+func TestRegistryRejectsInvalidV7RuleFieldReference(t *testing.T) {
 	base := loadFramingFixture(t)
 	raw := mutateDescriptorFileOption(t, base, framingBytes(t), framingSchemaFile, func(meta protoreflect.Message) {
 		rules := meta.Mutable(dynamicField(t, meta, "rules")).List()
@@ -218,7 +218,7 @@ func TestRegistryRejectsInvalidV5RuleFieldReference(t *testing.T) {
 	})
 	_, err := Load(raw, LoadOptions{})
 	if !IsCode(err, ErrInvalidDescriptor) {
-		t.Fatalf("invalid v5 rule field reference = %v, want ErrInvalidDescriptor", err)
+		t.Fatalf("invalid v7 rule field reference = %v, want ErrInvalidDescriptor", err)
 	}
 	if !strings.Contains(err.Error(), "missing_field") {
 		t.Errorf("invalid field reference error does not identify the field: %v", err)
@@ -270,8 +270,8 @@ func TestMandatoryNonIEILvAndLvE(t *testing.T) {
 	if got := messageField(subMessageField(msg, "optional_ie"), "value").Uint(); got != 0x11 {
 		t.Errorf("optional IE payload = 0x%X, want 0x11", got)
 	}
-	if decoded.RulesRegistryVersion != 5 {
-		t.Errorf("decoded registry version = %d, want 5", decoded.RulesRegistryVersion)
+	if decoded.RulesRegistryVersion != 7 {
+		t.Errorf("decoded registry version = %d, want 7", decoded.RulesRegistryVersion)
 	}
 
 	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
@@ -523,11 +523,11 @@ func TestFullDescriptorLoadFromEnvironment(t *testing.T) {
 	if got := schema.DescriptorSHA256(); got != fullDescriptorSHA256 {
 		t.Errorf("descriptor SHA-256 = %s, want %s", got, fullDescriptorSHA256)
 	}
-	if got := schema.SchemaVersion(); got != "2.3.0" {
-		t.Errorf("schema version = %q, want 2.3.0", got)
+	if got := schema.SchemaVersion(); got != "2.4.0" {
+		t.Errorf("schema version = %q, want 2.4.0", got)
 	}
-	if got := schema.RulesRegistryVersion(); got != 5 {
-		t.Errorf("registry version = %d, want 5", got)
+	if got := schema.RulesRegistryVersion(); got != 7 {
+		t.Errorf("registry version = %d, want 7", got)
 	}
 	if got := len(schema.Rules()); got != 833 {
 		t.Errorf("rules = %d, want 833", got)
