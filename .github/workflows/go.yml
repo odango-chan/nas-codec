@@ -149,6 +149,19 @@ jobs:
               exit 1
             fi
           done
+      - name: Report recovered NAS corpus replay
+        env:
+          NAS_CODEC_RUN_CORPUS_DIAGNOSTIC: "1"
+        run: go test -count=1 -v -run '^TestCorpusRecoveryPlainNASDiagnostic      - name: Race test
+        run: go test -count=1 -race ./...
+      - name: Ensure tracked files were not modified
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            echo "::error::CI modified tracked files; validation workflows must be read-only"
+            exit 1
+          fi
+ .
       - name: Test
         run: go test -count=1 ./...
       - name: Race test
