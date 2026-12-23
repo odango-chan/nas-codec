@@ -41,13 +41,8 @@
       "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationFailure",
       "license": "Apache-2.0",
       "wire_hex": "7e005900300e000102030405060708090a0b0c0d",
-      "expect": "reject",
-      "error": "CONDITION_VIOLATION",
-      "expected_rule_id": "R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER",
-      "context": {
-        "procedure_is_5g_aka_authentication": true
-      },
-      "note": "The cross-message condition is now evaluated. The seed carries 5GMM cause 0, not cause 21, so the authentication-failure parameter is not allowed."
+      "expect": "accept",
+      "note": "The complete wire message is decoded without prior-procedure context. Whether it is valid in the current 5G-AKA procedure is outside the Codec boundary."
     },
     {
       "id": "free5gc-pdu-session-authentication-command-epco-fixed-bits",
