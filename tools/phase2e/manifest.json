@@ -1,0 +1,39 @@
+{
+  "schema": "nas-codec-phase2e-manifest-v1",
+  "descriptor": {
+    "repository": "odango-chan/ca-schemas",
+    "commit": "707d8132b5e28478589402410ceaae26f230e263",
+    "path": "packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb",
+    "sha256": "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6",
+    "note": "Unmodified CI-pinned descriptor. This repository never vendors ca-schemas."
+  },
+  "revisions": {
+    "pr11": "034b5deb6a8263b6fd5fcf183771c6faf89a39e2",
+    "pr12": "802e674c72619917aac2c6e7f10312c1ccbd1c4d"
+  },
+  "external_corpus": {
+    "archive": "NAS_Phase2E_Replay.zip",
+    "samples": {
+      "name": "samples.csv",
+      "sha256": "4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb",
+      "rows": 408,
+      "unique_plain_sha256": 299,
+      "redistribution": "Not committed. Mixed provenance: OxiRush (Apache-2.0), free5GC (Apache-2.0), and hzane rows whose official distribution license is not established."
+    },
+    "contexts": {
+      "name": "contexts.csv",
+      "sha256": "0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95",
+      "rows": 848,
+      "empty_rows": 408,
+      "candidate_rows": 440,
+      "historical_origin": "NAS_Phase2B_Replay_v0.10.zip",
+      "note": "Historical hypotheses for diagnosis only; status columns are not treated as current results."
+    },
+    "supporting_files": {
+      "sources.json": "87c377e0cb9c7e8f102edea7d06b1c8b6689f2da1369dbcb958643019d142b48",
+      "README.txt": "893dfe340525277f9df3ae6e366ce65ce6c5587c6f787c6e9c995a3ed8f6576e",
+      "LICENSE-OxiRush": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1",
+      "LICENSE-free5gc": "ed127da2459a21616a5b84450ed3b77a68468db5758592bdfbf5f0008f90a925"
+    }
+  }
+}

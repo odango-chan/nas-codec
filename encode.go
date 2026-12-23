@@ -19,6 +19,13 @@ type EncodeOptions struct {
 // using the same DescriptorSet metadata and rule interpreter as Decode.
 // proto.Marshal is never used as the NAS encoder.
 func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, error) {
+	return s.encode(message, opts, nil)
+}
+
+// encode is the shared implementation behind Encode. observer is nil in the
+// production build; the Phase 2-E experiment build installs a diagnostic
+// observer without changing Encode's behavior.
+func (s *Schema) encode(message proto.Message, opts EncodeOptions, observer phase2eObserver) ([]byte, error) {
 	if message == nil {
 		return nil, newError(ErrInvalidMessage, "nil ProtoBuf message")
 	}
@@ -37,6 +44,7 @@ func (s *Schema) Encode(message proto.Message, opts EncodeOptions) ([]byte, erro
 		messageType: mt,
 		direction:   messageDirection(mt.Meta.Direction),
 		context:     opts.Context,
+		phase2e:     observer,
 	}
 	ctx.pushScope(m)
 	defer ctx.popScope()
