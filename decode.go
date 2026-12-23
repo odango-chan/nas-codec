@@ -9,11 +9,10 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 )
 
-// DecodeOptions controls a NAS wire decode.
+// DecodeOptions supplies decisions needed only when a conditional NAS wire
+// layout cannot be determined from the current message and its descriptor.
+// It is not a facility for supplying procedure, session or network state.
 type DecodeOptions struct {
-	// Context carries the caller-supplied decisions declared by
-	// EXECUTABLE_WITH_CONTEXT rules. A rule that needs a key the caller did not
-	// supply fails with ErrMissingContext; the engine never defaults it.
 	Context map[string]bool
 }
 
@@ -88,8 +87,9 @@ func (p *parseSession) close() {
 // beginParse performs the structural part of Decode: EPD/message dispatch,
 // header, mandatory imperative part, IEI framing and every layout, length,
 // boundary, range, oneof and conditional-block decision needed to consume the
-// wire. It deliberately stops before the post-parse presence walk. On success
-// the returned session owns the pushed root scope; the caller must call close.
+// wire. Once the complete message exists, Decode performs its message-local
+// constraint walk before returning. On success the returned session owns the
+// pushed root scope; the caller must call close.
 //
 // The context is copied at entry so caller mutation cannot change decisions
 // made while interpreting a conditional wire-layout rule.
