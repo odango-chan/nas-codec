@@ -42,3 +42,18 @@ The two OxiRush TSV files are reproduced from an Apache-2.0 project. See `OxiRus
 - Unique merged messages: 168. Cross-source byte-identical messages: 8.
 - `corpus-recovery-summary.tsv` records counts and exclusions. Fuzz seeds remain separate; GPL-3.0 hzane binaries remain provenance-only.
 - The remaining 41 free5GC rows are not included as recovered historical messages. See `free5gc-extracted.tsv` and its extraction status; non-matching/partial byte literals must not be treated as recovered corpus entries.
+
+## Formal Descriptor replay diagnostic (2026-12-23)
+
+The pinned formal ca-schemas DescriptorSet was loaded in GitHub Actions. The 168 exact-byte-unique messages were replayed with an **empty caller context**. This is a diagnostic baseline, not a final codec acceptance gate.
+
+- Decode: 88 succeeded; 80 failed.
+- Decode failure categories: 49 `MISSING_CONTEXT`, 12 `INCOMPLETE_RULE`, 10 `TRUNCATED`, 3 `CONDITION_VIOLATION`, 3 `UNSUPPORTED_RULE`, 2 `UNKNOWN_MESSAGE_TYPE`, 1 `INVALID_LENGTH`.
+- Encode after successful Decode: 51 succeeded; 37 failed, all with `MISSING_CONTEXT`.
+- All 51 successful Encode results were byte-identical to their input; 0 round-trip mismatches.
+
+Interpretation:
+- The largest current blocker is not raw byte framing but Decode executing context-dependent conditional-presence validation. 49 complete wire inputs could not be decoded with an empty context because the current API requires caller-supplied procedure/UE/network-state decisions.
+- This supports a follow-up design separation: structural wire parsing should be able to return the decoded message without requiring out-of-band context; context-dependent semantic/conditional validation should be a separate, explicit operation. Do not silently default context values.
+- The 12 incomplete-rule, 3 unsupported-rule, 3 condition-violation, 2 unknown-message-type and 1 invalid-length cases remain separate schema/engine/sample triage items.
+- The 37 Encode context failures show the same external-decision dependency on serialization. Successful round trips prove byte parity only for the 51 vectors that passed both stages.
