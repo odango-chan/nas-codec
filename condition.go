@@ -1062,34 +1062,29 @@ func layoutStepsBindConditionToField(steps []LayoutStep, ruleID, fieldName strin
 // consumed by a wire-layout program, or whose field has explicit bit/variable
 // positioning. These are structural decisions and must remain fail-closed.
 func (s *Schema) fieldConditionAffectsWireLayout(f *Field) bool {
-	if f == nil {
+	if f == nil || f.Condition == nil {
+		return false
+	}
+	// An IEI-bearing field is self-framed by its IEI and length metadata. Its
+	// presence can be read from the packet itself; a 3GPP business precondition
+	// must not be promoted into a wire-layout input.
+	if f.Meta.IEI != nil {
 		return false
 	}
 	if f.Meta.VariablePosition || f.Meta.BitOctet != nil || f.Meta.BitMSB != nil || f.Meta.BitWidth != nil {
 		return true
 	}
+	// A conditional block explicitly controls a set of wire fields. Its
+	// condition is part of the layout and must remain fail-closed.
+	if s.fieldConditionHasConditionalBlock(f, true) || s.fieldConditionHasConditionalBlock(f, false) {
+		return true
+	}
 	if f.Desc.Kind() == protoreflect.MessageKind || f.Desc.Kind() == protoreflect.BytesKind {
-		// Skipping an unframed variable-length value changes the boundary of
-		// following fields. Such a decision remains structural and fail-closed.
+		// A caller-supplied condition on an unframed variable-length value
+		// leaves the decoder unable to determine the next boundary. Do not guess.
 		hasBoundary := f.LengthDeriv != nil || f.Meta.LengthDerivationRuleID != "" ||
 			f.Meta.CountRuleID != "" || f.Meta.ElementLayoutRuleID != ""
-		if !hasBoundary {
-			return true
-		}
-	}
-	if f.Condition == nil {
-		return false
-	}
-	fieldName := string(f.Desc.Name())
-	messageName := string(f.Desc.ContainingMessage().FullName())
-	for _, rule := range s.rules {
-		if rule.ElementLayout == nil {
-			continue
-		}
-		if rule.ElementLayout.ElementMessage != "" && rule.ElementLayout.ElementMessage != messageName {
-			continue
-		}
-		if layoutStepsBindConditionToField(rule.ElementLayout.Steps, f.Condition.ID, fieldName) {
+		if !hasBoundary && conditionUsesExternalContext(f.Condition.Condition) {
 			return true
 		}
 	}
