@@ -199,6 +199,15 @@ func TestPhase2D2BConditionalBlockEncodeSingleField(t *testing.T) {
 
 	runP2D2BPositiveCases(t, schema, []p2d2bPositiveCase{
 		{
+			name:    "condition true encodes a default-zero scalar field",
+			ieField: ieField,
+			context: trueCtx,
+			build: func(t *testing.T, e protoreflect.Message) {
+				p2d2bSetUint(t, e, "base", 0xA1)
+			},
+			wantWire: "7d0000c17102a100",
+		},
+		{
 			name:    "condition true encodes the single field",
 			ieField: ieField,
 			context: trueCtx,

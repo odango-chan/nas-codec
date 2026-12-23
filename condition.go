@@ -915,15 +915,16 @@ func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, c
 	if !applies {
 		return false, nil
 	}
-	present := fieldIsPresent(msg, f.Desc) || implicitScalarValueAvailable(f.Desc)
+	hasExplicitValue := fieldIsPresent(msg, f.Desc)
+	valueAvailable := hasExplicitValue || implicitScalarValueAvailable(f.Desc)
 	if !satisfied {
-		if !decode && present {
+		if !decode && hasExplicitValue {
 			return false, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
 				MessageTy: string(msg.Descriptor().FullName()), Message: "layout field is present although its wire condition is false"}
 		}
 		return true, nil
 	}
-	if !decode && !present {
+	if !decode && !valueAvailable {
 		return false, &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
 			MessageTy: string(msg.Descriptor().FullName()), Message: "layout field is absent although its wire condition is true"}
 	}
