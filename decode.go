@@ -72,10 +72,10 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 // message scope stays pushed on ctx until close is called, so the final
 // message-internal constraint walk can reuse the original scope.
 type parseSession struct {
-	ctx     *evalContext
-	mt      *MessageType
-	msg     protoreflect.Message
-	wire    []byte
+	ctx  *evalContext
+	mt   *MessageType
+	msg  protoreflect.Message
+	wire []byte
 }
 
 func (p *parseSession) close() {
