@@ -137,7 +137,7 @@ jobs:
             TestPhase2F2OptionalScalarPresenceStates
             TestPhase2F2FiveGsMobileIdentityZeroWire
             TestPhase2F2FiveGsMobileIdentityConditionalPresence
-            TestPhase2F2IdentityResponseZeroFieldsParseDecodeEncode
+            TestPhase2F2IdentityResponseZeroFieldsDecodeEncode
             TestPhase2F2IdentityResponseMissingMandatoryStillRejected
           )
           pattern=$(IFS='|'; echo "${required[*]}")
