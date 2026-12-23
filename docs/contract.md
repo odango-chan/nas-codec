@@ -123,7 +123,7 @@ declaration outside this set fails closed when an operation needs it, with
 | IE framing | V (fixed header or mandatory V block), T (type-only optional/conditional occurrence with no value part), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. Every repeatable optional/conditional occurrence is reinterpreted per list element, preserving list order. |
 | Value layout | Field plan by `bit_octet`/`bit_msb`/`bit_width`, multi-octet bit fields, fixed bit regions, value ranges, optional byte fields with a known delegation boundary. |
 | Repeated lists in a value part | Element layout rule plus optional `count_source_field` / `ENCODED_ELEMENT_COUNT` count rule. |
-| Element layout steps | `FIELD`, `LENGTH_FIELD` (followed by `ONE_OF_VARIANT`), `ONE_OF_VARIANT` (sibling-field discriminator), `REPEATED_ELEMENT` (`ELEMENT_COUNT`, `CONTAINER_END` or `NEXT_MARKER`), `CONDITIONAL_BLOCK` (decode), `FIXED_OCTETS`, `END`. |
+| Element layout steps | `FIELD`, `LENGTH_FIELD` (followed by `ONE_OF_VARIANT`), `ONE_OF_VARIANT` (sibling-field discriminator), `REPEATED_ELEMENT` (`ELEMENT_COUNT`, `CONTAINER_END` or `NEXT_MARKER`), `CONDITIONAL_BLOCK` (recursive, Decode and Encode), `FIXED_OCTETS`, `END`. |
 | Rule kinds | `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`, `LENGTH_WIDTH` (default width, discriminator/direction cases, one/two-octet widths), `CONSISTENCY` (`MUTUAL_EXCLUSION`, `SEQUENCE_PAIRING` with one-to-one adjacent pairing), `DELEGATED_STRUCTURE` with a known boundary. |
 | Condition operands | `CONTEXT_FLAG`, `FIELD_VALUE`, `FIELD_PRESENCE`, `MESSAGE_DIRECTION`; `all_of`, `any_of`, `not`. Field references resolve the current message, an enclosing message or an explicitly named direct-child message instance; multiple live instances are ambiguous and fail closed. |
 | Delegated boundaries | `LENGTH_DELIMITED`, `ENCLOSING_REMAINING`, `FIXED_OCTETS`, `VARIANT_OCTETS` (payload carried as `bytes`). |
@@ -140,6 +140,8 @@ Declared but **not** executable in this engine build (fail closed):
   guessing the shared-octet value.
 - `NAS_LAYOUT_STEP_KIND_DISCRIMINATOR_OCTET`,
   `NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD`.
+- A layout `FIELD` step for a `bytes` field with declared bit coordinates:
+  the current engine rejects it explicitly instead of writing zero bits.
 - Condition operands `SEQUENCE_PREDECESSOR` and `SEQUENCE_SUCCESSOR`.
 - Cross-message `COUNT` and `LENGTH_DERIVATION` field references (the runtime
   returns `UNSUPPORTED_RULE`; resolution is not guessed from a message full
@@ -191,6 +193,13 @@ must agree:
   with no matching binding in scope for the current operation, fails closed
   with `UNSUPPORTED_RULE`; the engine never falls back to an unrelated binding
   or guesses the block presence.
+- On Encode a selected conditional block executes its declared steps in order
+  through the same element encoder, including nested conditional blocks,
+  length/value pairs and repeated elements. A false block emits no bytes. If a
+  field that the skipped block would have encoded is present in the message,
+  Encode fails with `CONDITION_VIOLATION` instead of silently dropping it; a
+  field that carries its own conditional-presence rule is also validated by
+  the shared condition walker.
 
 ## Consistency rules
 
@@ -278,6 +287,9 @@ The exact coverage of the full 833-rule v5 registry is recorded in
 | Phase 2-D.2-A conditional-block fixture source | [`testdata/schema/phase2d2a_blocks.proto`](../testdata/schema/phase2d2a_blocks.proto) (original, synthetic, non-normative; registry v5) |
 | Phase 2-D.2-A conditional-block fixture descriptor | [`testdata/schema/phase2d2a_blocks.descriptor.pb`](../testdata/schema/phase2d2a_blocks.descriptor.pb) |
 | Phase 2-D.2-A conditional-block fixture generator | [`scripts/gen-phase2d2a-blocks-fixture.sh`](../scripts/gen-phase2d2a-blocks-fixture.sh) |
+| Phase 2-D.2-B synthetic fixture source | [`testdata/schema/phase2d2b.proto`](../testdata/schema/phase2d2b.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-B synthetic fixture descriptor | [`testdata/schema/phase2d2b.descriptor.pb`](../testdata/schema/phase2d2b.descriptor.pb) |
+| Phase 2-D.2-B fixture generator | [`scripts/gen-phase2d2b-fixture.sh`](../scripts/gen-phase2d2b-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
 | NewNAS common enum dependency | [`examples/newnas/schema/nas_newnas_common.proto`](../examples/newnas/schema/nas_newnas_common.proto) |
 | NewNAS source-fixture rule subset | [`examples/newnas/schema/nas_newnas_rules.proto`](../examples/newnas/schema/nas_newnas_rules.proto), source registry generation 6 (8 of 496 rules; unsupported by the engine) |

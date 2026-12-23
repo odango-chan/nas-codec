@@ -104,3 +104,16 @@ does not match the block's element message, and the fail-closed behavior when
 no binding applies to the current operation. `phase2d2a_blocks.descriptor.pb`
 is compiled from it by `scripts/gen-phase2d2a-blocks-fixture.sh` with the same
 pinned toolchain. It is not derived from any real NAS message or 3GPP schema.
+
+## Phase 2-D.2-B conditional-block encode fixture
+
+`phase2d2b.proto` is an original, synthetic, non-normative Registry-v5 fixture
+for recursive conditional-block encoding. It covers selected one-field and
+multi-field blocks, unselected blocks with absent and forbidden present fields,
+missing conditionally required fields, consecutive and nested blocks, ordinary
+fields before and after blocks, non-byte-aligned fields, length/value pairs
+inside blocks, cross-message conditions, per-repeated-instance conditions and
+an unsupported child step that fails closed without partial bytes.
+`phase2d2b.descriptor.pb` is compiled from it by
+`scripts/gen-phase2d2b-fixture.sh` with the same pinned toolchain. It is not
+derived from any real NAS message or 3GPP schema.
