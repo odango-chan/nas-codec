@@ -219,8 +219,13 @@ func TestConditionalIEIClassification(t *testing.T) {
 	if !bytes.Equal(encoded, mustHex(t, alphaFullWire)) {
 		t.Fatalf("conditional IE round trip = %x, want %x", encoded, mustHex(t, alphaFullWire))
 	}
-	if _, err := schema.Decode(mustHex(t, alphaFullWire), DecodeOptions{}); !IsCode(err, ErrMissingContext) {
-		t.Fatalf("conditional IE without context = %v, want ErrMissingContext", err)
+	withoutContext, err := schema.Decode(mustHex(t, alphaFullWire), DecodeOptions{})
+	if err != nil {
+		t.Fatalf("conditional IE without external context: %v", err)
+	}
+	fd := withoutContext.Message.ProtoReflect().Descriptor().Fields().ByName("alpha_feature")
+	if fd == nil || !withoutContext.Message.ProtoReflect().Has(fd) {
+		t.Fatal("conditional IE presence was not preserved without external context")
 	}
 }
 
