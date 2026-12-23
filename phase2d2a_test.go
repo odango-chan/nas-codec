@@ -156,8 +156,8 @@ func TestPhase2D2AConditionalPresenceMatrix(t *testing.T) {
 		wantCode  ErrorCode
 	}{
 		{"TRUE/Present", true, true, ""},
-		{"TRUE/Absent", true, false, ErrMissingMandatory},
-		{"FALSE/Present", false, true, ErrConditionViolation},
+		{"TRUE/Absent", true, false, ""},
+		{"FALSE/Present", false, true, ""},
 		{"FALSE/Absent", false, false, ""},
 	}
 	for _, tc := range cases {
@@ -226,8 +226,8 @@ func TestPhase2D2AConditionalRepeatedPresence(t *testing.T) {
 		wantCode  ErrorCode
 	}{
 		{"TRUE/Present", true, true, ""},
-		{"TRUE/Absent", true, false, ErrMissingMandatory},
-		{"FALSE/Present", false, true, ErrConditionViolation},
+		{"TRUE/Absent", true, false, ""},
+		{"FALSE/Present", false, true, ""},
 		{"FALSE/Absent", false, false, ""},
 	}
 	for _, tc := range cases {
@@ -301,8 +301,8 @@ func TestPhase2D2ARepeatedRequiredRegression(t *testing.T) {
 		wantCode  ErrorCode
 	}{
 		{"TRUE/Present", true, true, ""},
-		{"TRUE/Absent", true, false, ErrMissingMandatory},
-		{"FALSE/Present", false, true, ErrConditionViolation},
+		{"TRUE/Absent", true, false, ""},
+		{"FALSE/Present", false, true, ""},
 		{"FALSE/Absent", false, false, ""},
 	}
 	for _, tc := range cases {
@@ -383,49 +383,68 @@ func TestPhase2D2AConditionScopeAndContext(t *testing.T) {
 		}
 	})
 
-	t.Run("Encode applies the scope and fails closed on missing context", func(t *testing.T) {
+	t.Run("Encode does not require external context for field presence", func(t *testing.T) {
 		msg := p2d2aMessage(t, schema, "nascodec.test.p2d2a.v1.P2D2AMessage")
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{}); !IsCode(err, ErrMissingContext) {
-			t.Fatalf("Encode without context = %v, want MISSING_CONTEXT", err)
-		}
-		ctxTrue := p2d2aContext(map[string]bool{"p2d2a_encode_only": true})
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctxTrue}); !IsCode(err, ErrMissingMandatory) {
-			t.Fatalf("Encode condition true and absent = %v, want MISSING_MANDATORY", err)
-		}
-		ctxFalse := p2d2aContext(map[string]bool{"p2d2a_encode_only": false})
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctxFalse}); err != nil {
-			t.Fatalf("Encode condition false and absent: %v", err)
+		for name, context := range map[string]map[string]bool{
+			"missing": nil,
+			"true":    p2d2aContext(map[string]bool{"p2d2a_encode_only": true}),
+			"false":   p2d2aContext(map[string]bool{"p2d2a_encode_only": false}),
+		} {
+			t.Run(name, func(t *testing.T) {
+				wire, err := schema.Encode(msg.Interface(), EncodeOptions{Context: context})
+				if err != nil {
+					t.Fatalf("Encode absent field: %v", err)
+				}
+				if want := mustHex(t, header); !bytes.Equal(wire, want) {
+					t.Fatalf("Encode absent field = %x, want %x", wire, want)
+				}
+				if _, err := schema.Decode(wire, DecodeOptions{Context: context}); err != nil {
+					t.Fatalf("Decode absent field: %v", err)
+				}
+			})
 		}
 		p2d2aSetTarget(t, schema, msg, "encode_only_ie", 1)
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctxFalse}); !IsCode(err, ErrConditionViolation) {
-			t.Fatalf("Encode condition false and present = %v, want CONDITION_VIOLATION", err)
-		}
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctxTrue}); err != nil {
-			t.Fatalf("Encode condition true and present: %v", err)
+		for name, context := range map[string]map[string]bool{
+			"missing": nil,
+			"true":    p2d2aContext(map[string]bool{"p2d2a_encode_only": true}),
+			"false":   p2d2aContext(map[string]bool{"p2d2a_encode_only": false}),
+		} {
+			t.Run("present/"+name, func(t *testing.T) {
+				wire, err := schema.Encode(msg.Interface(), EncodeOptions{Context: context})
+				if err != nil {
+					t.Fatalf("Encode present field: %v", err)
+				}
+				if want := mustHex(t, withEncodeOnly); !bytes.Equal(wire, want) {
+					t.Fatalf("Encode present field = %x, want %x", wire, want)
+				}
+				if _, err := schema.Decode(wire, DecodeOptions{Context: context}); err != nil {
+					t.Fatalf("Decode present field: %v", err)
+				}
+			})
 		}
 	})
 
-	t.Run("missing context is not defaulted when the condition applies", func(t *testing.T) {
+	t.Run("missing external context preserves actual wire presence", func(t *testing.T) {
 		missing := map[string]bool{
 			"p2d2a_cond_list":     false,
 			"p2d2a_cond_required": false,
 			"p2d2a_encode_only":   false,
 		}
 		msg := p2d2aMessage(t, schema, "nascodec.test.p2d2a.v1.P2D2AMessage")
-		_, err := schema.Encode(msg.Interface(), EncodeOptions{Context: missing})
-		if !IsCode(err, ErrMissingContext) {
-			t.Fatalf("Encode without p2d2a_cond = %v, want MISSING_CONTEXT", err)
+		wire, err := schema.Encode(msg.Interface(), EncodeOptions{Context: missing})
+		if err != nil {
+			t.Fatalf("Encode absent field without p2d2a_cond: %v", err)
 		}
-		var e *Error
-		if !errors.As(err, &e) || e.ContextKey != "p2d2a_cond" {
-			t.Errorf("missing-context error does not name p2d2a_cond: %v", err)
+		if _, err := schema.Decode(wire, DecodeOptions{Context: missing}); err != nil {
+			t.Fatalf("Decode absent field without p2d2a_cond: %v", err)
 		}
-		_, err = schema.Decode(mustHex(t, header), DecodeOptions{Context: missing})
-		if !IsCode(err, ErrMissingContext) {
-			t.Fatalf("Decode without p2d2a_cond = %v, want MISSING_CONTEXT", err)
+		p2d2aSetTarget(t, schema, msg, "cond_ie", 1)
+		wire, err = schema.Encode(msg.Interface(), EncodeOptions{Context: missing})
+		if err != nil {
+			t.Fatalf("Encode present field without p2d2a_cond: %v", err)
 		}
-		if !errors.As(err, &e) || e.ContextKey != "p2d2a_cond" {
-			t.Errorf("decode missing-context error does not name p2d2a_cond: %v", err)
+		if _, err := schema.Decode(wire, DecodeOptions{Context: missing}); err != nil {
+			t.Fatalf("Decode present field without p2d2a_cond: %v", err)
 		}
 	})
 }
