@@ -101,14 +101,14 @@ Parse 成功未被统计为协议验证通过。
 
 1. `FiveGsMobileIdentity` 的 `odd_even_indication`、`supi_format`、`eui64_spare_bits`
    使用隐式 presence，条件标量/位域无法区分合法零值与字段缺失；Phase 2-E 报告为
-   27/408、11/299 条 `MISSING_MANDATORY`。需要显式 presence 迁移并重新生成 Schema。
+   27/408、21/299 条 `MISSING_MANDATORY`。需要显式 presence 迁移并重新生成 Schema。
 2. 条件规则尚未区分“仅作为包含条件（may be included only when）”与“条件成立必须存在”。
    Phase 2-E 报告有 4 条规则摘要明确为前者却执行双向约束，影响 29/408、24/299 条；
-   另有 36 个候选规则 ID 需核对原条款。本轮未改变条件规则的必要性/充分性语义。
+   固定 Descriptor 全量文本筛选共得到 36 个候选规则 ID。4 条为报告归因口径，待逐项核对 ID 与原条款，不与 36 相加。本轮未改变条件规则的必要性/充分性语义。
 3. `R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT` 仍为 `INCOMPLETE`，
    Phase 2-E 报告影响 16/408、14/299 条；属于 delegated packet filter 范围。
 4. `R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT` 的 placement 能力当前引擎未实现，
-   影响 2/408、1/299 条；属于 placement 范围。
+   据 Phase 2-E 报告影响 2/408、2/299 条；属于 placement 范围。
 5. Phase 2-E 观测到的 81 个 context key 来源仍为未知，需要独立来源核实；
    本轮没有根据字段存在性反推业务上下文。
 6. 上述 Schema/引擎问题应在后续阶段单独开基线；不得以 Parse 成功或本轮回放 MATCH 作为协议正确性证明。

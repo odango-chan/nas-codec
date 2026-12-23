@@ -18,6 +18,7 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+CONTEXTS_SHA = "0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95"
 SAMPLES_SHA = "4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb"
 DESCRIPTOR_SHA = "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"
 
@@ -62,7 +63,8 @@ def run_revision(label, repo, ref, driver, descriptor, cases):
     env = dict(os.environ, GOWORK="off")
     output = sp.check_output(["go", "run", str(driver), str(descriptor)], input=payload, cwd=work, env=env)
     results = [json.loads(line) for line in output.splitlines()]
-    assert len(results) == len(cases), (label, len(results), len(cases))
+    if len(results) != len(cases):
+        raise SystemExit(f"{label}: expected {len(cases)} results, got {len(results)}")
     if cleanup is not None:
         cleanup.cleanup()
     return results
@@ -107,11 +109,17 @@ def main():
     samples_path = Path(args.samples)
     contexts_path = Path(args.contexts)
     descriptor = Path(args.descriptor)
-    assert sha(samples_path) == SAMPLES_SHA, "unexpected samples.csv"
-    assert sha(descriptor) == DESCRIPTOR_SHA, "unexpected descriptor"
+    for path, expected, name in (
+        (samples_path, SAMPLES_SHA, "samples.csv"),
+        (contexts_path, CONTEXTS_SHA, "contexts.csv"),
+        (descriptor, DESCRIPTOR_SHA, "descriptor"),
+    ):
+        if sha(path) != expected:
+            raise SystemExit(f"unexpected {name} SHA-256")
     samples = read_csv(samples_path)
     rows = read_csv(contexts_path)
-    assert len(samples) == 408 and len(rows) == 848
+    if len(samples) != 408 or len(rows) != 848:
+        raise SystemExit("unexpected corpus size")
     cases = build_cases(samples, rows)
 
     baseline = run_revision("baseline", args.baseline_repo, args.baseline_ref,
