@@ -830,12 +830,42 @@ const (
 	advisory       int32 = 4
 )
 
-// requiredPresence returns the expected presence for this occurrence.
-// A satisfied implication preserves actual presence without consulting C.
-// Structural consumers still evaluate the raw expression.
+// conditionUsesExternalContext reports whether an expression depends on a
+// caller-supplied flag. Such flags describe procedure or network state, not the
+// current message's wire representation. They must not make a structurally
+// complete message fail the post-decode field-presence walk. Conditional layout
+// blocks still evaluate their expressions while consuming/producing wire bytes,
+// because those decisions can change the boundary and cannot be guessed.
+func conditionUsesExternalContext(expr *ConditionExpr) bool {
+	if expr == nil {
+		return false
+	}
+	if expr.Operand != nil {
+		return expr.Operand.Kind == operandKindContextFlag
+	}
+	for _, child := range expr.AllOf {
+		if conditionUsesExternalContext(child) {
+			return true
+		}
+	}
+	for _, child := range expr.AnyOf {
+		if conditionUsesExternalContext(child) {
+			return true
+		}
+	}
+	return conditionUsesExternalContext(expr.Not)
+}
+
+// requiredPresence checks constraints that can be determined from the current
+// message. Caller-supplied procedure/network flags are deliberately not
+// interpreted as Codec semantics: the actual wire presence is preserved.
+// REPEATED_REQUIRED and message-local conditions remain enforced.
 func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalContext, decode, present bool) (bool, bool, error) {
 	b, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
 	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == advisory || b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {
+		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
+	}
+	if ok && scopeIncludes(b.Scope, decode) && conditionUsesExternalContext(b.Expr) {
 		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
 	}
 	return s.evaluateConditionForOperation(f, msg, ctx, decode)
