@@ -727,7 +727,7 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 		fd := f.Desc
 		present := fieldIsPresent(msg, fd)
 		requiredRepeated := fd.IsList() && f.Meta.Repetition == repetitionRepeatedRequired
-		externalPresenceCondition := fieldConditionUsesExternalContext(f, msg, decode)
+		externalPresenceCondition := s.fieldConditionUsesExternalContext(f, msg, decode)
 		if present || requiredRepeated {
 			if err := s.checkFieldRulesExecutable(f, msg, decode); err != nil {
 				return annotate(err, func(e *Error) {
@@ -812,7 +812,7 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 // actually present; a rule on an absent optional field is not needed for the
 // operation. In particular, CONSISTENCY rules are intentionally outside the
 // type-level preflight over reachable oneof branches and are enforced here.
-func fieldConditionUsesExternalContext(f *Field, msg protoreflect.Message, decode bool) bool {
+func (s *Schema) fieldConditionUsesExternalContext(f *Field, msg protoreflect.Message, decode bool) bool {
 	if f == nil || f.Condition == nil || msg == nil {
 		return false
 	}
@@ -828,7 +828,7 @@ func (s *Schema) checkFieldRulesExecutable(f *Field, msg protoreflect.Message, d
 		f.ElementLayout, f.Count, f.LengthDeriv, f.Delegation,
 		f.Placement, f.Consistency, f.LengthWidth,
 	}
-	if !fieldConditionUsesExternalContext(f, msg, decode) {
+	if !s.fieldConditionUsesExternalContext(f, msg, decode) {
 		rules = append(rules, f.Condition)
 	}
 	for _, rule := range rules {
