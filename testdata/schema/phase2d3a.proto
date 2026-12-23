@@ -30,7 +30,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "nascodec.test.p2d3a.v1.phase2d3a"
   field_number_policy: "field numbers are a stable ABI namespace"
   iei_mapping_policy: "IEIs live only in the field option (nas).iei"
-  rules_registry_version: 5
+  rules_registry_version: 7
   rules_registry_description: "Rules used by the synthetic Phase 2-D.3-A fixture."
 
   rules {
@@ -41,6 +41,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d3a.v1.P2D3ARoot"
           field: "gated_child"
@@ -55,6 +56,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d3a.v1.P2D3ARoot"
           field: "gated_scalars"
@@ -79,6 +81,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d3a.v1.P2D3AGatedChild"
           field: "extra"
@@ -107,6 +110,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d3a.v1.P2D3AItem"
           field: "conditional_child"

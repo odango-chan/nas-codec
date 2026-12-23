@@ -82,7 +82,12 @@ func (s *Schema) validateRulePayloadReferences(rule *Rule) error {
 		if rule.Condition == nil {
 			return newError(ErrInvalidDescriptor, "conditional rule %s has no payload", rule.ID)
 		}
-		for _, binding := range rule.Condition.Bindings {
+		for i, binding := range rule.Condition.Bindings {
+			for _, prev := range rule.Condition.Bindings[:i] {
+				if prev.Field.Message == binding.Field.Message && prev.Field.Field == binding.Field.Field && (prev.Scope == binding.Scope || prev.Scope == conditionScopeBoth || binding.Scope == conditionScopeBoth) {
+					return newError(ErrInvalidDescriptor, "conditional rule %s has overlapping scopes for %s", rule.ID, binding.Field.Field)
+				}
+			}
 			if err := s.validateRuleFieldRef(rule.ID, "condition binding", binding.Field); err != nil {
 				return err
 			}

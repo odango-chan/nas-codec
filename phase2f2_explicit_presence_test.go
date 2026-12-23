@@ -96,11 +96,11 @@ func TestPhase2F2ExplicitPresenceDescriptor(t *testing.T) {
 	if got := schema.DescriptorSHA256(); got != fullDescriptorSHA256 {
 		t.Fatalf("descriptor SHA-256 = %s, want %s", got, fullDescriptorSHA256)
 	}
-	if got := schema.SchemaVersion(); got != "2.3.0" {
-		t.Fatalf("schema version = %q, want 2.3.0", got)
+	if got := schema.SchemaVersion(); got != "2.4.0" {
+		t.Fatalf("schema version = %q, want 2.4.0", got)
 	}
-	if got := schema.RulesRegistryVersion(); got != 5 {
-		t.Fatalf("registry version = %d, want 5", got)
+	if got := schema.RulesRegistryVersion(); got != 7 {
+		t.Fatalf("registry version = %d, want 7", got)
 	}
 	md, err := schema.resolveMessage("ca.protocol.nas.v1.FiveGsMobileIdentity")
 	if err != nil {

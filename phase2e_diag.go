@@ -294,7 +294,7 @@ func (s *Schema) walkMessageConditionsLenient(msg protoreflect.Message, ctx *eva
 					e.Field = string(fd.Name())
 				})
 			}
-			applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
+			applies, satisfied, err := s.requiredPresence(f, msg, ctx, decode, present)
 			if err != nil {
 				if !errors.Is(err, &Error{Code: ErrMissingContext}) {
 					return annotate(err, func(e *Error) {

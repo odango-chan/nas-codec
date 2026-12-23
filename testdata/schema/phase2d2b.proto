@@ -28,7 +28,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "nascodec.test.p2d2b.v1.phase2d2b"
   field_number_policy: "field numbers are a stable ABI namespace"
   iei_mapping_policy: "IEIs live only in the field option (nas).iei"
-  rules_registry_version: 5
+  rules_registry_version: 7
   rules_registry_description: "Rules used by the synthetic Phase 2-D.2-B conditional-block encode fixture."
 
   rules {
@@ -39,6 +39,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2b.v1.P2D2BSingleGate"
           field: "gated"
@@ -63,6 +64,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BMultiGate" field: "a" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -74,6 +76,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BMultiGate" field: "b" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -85,6 +88,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BMultiGate" field: "c" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -106,6 +110,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "one_length" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -117,6 +122,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "one_value" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -138,6 +144,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "two_length" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -149,6 +156,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "two_value" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -170,6 +178,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BBitGate" field: "gated" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -191,6 +200,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "outer_length" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -202,6 +212,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "outer_value" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -223,6 +234,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_length" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -234,6 +246,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_value" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -255,6 +268,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_length" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -277,6 +291,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_value" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -309,6 +324,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BCrossGate" field: "gated" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -334,6 +350,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BGateItem" field: "gated" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {
@@ -356,6 +373,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field { message: "nascodec.test.p2d2b.v1.P2D2BUnsupportedGate" field: "child" }
         scope: NAS_CONDITION_SCOPE_BOTH
         expression {

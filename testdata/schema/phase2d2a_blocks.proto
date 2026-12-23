@@ -23,7 +23,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "nascodec.test.p2d2ab.v1.phase2d2a"
   field_number_policy: "field numbers are a stable ABI namespace"
   iei_mapping_policy: "IEIs live only in the field option (nas).iei"
-  rules_registry_version: 5
+  rules_registry_version: 7
   rules_registry_description: "Rules used by the synthetic Phase 2-D.2-A conditional-block fixture."
 
   rules {
@@ -34,6 +34,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2ab.v1.P2D2ABDecodeOnly"
           field: "gated"
@@ -58,6 +59,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2ab.v1.P2D2ABEncodeOnly"
           field: "gated"
@@ -82,6 +84,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2ab.v1.P2D2ABBoth"
           field: "gated"
@@ -106,6 +109,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2ab.v1.P2D2ABMixed"
           field: "mixed_a"
@@ -120,6 +124,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2ab.v1.P2D2ABMixed"
           field: "mixed_b"
@@ -144,6 +149,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2ab.v1.P2D2ABMismatch"
           field: "other"
@@ -168,6 +174,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d2ab.v1.P2D2ABMessage"
           field: "message_type"

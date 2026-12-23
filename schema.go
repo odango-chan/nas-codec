@@ -25,14 +25,14 @@ import (
 // execution capability is a separate axis and unsupported rule kinds,
 // unsupported condition operands and INCOMPLETE rules still fail closed when an
 // operation needs them.
-const ContractRulesRegistryVersion uint32 = 5
+const ContractRulesRegistryVersion uint32 = 7
 
 // supportedRulesRegistryVersions is the closed set of rule-registry
 // generations whose rule structure this engine build can decode. This engine
-// supports registry v5 only. Registry v1 is not accepted through a compatibility
+// supports registry v7 only. Registry v1 is not accepted through a compatibility
 // path; an unlisted version is rejected instead of being interpreted or
 // bypassed. A registry version is not the nascodec.v1 contract namespace.
-var supportedRulesRegistryVersions = [...]uint32{5}
+var supportedRulesRegistryVersions = [...]uint32{7}
 
 // LoadOptions controls descriptor loading and schema identity verification.
 //

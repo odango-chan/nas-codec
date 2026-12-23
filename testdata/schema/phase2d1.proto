@@ -28,7 +28,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "nascodec.test.p2d1.v1.phase2d1"
   field_number_policy: "field numbers are a stable ABI namespace"
   iei_mapping_policy: "IEIs live only in the field option (nas).iei"
-  rules_registry_version: 5
+  rules_registry_version: 7
   rules_registry_description: "Rules used by the synthetic Phase 2-D.1 fixture."
 
   rules {
@@ -39,6 +39,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.Phase2D1Message"
           field: "target"
@@ -67,6 +68,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.Phase2D1Message"
           field: "target_presence"
@@ -94,6 +96,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.Phase2D1UnreachableMessage"
           field: "target_unreachable"
@@ -122,6 +125,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.Phase2D1Message"
           field: "target_direction"
@@ -136,6 +140,7 @@ option (nascodec.v1.nas_file) = {
         }
       }
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.Phase2D1DownlinkMessage"
           field: "target_direction"
@@ -160,6 +165,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.Phase2D1Message"
           field: "conditional_required_repeated"
@@ -184,6 +190,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.Phase2D1SequenceMessage"
           field: "sequence_operand"
@@ -349,6 +356,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.ScopeProbe"
           field: "value"
@@ -377,6 +385,7 @@ option (nascodec.v1.nas_file) = {
     readiness: NAS_RULE_READINESS_EXECUTABLE
     condition {
       bindings {
+        presence_relation: NAS_CONDITION_PRESENCE_RELATION_BICONDITIONAL
         field {
           message: "nascodec.test.p2d1.v1.ScopeProbe"
           field: "marker"

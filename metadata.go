@@ -323,9 +323,10 @@ type ConditionRule struct {
 
 // ConditionBinding binds one target field to a boolean expression.
 type ConditionBinding struct {
-	Field FieldRef
-	Scope int32
-	Expr  *ConditionExpr
+	PresenceRelation int32
+	Field            FieldRef
+	Scope            int32
+	Expr             *ConditionExpr
 }
 
 // ConditionExpr is a node of the closed boolean condition tree.
@@ -1355,6 +1356,12 @@ func convertConditionRule(m protoreflect.Message) (*ConditionRule, error) {
 		}
 		if b.Scope, err = getEnum(item, "scope"); err != nil {
 			return nil, err
+		}
+		if b.PresenceRelation, err = getEnum(item, "presence_relation"); err != nil {
+			return nil, err
+		}
+		if b.PresenceRelation < necessaryOnly || b.PresenceRelation > biconditional {
+			return nil, newError(ErrInvalidDescriptor, "invalid presence relation %d", b.PresenceRelation)
 		}
 		exprMsg, ok, err := subMessage(item, "expression")
 		if err != nil {
