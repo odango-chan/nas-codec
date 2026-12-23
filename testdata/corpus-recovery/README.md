@@ -4,7 +4,7 @@ This directory contains a reproducible, provenance-preserving recovery subset. I
 
 ## Recovered source files
 
-- `oxirush-nas-5gs.tsv`: copied verbatim from `linouxis9/oxirush-nas` at commit `6736583957cdc9d2f3feb3bc2d59eb74e58d620d`, upstream path `tests/fixtures/nas-5gs.tsv`. 107 records (header excluded), 57 message variants/types according to the source inventory. Contains canonical wire hex.
+- `oxirush-nas-5gs.tsv`: copied verbatim from `linouxis9/oxirush-nas` at commit `6736583957cdc9d2f3feb3bc2d59eb74e58d620d`, upstream path `tests/fixtures/nas-5gs.tsv`. 105 records (header/comments excluded), 57 message variants/types according to the source inventory. Contains canonical wire hex.
 - `oxirush-seeds-5gs.tsv`: copied verbatim from the same commit, upstream path `fuzz/seeds-5gs.tsv`. 3 seeds.
 - `free5gc-row-map.tsv`: 151 historical corpus rows mapped to exact upstream source file, line, label and recorded SHA-256 at `free5gc/nas` commit `ff5ea67383b7b5841247aab712889890b4c67d55`. This is provenance metadata, **not extracted bytes**; some vectors use Go constants or runtime hex decoding and need an evaluator before exact bytes can be reconstructed.
 - `hzane-row-map.tsv`: 19 historical binary sample rows with exact upstream paths and recorded SHA-256 at `hzane/nas-5gs` commit `2b84467b3954a2abdee802984e4f788162b16ca2`. Binary payloads are not vendored here because the source repository is GPL-3.0; retrieve from upstream under its license.
