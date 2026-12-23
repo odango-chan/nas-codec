@@ -18,6 +18,7 @@ var supportedRuleKinds = map[int32]bool{
 	ruleKindLengthWidth:        true,
 	ruleKindDelegatedStructure: true,
 	ruleKindConsistency:        true,
+	ruleKindAlternateIEI:       true,
 }
 
 func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageMeta) (*MessageType, error) {
@@ -62,6 +63,9 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 	var headerRoleFields []*Field
 	seenOrders := map[uint32]*Field{}
 	for _, f := range mt.Fields {
+		if len(f.Meta.AlternateIEIs) > 0 && (f.Meta.DecoderOnly || f.Meta.WireRole != wireRoleOptionalIE) {
+			return nil, newError(ErrInvalidDescriptor, "field %s declares alternate_iei but is not an OPTIONAL_IE", f.Desc.FullName())
+		}
 		if f.Meta.DecoderOnly {
 			if f.Meta.WireRole != wireRoleUnspecified {
 				return nil, newError(ErrInvalidDescriptor, "decoder-only field %s must not declare a wire_role", f.Desc.FullName())
@@ -186,6 +190,23 @@ func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageM
 			}
 			if err := validateAlternateIEIs(f, width); err != nil {
 				return nil, err
+			}
+			for _, alt := range f.Meta.AlternateIEIs {
+				if err := s.validateAlternateIEIRule(mm, f, alt, width); err != nil {
+					return nil, err
+				}
+				switch width {
+				case 8:
+					if iei8[alt.IEI] {
+						return nil, newError(ErrInvalidDescriptor, "alternate 8-bit IEI 0x%02X of field %s collides with an accepted IEI in %s", alt.IEI, f.Desc.FullName(), md.FullName())
+					}
+					iei8[alt.IEI] = true
+				case 4:
+					if iei4[alt.IEI] {
+						return nil, newError(ErrInvalidDescriptor, "alternate 4-bit IEI 0x%X of field %s collides with an accepted IEI in %s", alt.IEI, f.Desc.FullName(), md.FullName())
+					}
+					iei4[alt.IEI] = true
+				}
 			}
 			mt.ieFields = append(mt.ieFields, f)
 		default:
@@ -1047,6 +1068,9 @@ func (s *Schema) buildFieldPlan(md protoreflect.MessageDescriptor) error {
 		}
 		if fm.WireRole != wireRoleUnspecified && !isNASMessage {
 			return newError(ErrInvalidDescriptor, "wire_role is only valid on fields of a nas_message; found %s.%s", md.FullName(), fd.Name())
+		}
+		if len(fm.AlternateIEIs) > 0 && !isNASMessage {
+			return newError(ErrInvalidDescriptor, "alternate_iei is only valid on fields of a nas_message; found %s.%s", md.FullName(), fd.Name())
 		}
 		field := &Field{Desc: fd, Meta: fm}
 		if err := s.resolveFieldRules(field); err != nil {

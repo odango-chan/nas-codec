@@ -373,11 +373,12 @@ option (nascodec.v1.nas_file) = {
     id: "R-P2D2B-ONE-LENGTH"
     kind: NAS_RULE_KIND_LENGTH_DERIVATION
     spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
-    summary: "The first block length measures the octets that follow it."
+    summary: "The first block length measures its named value field."
     readiness: NAS_RULE_READINESS_EXECUTABLE
     length_derivation {
       length_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "one_length" }
-      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "one_value" }
     }
   }
 
@@ -385,11 +386,12 @@ option (nascodec.v1.nas_file) = {
     id: "R-P2D2B-TWO-LENGTH"
     kind: NAS_RULE_KIND_LENGTH_DERIVATION
     spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
-    summary: "The second block length measures the octets that follow it."
+    summary: "The second block length measures its named value field."
     readiness: NAS_RULE_READINESS_EXECUTABLE
     length_derivation {
       length_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "two_length" }
-      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "two_value" }
     }
   }
 
@@ -397,11 +399,12 @@ option (nascodec.v1.nas_file) = {
     id: "R-P2D2B-POST-LENGTH"
     kind: NAS_RULE_KIND_LENGTH_DERIVATION
     spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
-    summary: "The trailing ordinary field length measures the octets that follow it."
+    summary: "The trailing ordinary field length measures its named value field."
     readiness: NAS_RULE_READINESS_EXECUTABLE
     length_derivation {
       length_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "post_length" }
-      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d2b.v1.P2D2BSequenceGate" field: "post_value" }
     }
   }
 
@@ -409,11 +412,12 @@ option (nascodec.v1.nas_file) = {
     id: "R-P2D2B-OUTER-LENGTH"
     kind: NAS_RULE_KIND_LENGTH_DERIVATION
     spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
-    summary: "The outer block length measures the octets that follow it."
+    summary: "The outer block length measures its named value field."
     readiness: NAS_RULE_READINESS_EXECUTABLE
     length_derivation {
       length_field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "outer_length" }
-      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "outer_value" }
     }
   }
 
@@ -421,11 +425,12 @@ option (nascodec.v1.nas_file) = {
     id: "R-P2D2B-INNER-LENGTH"
     kind: NAS_RULE_KIND_LENGTH_DERIVATION
     spec_ref: "synthetic Phase 2-D.2-B fixture, not a specification"
-    summary: "The inner block length measures the octets that follow it."
+    summary: "The inner block length measures its named value field."
     readiness: NAS_RULE_READINESS_EXECUTABLE
     length_derivation {
       length_field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_length" }
-      default_measure: NAS_LENGTH_MEASURE_FOLLOWING_OCTETS_IN_ELEMENT
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field { message: "nascodec.test.p2d2b.v1.P2D2BNestedGate" field: "inner_value" }
     }
   }
 
@@ -1070,6 +1075,11 @@ message P2D2BUnsupportedChild {
     presence: NAS_IE_PRESENCE_MANDATORY
     value_min: 0
     value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes variable = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    value_source: "wire"
     repetition: NAS_IE_REPETITION_NOT_REPEATED
   }];
 }

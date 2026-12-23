@@ -26,6 +26,7 @@ type evalContext struct {
 	direction   int32
 	context     map[string]bool
 	scopes      []messageScope
+	layoutDepth int
 }
 
 func (c *evalContext) pushScope(msg protoreflect.Message) {
@@ -164,6 +165,68 @@ func (s *Schema) evaluateRuleForBlock(rule *Rule, step LayoutStep, msg protorefl
 	return false, nil
 }
 
+// conditionRuleReferencesBlockTargets reports whether, for the current
+// operation, a conditional-block rule has a binding on a field inside the block
+// whose expression itself reads a field inside that same block. Such a rule
+// cannot be decided before the block body has been decoded: the fields it reads
+// are exactly the fields the block would produce.
+func conditionRuleReferencesBlockTargets(rule *Rule, step LayoutStep, md protoreflect.MessageDescriptor, decode bool) bool {
+	if rule == nil || rule.Condition == nil {
+		return false
+	}
+	targets := layoutBlockTargetFields(step, md)
+	if len(targets) == 0 {
+		return false
+	}
+	for _, binding := range rule.Condition.Bindings {
+		if binding.Field.Message != "" && binding.Field.Message != string(md.FullName()) {
+			continue
+		}
+		if binding.Field.Field == "" || !targets[binding.Field.Field] {
+			continue
+		}
+		if !scopeIncludes(binding.Scope, decode) {
+			continue
+		}
+		if conditionExprReadsTarget(binding.Expr, targets, md) {
+			return true
+		}
+	}
+	return false
+}
+
+func conditionExprReadsTarget(expr *ConditionExpr, targets map[string]bool, md protoreflect.MessageDescriptor) bool {
+	if expr == nil {
+		return false
+	}
+	switch {
+	case expr.Operand != nil:
+		op := expr.Operand
+		if op.Kind != operandKindFieldValue && op.Kind != operandKindFieldPresence {
+			return false
+		}
+		if op.Field.Field == "" || !targets[op.Field.Field] {
+			return false
+		}
+		return op.Field.Message == "" || op.Field.Message == string(md.FullName())
+	case len(expr.AllOf) > 0:
+		for _, child := range expr.AllOf {
+			if conditionExprReadsTarget(child, targets, md) {
+				return true
+			}
+		}
+	case len(expr.AnyOf) > 0:
+		for _, child := range expr.AnyOf {
+			if conditionExprReadsTarget(child, targets, md) {
+				return true
+			}
+		}
+	case expr.Not != nil:
+		return conditionExprReadsTarget(expr.Not, targets, md)
+	}
+	return false
+}
+
 // layoutBlockTargetFields collects the field names governed by one conditional
 // block: direct field steps, repeated-element fields and the members of a
 // one-of-variant step. Nested blocks contribute their own target fields.
@@ -258,7 +321,11 @@ func (s *Schema) evaluateOperand(op *ConditionOperand, msg protoreflect.Message,
 		if err != nil {
 			return false, err
 		}
-		want, err := s.operandMatchesFieldValue(op, fd, value, present)
+		// A proto3 implicit-presence scalar always carries its value (default
+		// zero). Treat that value as readable for a FIELD_VALUE comparison;
+		// explicit presence is still required through present.
+		valuePresent := present || implicitScalarValueAvailable(fd)
+		want, err := s.operandMatchesFieldValue(op, fd, value, valuePresent)
 		if err != nil {
 			return false, err
 		}
@@ -504,6 +571,45 @@ func fieldIsPresent(msg protoreflect.Message, fd protoreflect.FieldDescriptor) b
 		return msg.Has(fd)
 	}
 	return implicitScalarNonZero(msg.Get(fd), fd)
+}
+
+// implicitScalarValueAvailable reports whether a field is a proto3
+// implicit-presence scalar whose value can be compared even when it is the
+// default zero. Message, group, bytes, string, list and map fields do not
+// qualify; explicit-presence fields still use their presence state.
+func implicitScalarValueAvailable(fd protoreflect.FieldDescriptor) bool {
+	if fd == nil || fd.IsList() || fd.IsMap() {
+		return false
+	}
+	if fd.HasPresence() || fd.Kind() == protoreflect.MessageKind || fd.Kind() == protoreflect.GroupKind {
+		return false
+	}
+	switch fd.Kind() {
+	case protoreflect.BytesKind, protoreflect.StringKind:
+		return false
+	}
+	return true
+}
+
+// fieldValueAvailable reports whether a field value can be read from the live
+// message instance: explicit presence uses Has, while an implicit-presence
+// proto3 scalar exposes its default value (including zero).
+func fieldValueAvailable(msg protoreflect.Message, fd protoreflect.FieldDescriptor) bool {
+	return fieldIsPresent(msg, fd) || implicitScalarValueAvailable(fd)
+}
+
+// countSourceFieldAvailable reports whether a count/source field can be read.
+// An implicit-presence proto3 scalar always has a value (its default is zero),
+// and zero is a valid element count. Requiring proto presence for such a field
+// would reject legal zero-count layouts whose count field is written as 0.
+func countSourceFieldAvailable(msg protoreflect.Message, fd protoreflect.FieldDescriptor) bool {
+	if fd.IsList() || fd.IsMap() {
+		return fieldIsPresent(msg, fd)
+	}
+	if fd.HasPresence() || fd.Kind() == protoreflect.MessageKind || fd.Kind() == protoreflect.GroupKind {
+		return msg.Has(fd)
+	}
+	return true
 }
 
 // implicitScalarNonZero reports whether an implicit-presence scalar carries a

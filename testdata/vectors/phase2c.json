@@ -202,8 +202,8 @@
       "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgRegistrationRequest",
       "wire_hex": "7e004100000400010203c01001002e0200012f020001520001020304050607170200014002000150020001b02b010077000b000102030405060708090a25020001180100510100700001007400007b000100905301007100010060020001",
       "expect": "reject",
-      "error": "VALUE_RANGE",
-      "note": "The corpus seed carries a five-GS mobile identity value below the schema minimum; the engine rejects it rather than coercing it."
+      "error": "TRAILING_OCTETS",
+      "note": "The corpus seed has a five-GS mobile identity with type no-identity and three extra value octets. The type-conditional GUTI/IMEI fields are not selected for this type, so the value ends after the type octet and the three extra octets are rejected as trailing instead of being decoded through an unselected variant."
     },
     {
       "id": "free5gc-registration-complete-incomplete",
@@ -298,6 +298,28 @@
       "wire_hex": "7e004201015e01065e0107",
       "expect": "reject",
       "error": "DUPLICATE_IE"
+    },
+    {
+      "id": "oxirush-service-level-authentication-command-device-id",
+      "source": "oxirush-nas",
+      "source_path": "nas-5gs.tsv:92",
+      "wire_hex": "2e0101d80003100131",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.ServiceLevelAuthenticationCommand",
+      "context": {},
+      "strict_round_trip": true,
+      "note": "OxiRush NAS sample; the mandatory Service-level-AA container is an LV-E IE carrying parameter type 0x10 (device ID) with value '1'."
+    },
+    {
+      "id": "oxirush-service-level-authentication-complete-device-id",
+      "source": "oxirush-nas",
+      "source_path": "nas-5gs.tsv:93",
+      "wire_hex": "2e0101d90003100131",
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.ServiceLevelAuthenticationComplete",
+      "context": {},
+      "strict_round_trip": true,
+      "note": "OxiRush NAS sample; same Service-level-AA device-ID parameter in the complete message."
     }
   ]
 }

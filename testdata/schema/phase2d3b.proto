@@ -1,0 +1,371 @@
+// Synthetic Phase 2-D.3-B bytes bit-coordinate layout fixture for nas-codec.
+//
+// This file is ORIGINAL, synthetic test material. It is not a 3GPP schema, it
+// does not describe a real NAS message and it makes no conformance claim.
+//
+// It exercises octet-aligned byte slices in element layouts:
+//   - an absolute fixed-width bytes slice between scalar fields;
+//   - a sequential fixed-width bytes slice (bit_width without bit_octet);
+//   - surrounding fields and fixed spare bits kept intact;
+//   - bytes fields inside a conditional block and inside a nested message;
+//   - non-octet-aligned start and width rejected with structured errors;
+//   - missing values, wrong lengths and truncated input rejected.
+
+syntax = "proto3";
+
+package nascodec.test.p2d3b.v1;
+
+import "nascodec/v1/nas_options.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "1.0.0"
+  specification: "Synthetic Phase 2-D.3-B bytes bit-coordinate layout fixture for nas-codec (non-normative)"
+  schema_identity: "nascodec.test.p2d3b.v1.phase2d3b"
+  field_number_policy: "field numbers are a stable ABI namespace"
+  iei_mapping_policy: "IEIs live only in the field option (nas).iei"
+  rules_registry_version: 5
+  rules_registry_description: "Rules used by the synthetic Phase 2-D.3-B fixture."
+
+  rules {
+    id: "R-P2D3B-BLOB"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.3-B fixture, not a specification"
+    summary: "The fixed-width bytes value is present while the caller flag is true."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d3b.v1.P2D3BConditional"
+          field: "blob"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d3b_blob"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3B-MIXED-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-B fixture, not a specification"
+    summary: "Scalar, absolute byte slice, scalar and sequential byte slice."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3b.v1.P2D3BMixed"
+      steps { id: "head" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "head" }
+      steps { id: "data" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "data" }
+      steps { id: "mid" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "mid" }
+      steps { id: "tail" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "tail" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3B-MISALIGNED-START-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-B fixture, not a specification"
+    summary: "A byte slice starting inside an octet; the engine must fail closed."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3b.v1.P2D3BMisalignedStart"
+      steps { id: "data" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "data" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3B-MISALIGNED-WIDTH-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-B fixture, not a specification"
+    summary: "A byte slice whose width is not a whole octet; the engine must fail closed."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3b.v1.P2D3BMisalignedWidth"
+      steps { id: "data" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "data" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3B-CONDITIONAL-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-B fixture, not a specification"
+    summary: "A conditional block containing a fixed-width bytes FIELD step."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3b.v1.P2D3BConditional"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps {
+        id: "blob-block"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D3B-BLOB"
+        steps { id: "blob" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "blob" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3B-NESTED-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-B fixture, not a specification"
+    summary: "A nested message whose own layout contains fixed-width bytes slices."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3b.v1.P2D3BNestedRoot"
+      steps { id: "prefix" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "prefix" }
+      steps { id: "mixed" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "mixed" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+};
+
+enum P2D3BEpd {
+  P2D3B_EPD_UNSPECIFIED = 0;
+  P2D3B_EPD = 0x7B;
+}
+
+enum P2D3BMessageType {
+  P2D3B_MESSAGE_TYPE_UNSPECIFIED = 0;
+  P2D3B_MESSAGE_TYPE_GENERIC = 0xC1;
+}
+
+message P2D3BMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.3-B BYTES BIT-COORDINATE MESSAGE"
+    specification: "Synthetic Phase 2-D.3-B bytes bit-coordinate layout fixture for nas-codec (non-normative)"
+    clause: "synthetic.p2d3b.1"
+    message_type_code: 0xC1
+    extended_protocol_discriminator: 0x7B
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 5
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  P2D3BEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D3BMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D3BMixed mixed_ie = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x71
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3BMisalignedStart misaligned_start_ie = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    iei: 0x72
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3BMisalignedWidth misaligned_width_ie = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    iei: 0x73
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3BConditional conditional_ie = 8 [(nascodec.v1.nas) = {
+    encoding_order: 8
+    iei: 0x74
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3BNestedRoot nested_ie = 9 [(nascodec.v1.nas) = {
+    encoding_order: 9
+    iei: 0x75
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message P2D3BMixed {
+  option (nascodec.v1.nas_wire) = {
+    layout_rule_id: "R-P2D3B-MIXED-LAYOUT"
+    fixed_bit_regions {
+      bit_octet: 1
+      bit_msb: 8
+      bit_width: 4
+      value: 5
+      spec_ref: "synthetic spare high nibble"
+    }
+  };
+  uint32 head = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 4
+    bit_width: 4
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 15
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes data = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 16
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 mid = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    bit_octet: 4
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes tail = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    bit_width: 16
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3BMisalignedStart {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3B-MISALIGNED-START-LAYOUT" };
+  bytes data = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 4
+    bit_width: 16
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3BMisalignedWidth {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3B-MISALIGNED-WIDTH-LAYOUT" };
+  bytes data = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 12
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3BConditional {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3B-CONDITIONAL-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  bytes blob = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 16
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D3B-BLOB"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3BNestedRoot {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3B-NESTED-LAYOUT" };
+  uint32 prefix = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3BMixed mixed = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}

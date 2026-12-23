@@ -12,7 +12,7 @@ import (
 // explicit layout-step width is a fallback for layouts that do not reference a
 // rule, and the field's own bit width is the last declared fallback. Decode and
 // Encode both call this function, so they cannot diverge.
-func (s *Schema) lengthWidthForLayoutField(f *Field, deriv *Rule, msg protoreflect.Message, ctx *evalContext, explicit int32) (int32, bool, error) {
+func (s *Schema) lengthWidthForLayoutField(f *Field, deriv *Rule, msg protoreflect.Message, ctx *evalContext, explicit int32, overrides map[string]int64) (int32, bool, error) {
 	if f == nil {
 		return 0, false, newError(ErrInvalidDescriptor, "length-field layout step has no field")
 	}
@@ -47,7 +47,7 @@ func (s *Schema) lengthWidthForLayoutField(f *Field, deriv *Rule, msg protorefle
 		if err := s.checkRuleExecutable(widthRule); err != nil {
 			return 0, false, err
 		}
-		width, err := s.evaluateLengthWidthRule(widthRule, msg, ctx)
+		width, err := s.evaluateLengthWidthRule(widthRule, msg, ctx, overrides)
 		if err != nil {
 			return 0, false, err
 		}
@@ -74,7 +74,7 @@ func (s *Schema) lengthWidthForLayoutField(f *Field, deriv *Rule, msg protorefle
 // is used when no case matches; a discriminator value that matches a case whose
 // direction cannot be established is an explicit failure, and duplicate
 // matching cases with different widths are rejected as ambiguous.
-func (s *Schema) evaluateLengthWidthRule(rule *Rule, msg protoreflect.Message, ctx *evalContext) (int32, error) {
+func (s *Schema) evaluateLengthWidthRule(rule *Rule, msg protoreflect.Message, ctx *evalContext, overrides map[string]int64) (int32, error) {
 	if rule == nil || rule.LengthWidth == nil {
 		return 0, newError(ErrInvalidDescriptor, "length-width rule has no payload")
 	}
@@ -99,7 +99,13 @@ func (s *Schema) evaluateLengthWidthRule(rule *Rule, msg protoreflect.Message, c
 				MessageTy: string(msg.Descriptor().FullName()), Offset: -1,
 				Message: "length-width discriminator field is absent; the width cannot be selected"}
 		}
-		if fieldNumeric(msg, fd) != int64(c.WhenValue) {
+		value := fieldNumeric(msg, fd)
+		if overrides != nil {
+			if override, ok := overrides[string(fd.Name())]; ok {
+				value = override
+			}
+		}
+		if value != int64(c.WhenValue) {
 			continue
 		}
 		if c.Direction != directionUnspecified {
@@ -140,6 +146,39 @@ func checkLengthWidthDiscriminatorField(ruleID string, fd protoreflect.FieldDesc
 	}
 	return &Error{Code: ErrInvalidDescriptor, RuleID: ruleID, Field: string(fd.Name()), Offset: -1,
 		Message: fmt.Sprintf("length-width discriminator has unsupported scalar kind %s", fd.Kind())}
+}
+
+// layoutLengthWidthMayBeNone reports whether the length-width rule applicable
+// to a layout length field can select NONE. It is used to fail closed when a
+// sharing oneof exists but its type 1 metadata shape cannot be resolved.
+func (s *Schema) layoutLengthWidthMayBeNone(f *Field, deriv *Rule) (bool, error) {
+	widthRule := f.LengthWidth
+	if deriv != nil && deriv.LengthDeriv != nil && deriv.LengthDeriv.LengthWidthRuleID != "" {
+		rule, err := s.resolveRule(deriv.LengthDeriv.LengthWidthRuleID, ruleKindLengthWidth)
+		if err != nil {
+			return false, err
+		}
+		if widthRule != nil && widthRule.ID != rule.ID {
+			return false, &Error{Code: ErrInvalidDescriptor, RuleID: rule.ID, Field: string(f.Desc.Name()), Offset: -1,
+				Message: fmt.Sprintf("field declares length-width rule %q but its length-derivation rule declares %q", widthRule.ID, rule.ID)}
+		}
+		widthRule = rule
+	}
+	if widthRule == nil || widthRule.LengthWidth == nil {
+		return false, nil
+	}
+	if err := s.checkRuleExecutable(widthRule); err != nil {
+		return false, err
+	}
+	if widthRule.LengthWidth.DefaultWidth == lengthIndicatorNone {
+		return true, nil
+	}
+	for _, c := range widthRule.LengthWidth.Cases {
+		if c.Width == lengthIndicatorNone {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // checkLengthWidthRule validates the structured rule payload. It is used both

@@ -319,8 +319,25 @@ func p2d2aFormalSLAMessage(t *testing.T, schema *Schema, types ...uint32) (*Mess
 		if lengthFD == nil {
 			t.Fatal("ServiceLevelAaParameter has no length field")
 		}
-		param.Set(lengthFD, protoreflect.ValueOfUint32(1))
+		if typ != 0x0A {
+			param.Set(lengthFD, protoreflect.ValueOfUint32(1))
+		}
 		switch typ {
+		case 0x10:
+			child := param.Mutable(pf.ByName("service_level_device_id")).Message()
+			childFD := child.Descriptor().Fields().ByName("device_id")
+			if childFD == nil {
+				t.Fatal("ServiceLevelDeviceId has no device_id field")
+			}
+			child.Set(childFD, protoreflect.ValueOfString("ABC"))
+		case 0x20:
+			child := param.Mutable(pf.ByName("service_level_aa_server_address")).Message()
+			typeFD := child.Descriptor().Fields().ByName("address_type")
+			if typeFD == nil {
+				t.Fatal("ServiceLevelAaServerAddress has no address_type field")
+			}
+			child.Set(typeFD, protoreflect.ValueOfEnum(1))
+			child.Set(child.Descriptor().Fields().ByName("ipv4_address"), protoreflect.ValueOfBytes([]byte{0x0A, 0x00, 0x00, 0x01}))
 		case 0x40:
 			child := param.Mutable(pf.ByName("service_level_aa_payload_type")).Message()
 			childFD := child.Descriptor().Fields().ByName("payload_type")
@@ -337,6 +354,13 @@ func p2d2aFormalSLAMessage(t *testing.T, schema *Schema, types ...uint32) (*Mess
 			child.Set(childFD, protoreflect.ValueOfBytes([]byte{0xAA}))
 		case 0x30:
 			param.Mutable(pf.ByName("service_level_aa_response"))
+		case 0x0A:
+			child := param.Mutable(pf.ByName("service_level_aa_pending_indication")).Message()
+			childFD := child.Descriptor().Fields().ByName("service_level_aa_procedure_to_be_performed")
+			if childFD == nil {
+				t.Fatal("ServiceLevelAaPendingIndication has no service_level_aa_procedure_to_be_performed field")
+			}
+			child.Set(childFD, protoreflect.ValueOfBool(true))
 		default:
 			t.Fatalf("unsupported formal parameter type 0x%X in test", typ)
 		}

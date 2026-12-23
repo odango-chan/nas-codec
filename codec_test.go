@@ -389,9 +389,9 @@ func TestDecodeNegative(t *testing.T) {
 	}
 }
 
-// TestDecodeFailsClosedForUnsupportedMetadata verifies the three fail-closed
-// paths: an INCOMPLETE rule, an alternate IEI the engine does not implement,
-// and a referenced rule kind the engine does not implement.
+// TestDecodeFailsClosedForUnsupportedMetadata verifies two fail-closed paths:
+// an INCOMPLETE rule and a referenced rule kind the engine does not implement.
+// Alternate IEI acceptance is covered by the Round 5 alternate-IEI tests.
 func TestDecodeFailsClosedForUnsupportedMetadata(t *testing.T) {
 	schema := loadFixture(t)
 
@@ -401,11 +401,6 @@ func TestDecodeFailsClosedForUnsupportedMetadata(t *testing.T) {
 	}
 	if e, ok := err.(*Error); !ok || e.RuleID != "R-ALPHA-FORWARD-LAYOUT" {
 		t.Errorf("INCOMPLETE rule error does not name the rule id: %v", err)
-	}
-
-	_, err = schema.Decode(mustHex(t, "7e0601e1270105"), DecodeOptions{})
-	if !IsCode(err, ErrUnsupportedRule) {
-		t.Fatalf("alternate IEI = %v, want ErrUnsupportedRule", err)
 	}
 
 	_, err = schema.Decode(mustHex(t, "7e0601e1290100"), DecodeOptions{})

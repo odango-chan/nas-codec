@@ -12,7 +12,7 @@
 //   - a sibling-discriminator oneof selected by a derived length field;
 //   - a delegated payload with a known enclosing boundary;
 //   - an EXECUTABLE_WITH_CONTEXT condition and a direction condition;
-//   - an alternate IEI (deliberately not executable by the engine);
+//   - an alternate IEI accepted as a legacy alias for the primary occurrence;
 //   - an INCOMPLETE rule and a rule kind the engine does not implement.
 //
 // The descriptor set committed next to this file
@@ -174,7 +174,7 @@ option (nascodec.v1.nas_file) = {
     }
   }
 
-  // Alternate IEI codepoint (deliberately not executable by the engine).
+  // Alternate IEI codepoint accepted as a legacy alias; Encode stays canonical.
   rules {
     id: "R-ALPHA-ALT-CONDITION"
     kind: NAS_RULE_KIND_ALTERNATE_IEI

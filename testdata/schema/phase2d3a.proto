@@ -1,0 +1,907 @@
+// Synthetic Phase 2-D.3-A message / repeated layout FIELD fixture for nas-codec.
+//
+// This file is ORIGINAL, synthetic test material. It is not a 3GPP schema, it
+// does not describe a real NAS message and it makes no conformance claim.
+//
+// It exercises, through Descriptor metadata only:
+//   - a singular message FIELD whose child layout is self-delimiting;
+//   - several consecutive message fields;
+//   - multi-level nested messages (root -> list -> item -> child);
+//   - a repeated message FIELD referenced by a FIELD step;
+//   - a repeated scalar FIELD referenced by a FIELD step;
+//   - a conditional block containing message and repeated FIELD steps;
+//   - a child condition that references its parent message;
+//   - a child's own count and length boundaries;
+//   - zero-element and zero-length repeated elements;
+//   - an open-ended child that is terminal and one that is not;
+//   - a missing required child message;
+//   - a failed child layout (truncation / invalid length);
+//   - Decode -> Encode byte equality and Encode -> Decode semantic equality.
+
+syntax = "proto3";
+
+package nascodec.test.p2d3a.v1;
+
+import "nascodec/v1/nas_options.proto";
+
+option (nascodec.v1.nas_file) = {
+  schema_version: "1.0.0"
+  specification: "Synthetic Phase 2-D.3-A message and repeated layout FIELD fixture for nas-codec (non-normative)"
+  schema_identity: "nascodec.test.p2d3a.v1.phase2d3a"
+  field_number_policy: "field numbers are a stable ABI namespace"
+  iei_mapping_policy: "IEIs live only in the field option (nas).iei"
+  rules_registry_version: 5
+  rules_registry_description: "Rules used by the synthetic Phase 2-D.3-A fixture."
+
+  rules {
+    id: "R-P2D3A-BLOCK"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "A conditional block holding message and repeated scalar FIELD steps."
+    readiness: NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d3a.v1.P2D3ARoot"
+          field: "gated_child"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d3a_gate"
+          }
+        }
+      }
+      bindings {
+        field {
+          message: "nascodec.test.p2d3a.v1.P2D3ARoot"
+          field: "gated_scalars"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_CONTEXT_FLAG
+            operator: NAS_CONDITION_OPERATOR_IS_TRUE
+            context_key: "p2d3a_gate"
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-PARENT-GATE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "The child field is present only while the parent's mode field is 1."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d3a.v1.P2D3AGatedChild"
+          field: "extra"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_EQUALS
+            field {
+              message: "nascodec.test.p2d3a.v1.P2D3ARoot"
+              field: "mode"
+            }
+            integer_values: 1
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-ITEM-GATE"
+    kind: NAS_RULE_KIND_CONDITIONAL
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "One repeated instance carries its conditional child only when its own id is 1."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    condition {
+      bindings {
+        field {
+          message: "nascodec.test.p2d3a.v1.P2D3AItem"
+          field: "conditional_child"
+        }
+        scope: NAS_CONDITION_SCOPE_BOTH
+        expression {
+          operand {
+            kind: NAS_CONDITION_OPERAND_KIND_FIELD_VALUE
+            operator: NAS_CONDITION_OPERATOR_EQUALS
+            field {
+              message: "nascodec.test.p2d3a.v1.P2D3AItem"
+              field: "id"
+            }
+            integer_values: 1
+          }
+        }
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-CHILD-COUNT"
+    kind: NAS_RULE_KIND_COUNT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "The child count field carries the number of repeated scalar elements."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    count {
+      count_field {
+        message: "nascodec.test.p2d3a.v1.P2D3AChild"
+        field: "count"
+      }
+      list_field {
+        message: "nascodec.test.p2d3a.v1.P2D3AChild"
+        field: "values"
+      }
+      default_source: NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+      min_count: 0
+      max_count: 255
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-GATED-SCALAR-COUNT"
+    kind: NAS_RULE_KIND_COUNT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "The gated scalar count field carries the repeated scalar element count."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    count {
+      count_field {
+        message: "nascodec.test.p2d3a.v1.P2D3ARoot"
+        field: "gated_scalar_count"
+      }
+      list_field {
+        message: "nascodec.test.p2d3a.v1.P2D3ARoot"
+        field: "gated_scalars"
+      }
+      default_source: NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+      min_count: 0
+      max_count: 255
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-MESSAGE-COUNT"
+    kind: NAS_RULE_KIND_COUNT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "The message list count field carries the number of repeated message elements."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    count {
+      count_field {
+        message: "nascodec.test.p2d3a.v1.P2D3AMessageList"
+        field: "count"
+      }
+      list_field {
+        message: "nascodec.test.p2d3a.v1.P2D3AMessageList"
+        field: "items"
+      }
+      default_source: NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+      min_count: 0
+      max_count: 255
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-ZERO-COUNT"
+    kind: NAS_RULE_KIND_COUNT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "The zero-length message list count field carries its element count."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    count {
+      count_field {
+        message: "nascodec.test.p2d3a.v1.P2D3AZeroList"
+        field: "count"
+      }
+      list_field {
+        message: "nascodec.test.p2d3a.v1.P2D3AZeroList"
+        field: "items"
+      }
+      default_source: NAS_COUNT_SOURCE_ENCODED_ELEMENT_COUNT
+      min_count: 0
+      max_count: 255
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-LENGTH-CHILD"
+    kind: NAS_RULE_KIND_LENGTH_DERIVATION
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "The length field carries the encoded size of the nested child message."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    length_derivation {
+      length_field {
+        message: "nascodec.test.p2d3a.v1.P2D3ALengthDelimited"
+        field: "child_length"
+      }
+      default_measure: NAS_LENGTH_MEASURE_NAMED_FIELD_OCTETS
+      measured_field {
+        message: "nascodec.test.p2d3a.v1.P2D3ALengthDelimited"
+        field: "child"
+      }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-CHILD-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "A child with a count and a repeated scalar FIELD step."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3AChild"
+      steps { id: "kind" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "kind" }
+      steps { id: "count" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "count" }
+      steps {
+        id: "values"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "values"
+        count_rule_id: "R-P2D3A-CHILD-COUNT"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-GATED-CHILD-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "A child whose extra field is gated by its parent's mode field."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3AGatedChild"
+      steps { id: "base" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "base" }
+      steps {
+        id: "extra-block"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D3A-PARENT-GATE"
+        steps { id: "extra" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "extra" }
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-ITEM-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "One repeated message element containing another message value."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3AItem"
+      steps { id: "id" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "id" }
+      steps {
+        id: "id-gate"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D3A-ITEM-GATE"
+        steps {
+          id: "conditional-child"
+          kind: NAS_LAYOUT_STEP_KIND_FIELD
+          field: "conditional_child"
+        }
+      }
+      steps { id: "child" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "child" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-ZERO-ITEM-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "An element whose complete encoding is zero octets."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3AZeroItem"
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-MESSAGE-LIST-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "A count followed by a repeated message FIELD step."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3AMessageList"
+      steps { id: "count" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "count" }
+      steps {
+        id: "items"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "items"
+        count_rule_id: "R-P2D3A-MESSAGE-COUNT"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-ZERO-LIST-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "A count followed by zero-length repeated message elements."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3AZeroList"
+      steps { id: "count" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "count" }
+      steps {
+        id: "items"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "items"
+        count_rule_id: "R-P2D3A-ZERO-COUNT"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-LENGTH-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "A length field directly followed by one message-typed value."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3ALengthDelimited"
+      steps {
+        id: "child-length"
+        kind: NAS_LAYOUT_STEP_KIND_LENGTH_FIELD
+        field: "child_length"
+        length_width: NAS_LENGTH_INDICATOR_ONE_OCTET
+        length_derivation_rule_id: "R-P2D3A-LENGTH-CHILD"
+      }
+      steps {
+        id: "child"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "child"
+        length_from_field: "child_length"
+      }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-OPEN-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "A terminal unframed bytes value whose boundary is the enclosing value."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3AOpenChild"
+      steps { id: "data" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "data" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-OPEN-ROOT-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "A terminal message FIELD whose child layout consumes the remaining octets."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3AOpenRoot"
+      steps { id: "prefix" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "prefix" }
+      steps { id: "open" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "open" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-BAD-OPEN-ROOT-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "An open-ended child followed by another value, which cannot be delimited."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3ABadOpenRoot"
+      steps { id: "prefix" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "prefix" }
+      steps { id: "open" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "open" }
+      steps { id: "suffix" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "suffix" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-REQUIRED-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "Two unconditional message FIELD steps; both children must be present."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3ARequired"
+      steps { id: "head" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "head" }
+      steps { id: "nested" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "nested" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+
+  rules {
+    id: "R-P2D3A-ROOT-LAYOUT"
+    kind: NAS_RULE_KIND_ELEMENT_LAYOUT
+    spec_ref: "synthetic Phase 2-D.3-A fixture, not a specification"
+    summary: "The composite root exercising message and repeated FIELD steps."
+    readiness: NAS_RULE_READINESS_EXECUTABLE
+    element_layout {
+      element_message: "nascodec.test.p2d3a.v1.P2D3ARoot"
+      steps { id: "mode" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "mode" }
+      steps {
+        id: "gate-block"
+        kind: NAS_LAYOUT_STEP_KIND_CONDITIONAL_BLOCK
+        condition_rule_id: "R-P2D3A-BLOCK"
+        steps {
+          id: "gated-scalar-count"
+          kind: NAS_LAYOUT_STEP_KIND_FIELD
+          field: "gated_scalar_count"
+        }
+        steps {
+          id: "gated-scalars"
+          kind: NAS_LAYOUT_STEP_KIND_FIELD
+          field: "gated_scalars"
+          count_rule_id: "R-P2D3A-GATED-SCALAR-COUNT"
+        }
+        steps {
+          id: "gated-child"
+          kind: NAS_LAYOUT_STEP_KIND_FIELD
+          field: "gated_child"
+        }
+      }
+      steps { id: "child" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "child" }
+      steps { id: "child2" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "child2" }
+      steps {
+        id: "length-delimited"
+        kind: NAS_LAYOUT_STEP_KIND_FIELD
+        field: "length_delimited"
+      }
+      steps { id: "message-list" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "message_list" }
+      steps { id: "zero-list" kind: NAS_LAYOUT_STEP_KIND_FIELD field: "zero_list" }
+      steps { id: "end" kind: NAS_LAYOUT_STEP_KIND_END }
+    }
+  }
+};
+
+enum P2D3AEpd {
+  P2D3A_EPD_UNSPECIFIED = 0;
+  P2D3A_EPD = 0x7C;
+}
+
+enum P2D3AMessageType {
+  P2D3A_MESSAGE_TYPE_UNSPECIFIED = 0;
+  P2D3A_MESSAGE_TYPE_GENERIC = 0xC1;
+}
+
+message P2D3AMessage {
+  option (nascodec.v1.nas_message) = {
+    name: "SYNTHETIC PHASE 2-D.3-A MESSAGE AND REPEATED FIELD MESSAGE"
+    specification: "Synthetic Phase 2-D.3-A message and repeated layout FIELD fixture for nas-codec (non-normative)"
+    clause: "synthetic.p2d3a.1"
+    message_type_code: 0xC1
+    extended_protocol_discriminator: 0x7C
+    direction: "UE to network"
+    significance: "dual"
+    mandatory_ie_count: 4
+    optional_ie_count: 6
+    schema_version: "1.0.0"
+    field_number_policy: "field numbers are a stable ABI namespace"
+    mandatory_header_presence_policy: "Synthetic header fields are always present on the wire."
+  };
+
+  P2D3AEpd extended_protocol_discriminator = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 session_identity = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  uint32 procedure_transaction_identity = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D3AMessageType message_type = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    format: NAS_IE_FORMAT_V
+    category: NAS_IE_CATEGORY_TYPE_3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_HEADER
+  }];
+
+  P2D3ARoot root_ie = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    iei: 0x71
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3ARequired required_ie = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    iei: 0x72
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3AOpenRoot open_ie = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    iei: 0x73
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3ABadOpenRoot bad_open_ie = 8 [(nascodec.v1.nas) = {
+    encoding_order: 8
+    iei: 0x74
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3AChild child_ie = 9 [(nascodec.v1.nas) = {
+    encoding_order: 9
+    iei: 0x75
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+
+  P2D3ALengthDelimited length_ie = 10 [(nascodec.v1.nas) = {
+    encoding_order: 10
+    iei: 0x76
+    iei_width_bits: 8
+    format: NAS_IE_FORMAT_TLV
+    category: NAS_IE_CATEGORY_TYPE_4
+    presence: NAS_IE_PRESENCE_OPTIONAL
+    length_indicator: NAS_LENGTH_INDICATOR_ONE_OCTET
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+    wire_role: NAS_WIRE_ROLE_OPTIONAL_IE
+  }];
+}
+
+message P2D3AChild {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-CHILD-LAYOUT" };
+  uint32 kind = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  optional uint32 count = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    count_rule_id: "R-P2D3A-CHILD-COUNT"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  repeated uint32 values = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min_octets: 1
+    value_max_octets: 1
+    count_source_field: "count"
+    count_rule_id: "R-P2D3A-CHILD-COUNT"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+  }];
+}
+
+message P2D3AGatedChild {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-GATED-CHILD-LAYOUT" };
+  uint32 base = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  uint32 extra = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D3A-PARENT-GATE"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3AItem {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-ITEM-LAYOUT" };
+  uint32 id = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AChild child = 2 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AChild conditional_child = 3 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D3A-ITEM-GATE"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3AZeroItem {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-ZERO-ITEM-LAYOUT" };
+}
+
+message P2D3AMessageList {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-MESSAGE-LIST-LAYOUT" };
+  optional uint32 count = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    count_rule_id: "R-P2D3A-MESSAGE-COUNT"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  repeated P2D3AItem items = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    element_layout_rule_id: "R-P2D3A-ITEM-LAYOUT"
+    count_source_field: "count"
+    count_rule_id: "R-P2D3A-MESSAGE-COUNT"
+  }];
+}
+
+message P2D3AZeroList {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-ZERO-LIST-LAYOUT" };
+  optional uint32 count = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    count_rule_id: "R-P2D3A-ZERO-COUNT"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  repeated P2D3AZeroItem items = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+    element_layout_rule_id: "R-P2D3A-ZERO-ITEM-LAYOUT"
+    count_source_field: "count"
+    count_rule_id: "R-P2D3A-ZERO-COUNT"
+  }];
+}
+
+message P2D3ALengthDelimited {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-LENGTH-LAYOUT" };
+  uint32 child_length = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    length_derivation_rule_id: "R-P2D3A-LENGTH-CHILD"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AChild child = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3AOpenChild {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-OPEN-LAYOUT" };
+  bytes data = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3AOpenRoot {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-OPEN-ROOT-LAYOUT" };
+  uint32 prefix = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AOpenChild open = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3ABadOpenRoot {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-BAD-OPEN-ROOT-LAYOUT" };
+  uint32 prefix = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AOpenChild open = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AChild suffix = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3ARequired {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-REQUIRED-LAYOUT" };
+  uint32 head = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AChild nested = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
+
+message P2D3ARoot {
+  option (nascodec.v1.nas_wire) = { layout_rule_id: "R-P2D3A-ROOT-LAYOUT" };
+  uint32 mode = 1 [(nascodec.v1.nas) = {
+    encoding_order: 1
+    bit_octet: 1
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  optional uint32 gated_scalar_count = 2 [(nascodec.v1.nas) = {
+    encoding_order: 2
+    bit_octet: 2
+    bit_msb: 8
+    bit_width: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    count_rule_id: "R-P2D3A-GATED-SCALAR-COUNT"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  repeated uint32 gated_scalars = 3 [(nascodec.v1.nas) = {
+    encoding_order: 3
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    value_min_octets: 1
+    value_max_octets: 1
+    condition_rule_id: "R-P2D3A-BLOCK"
+    count_source_field: "gated_scalar_count"
+    count_rule_id: "R-P2D3A-GATED-SCALAR-COUNT"
+    value_min: 0
+    value_max: 255
+    repetition: NAS_IE_REPETITION_REPEATED_OPTIONAL
+  }];
+  P2D3AGatedChild gated_child = 4 [(nascodec.v1.nas) = {
+    encoding_order: 4
+    presence: NAS_IE_PRESENCE_CONDITIONAL
+    condition_rule_id: "R-P2D3A-BLOCK"
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AChild child = 5 [(nascodec.v1.nas) = {
+    encoding_order: 5
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AChild child2 = 6 [(nascodec.v1.nas) = {
+    encoding_order: 6
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3ALengthDelimited length_delimited = 7 [(nascodec.v1.nas) = {
+    encoding_order: 7
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AMessageList message_list = 8 [(nascodec.v1.nas) = {
+    encoding_order: 8
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+  P2D3AZeroList zero_list = 9 [(nascodec.v1.nas) = {
+    encoding_order: 9
+    presence: NAS_IE_PRESENCE_MANDATORY
+    repetition: NAS_IE_REPETITION_NOT_REPEATED
+  }];
+}
