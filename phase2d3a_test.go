@@ -410,7 +410,7 @@ func TestPhase2D3AMessageFieldOpenBoundary(t *testing.T) {
 
 	t.Run("non-terminal open-ended child fails closed on Encode", func(t *testing.T) {
 		msg := p2d3aMessage(t, schema, 0)
-		root := p2d3aMutableMessage(t, msg, "open")
+		root := p2d3aMutableMessage(t, msg, "bad_open_ie")
 		p2d2bSetUint(t, root, "prefix", 0xAA)
 		open := p2d3aMutableMessage(t, root, "open")
 		p2d2bSetBytes(t, open, "data", []byte{0xBB, 0xCC, 0xDD})
@@ -433,7 +433,7 @@ func TestPhase2D3AMessageFieldRequiredChild(t *testing.T) {
 		{
 			name: "required child message is present",
 			build: func(t *testing.T, msg protoreflect.Message) {
-				root := p2d3aMutableMessage(t, msg, "nested")
+				root := p2d3aMutableMessage(t, msg, "required_ie")
 				p2d2bSetUint(t, root, "head", 0xAA)
 				p2d3aFillChild(t, root, "nested", 0x05)
 			},
