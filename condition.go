@@ -727,17 +727,19 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 		fd := f.Desc
 		present := fieldIsPresent(msg, fd)
 		requiredRepeated := fd.IsList() && f.Meta.Repetition == repetitionRepeatedRequired
+		externalPresenceCondition := fieldConditionUsesExternalContext(f, msg, decode)
 		if present || requiredRepeated {
-			if err := s.checkFieldRulesExecutable(f); err != nil {
+			if err := s.checkFieldRulesExecutable(f, decode); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
 					e.Field = string(fd.Name())
 				})
 			}
 		}
-		if f.Condition != nil {
-			// The condition is executable even when the field is absent: its
-			// truth value is what decides whether absence is legal.
+		if f.Condition != nil && !externalPresenceCondition {
+			// Message-local conditions are checked even when the field is
+			// absent. Caller-owned business-state conditions are not Codec
+			// presence constraints; structural consumers check them separately.
 			if err := s.checkRuleExecutable(f.Condition); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
@@ -810,14 +812,26 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 // actually present; a rule on an absent optional field is not needed for the
 // operation. In particular, CONSISTENCY rules are intentionally outside the
 // type-level preflight over reachable oneof branches and are enforced here.
-func (s *Schema) checkFieldRulesExecutable(f *Field) error {
+func fieldConditionUsesExternalContext(f *Field, msg protoreflect.Message, decode bool) bool {
+	if f == nil || f.Condition == nil || msg == nil {
+		return false
+	}
+	binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
+	return ok && scopeIncludes(binding.Scope, decode) && conditionUsesExternalContext(binding.Expr)
+}
+
+func (s *Schema) checkFieldRulesExecutable(f *Field, decode bool) error {
 	if f == nil {
 		return nil
 	}
-	for _, rule := range []*Rule{
-		f.Condition, f.ElementLayout, f.Count, f.LengthDeriv, f.Delegation,
+	rules := []*Rule{
+		f.ElementLayout, f.Count, f.LengthDeriv, f.Delegation,
 		f.Placement, f.Consistency, f.LengthWidth,
-	} {
+	}
+	if !fieldConditionUsesExternalContext(f, nil, decode) {
+		rules = append(rules, f.Condition)
+	}
+	for _, rule := range rules {
 		if err := s.checkRuleExecutable(rule); err != nil {
 			return err
 		}
