@@ -35,3 +35,10 @@ The two OxiRush TSV files are reproduced from an Apache-2.0 project. See `OxiRus
 - Exact source-byte SHA-256 matches: 110 / 151.
 - Rows not yet verified against the historical fingerprint: 41. These include symbolic Go byte constants and/or byte literals whose computed SHA-256 differs from the historical ledger. A non-empty `wire_hex` on a non-match row may be partial or from a different upstream test-vector revision; do not treat it as a recovered historical sample without resolving the mismatch.
 - This is a source-pinned extraction aid, not proof that all 151 historical bytes were recovered. Only rows marked `SHA256_MATCH` are linked to their historical fingerprint.
+
+## Verified merged corpus (2026-12-23)
+
+- `nas-corpus-verified-unique.tsv` is the current usable byte-level corpus. It merges the 105 OxiRush 5GS fixture records and only the 110 free5GC rows whose extracted bytes reproduce the historical ledger fingerprint; exact duplicates are collapsed by full wire-hex equality while all source references are retained.
+- Unique merged messages: 168. Cross-source byte-identical messages: 8.
+- `corpus-recovery-summary.tsv` records counts and exclusions. Fuzz seeds remain separate; GPL-3.0 hzane binaries remain provenance-only.
+- The remaining 41 free5GC rows are not included as recovered historical messages. See `free5gc-extracted.tsv` and its extraction status; non-matching/partial byte literals must not be treated as recovered corpus entries.
