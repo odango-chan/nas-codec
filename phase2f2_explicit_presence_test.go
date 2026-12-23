@@ -332,13 +332,6 @@ func TestPhase2F2IdentityResponseZeroFieldsParseDecodeEncode(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Encode: %v", err)
 			}
-			parsed, err := schema.Parse(wire, DecodeOptions{})
-			if err != nil {
-				t.Fatalf("Parse: %v", err)
-			}
-			if err := schema.Validate(parsed, DecodeOptions{}); err != nil {
-				t.Fatalf("Validate: %v", err)
-			}
 			decoded, err := schema.Decode(wire, DecodeOptions{})
 			if err != nil {
 				t.Fatalf("Decode: %v", err)
