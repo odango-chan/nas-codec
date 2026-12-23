@@ -130,18 +130,16 @@ default build.
 
 - number of empty-context records blocked (raw 408 and unique 299)
 - message types, operations and associated rule IDs
-- candidate-context marginal effect (paired contexts differing by one key)
+- candidate-context marginal effect (paired contexts differing by one added key with all shared values unchanged)
 - actual call stages and call sites
 - whether it affects decode wire structure, length/count, oneof selection or a
   conditional block
 - whether the dependency is a post-parse semantic check
-- whether the caller must supply it
+- provenance fields marked `unknown` until independently established
 
-`determinable_from_message=false` is deliberate for context keys: they are
-procedure, UE, network, security or external-layer state. A field's presence
-cannot be used to infer the same flag that authorizes that field, otherwise the
-check would be circular. EAP-layer keys likewise need an EAP decision, not the
-NAS message alone.
+Missing context identifies a lookup, not ownership. The diagnostic JSON uses
+`null` for unknown external state. The analyzer discards legacy hardcoded
+ownership flags. Never infer a condition from the presence it controls.
 
 ## 6. Scope limits
 

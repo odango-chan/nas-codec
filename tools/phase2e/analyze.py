@@ -47,6 +47,17 @@ def state_counts(rows: list[dict], key: str) -> dict:
     return dict(collections.Counter(r[key] for r in rows))
 
 
+def single_added_key(smaller: dict, larger: dict) -> str | None:
+    """Accept only one added key with all shared JSON values unchanged."""
+    added = larger.keys() - smaller.keys()
+    if len(added) != 1 or len(larger) != len(smaller) + 1:
+        return None
+    if any(json.dumps(v, sort_keys=True) != json.dumps(larger[k], sort_keys=True)
+           for k, v in smaller.items()):
+        return None
+    return next(iter(added))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--results", type=Path, default=Path("phase2e-results"))
@@ -149,6 +160,8 @@ def main() -> int:
                 for source, op, trace in diag_traces(record):
                     for event in trace.get("events") or []:
                         row = dict(event)
+                        # Older diagnostic builds assumed external ownership for every key.
+                        row["external_business_state"] = "unknown"
                         row.update(
                             {
                                 "source": source,
@@ -223,16 +236,14 @@ def main() -> int:
             continue
     for items in by_id.values():
         for r1, r2 in itertools.combinations(items, 2):
-            c1, c2 = set(json.loads(r1["context"])), set(json.loads(r2["context"]))
-            if c1 <= c2 and len(c2 - c1) == 1:
-                diff = c2 - c1
-                small, big = r1, r2
-            elif c2 <= c1 and len(c1 - c2) == 1:
-                diff = c1 - c2
+            c1, c2 = json.loads(r1["context"]), json.loads(r2["context"])
+            small, big = r1, r2
+            if len(c1) > len(c2):
+                c1, c2 = c2, c1
                 small, big = r2, r1
-            else:
+            k = single_added_key(c1, c2)
+            if k is None:
                 continue
-            k = next(iter(diff))
             s = stats[k]
             for ver in ("11", "12"):
                 s[f"marginal_pairs_pr{ver}"] += 1
@@ -274,8 +285,6 @@ def main() -> int:
             s["post_parse_semantic_only"] = True
         if event.get("encode_precheck"):
             s["encode_precheck"] = True
-        if event.get("external_business_state"):
-            s["external_business_state"] = True
 
     key_rows = []
     for k, s in stats.items():
@@ -324,7 +333,6 @@ def new_stat() -> dict:
         "diag_message_types": set(), "diag_fields": set(), "diag_call_sites": set(),
         "wire_structure": False, "length_count": False, "oneof_discriminator": False,
         "conditional_block": False, "post_parse_semantic_only": False, "encode_precheck": False,
-        "external_business_state": False,
     }
 
 
@@ -365,9 +373,9 @@ def finish_stat(key: str, s: dict) -> dict:
         "conditional_block": s["conditional_block"],
         "post_parse_semantic_only": s["post_parse_semantic_only"],
         "encode_precheck": s["encode_precheck"],
-        "external_business_state": s["external_business_state"],
-        "determinable_from_message": False,
-        "caller_must_supply": True,
+        "external_business_state": "unknown",
+        "determinable_from_message": "unknown",
+        "caller_must_supply": "unknown",
         "determinability_note": "external procedure/UE/network/security state; not present in this NAS message",
     }
 

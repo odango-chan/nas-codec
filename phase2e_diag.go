@@ -47,7 +47,7 @@ type Phase2EEvent struct {
 	ConditionalBlock bool     `json:"conditional_block"`
 	SemanticOnly     bool     `json:"post_parse_semantic_only"`
 	EncodePrecheck   bool     `json:"encode_precheck"`
-	ExternalState    bool     `json:"external_business_state"`
+	ExternalState    *bool    `json:"external_business_state"`
 }
 
 // Phase2ETrace is the diagnostic result of one production Decode or Encode
@@ -166,7 +166,6 @@ func (o *phase2eObserverState) missingContext(key string) {
 		ConditionalBlock: stage == Phase2EStageConditionalBlock,
 		SemanticOnly:     stage == Phase2EStagePostParsePresence,
 		EncodePrecheck:   stage == Phase2EStageEncodePrecheck,
-		ExternalState:    true,
 	}
 	if o.schema != nil && o.field != "" && o.messageType != "" {
 		if byName, ok := o.schema.fieldByName[protoreflect.FullName(o.messageType)]; ok {

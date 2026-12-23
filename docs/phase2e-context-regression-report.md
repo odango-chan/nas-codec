@@ -71,30 +71,30 @@
 
 跨 408 空上下文、440 历史候选上下文与诊断事件，共观测到 81 个 context key。空上下文中作为首个缺失键出现的有 28 个。以下按 PR #12 空上下文阻塞记录数排序，展示前 20：
 
-| Context Key | 408 阻塞 | 299 去重阻塞 | 候选边际变化 | 边际变 MATCH | 操作 | 实际阶段 |
-| --- | ---: | ---: | ---: | ---: | --- | --- |
-| `procedure_is_5g_aka_authentication` | 55 | 46 | 53 | 1 | DECODE | POST_PARSE_PRESENCE |
-| `eap_success_sent_as_part_of_eap_based_primary_authentication` | 35 | 13 | 4 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `network_provides_new_configured_nssai_for_current_plmn_or_snpn` | 26 | 19 | 2 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_transmits_protocol_data` | 17 | 16 | 0 | 0 | ENCODE | ENCODE_PRECHECK |
-| `general_nas_level_mm_congestion_control_active` | 14 | 10 | 9 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `network_assigns_new_allowed_nssai` | 12 | 12 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `message_conveys_eap_failure` | 8 | 5 | 22 | 4 | DECODE | POST_PARSE_PRESENCE |
-| `network_transmits_protocol_data` | 7 | 6 | 0 | 0 | ENCODE | ENCODE_PRECHECK |
-| `ue_event_makes_ue_unavailable_for_period` | 7 | 5 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_indicates_error_with_mandatory_ie_in_release_command` | 7 | 6 | 0 | 0 | ENCODE | ENCODE_PRECHECK |
-| `ue_needs_to_indicate_active_pdu_sessions_for_3gpp_access_over_non_3gpp_access` | 6 | 3 | 6 | 3 | ENCODE | ENCODE_PRECHECK |
-| `ue_needs_to_send_uplink_small_data_sms_or_location_services_not_more_than_254_bytes` | 6 | 4 | 4 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `service_accept_sent_to_ue_registered_for_emergency_services` | 6 | 2 | 1 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `sender_is_wagf_acting_on_behalf_of_fn_rg` | 6 | 6 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_has_uplink_user_data_pending_to_be_sent` | 6 | 5 | 0 | 0 | ENCODE | ENCODE_PRECHECK |
-| `external_dn_reauthentication_completed_unsuccessfully` | 5 | 5 | 2 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `network_performs_psa_relocation_for_ssc_mode_3` | 5 | 3 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_needs_to_indicate_requested_nssai` | 5 | 3 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_not_registered_for_onboarding_services_in_snpn` | 5 | 5 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
-| `ue_wishes_to_renegotiate_ip_header_compression` | 5 | 4 | 0 | 0 | DECODE | POST_PARSE_PRESENCE |
+| Context Key | 408 阻塞 | 299 去重阻塞 | 有效配对数 | 操作 | 实际阶段 |
+| --- | ---: | ---: | ---: | --- | --- |
+| `procedure_is_5g_aka_authentication` | 55 | 46 | 100 | DECODE | POST_PARSE_PRESENCE |
+| `eap_success_sent_as_part_of_eap_based_primary_authentication` | 35 | 13 | 4 | DECODE | POST_PARSE_PRESENCE |
+| `network_provides_new_configured_nssai_for_current_plmn_or_snpn` | 26 | 19 | 4 | DECODE | POST_PARSE_PRESENCE |
+| `ue_transmits_protocol_data` | 17 | 16 | 0 | ENCODE | ENCODE_PRECHECK |
+| `general_nas_level_mm_congestion_control_active` | 14 | 10 | 18 | DECODE | POST_PARSE_PRESENCE |
+| `network_assigns_new_allowed_nssai` | 12 | 12 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `message_conveys_eap_failure` | 8 | 5 | 28 | DECODE | POST_PARSE_PRESENCE |
+| `network_transmits_protocol_data` | 7 | 6 | 0 | ENCODE | ENCODE_PRECHECK |
+| `ue_event_makes_ue_unavailable_for_period` | 7 | 5 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_indicates_error_with_mandatory_ie_in_release_command` | 7 | 6 | 0 | ENCODE | ENCODE_PRECHECK |
+| `ue_needs_to_indicate_active_pdu_sessions_for_3gpp_access_over_non_3gpp_access` | 6 | 3 | 6 | ENCODE | ENCODE_PRECHECK |
+| `ue_needs_to_send_uplink_small_data_sms_or_location_services_not_more_than_254_bytes` | 6 | 4 | 4 | DECODE | POST_PARSE_PRESENCE |
+| `service_accept_sent_to_ue_registered_for_emergency_services` | 6 | 2 | 4 | DECODE | POST_PARSE_PRESENCE |
+| `sender_is_wagf_acting_on_behalf_of_fn_rg` | 6 | 6 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_has_uplink_user_data_pending_to_be_sent` | 6 | 5 | 0 | ENCODE | ENCODE_PRECHECK |
+| `external_dn_reauthentication_completed_unsuccessfully` | 5 | 5 | 4 | DECODE | POST_PARSE_PRESENCE |
+| `network_performs_psa_relocation_for_ssc_mode_3` | 5 | 3 | 6 | DECODE | POST_PARSE_PRESENCE |
+| `ue_needs_to_indicate_requested_nssai` | 5 | 3 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_not_registered_for_onboarding_services_in_snpn` | 5 | 5 | 0 | DECODE | POST_PARSE_PRESENCE |
+| `ue_wishes_to_renegotiate_ip_header_compression` | 5 | 4 | 0 | DECODE | POST_PARSE_PRESENCE |
 
-“候选边际变化”指同一 `id` 下两个 context 仅相差一个 key、其余 key 完全相同的成对比较；它只用于诊断，不作为协议正确性的证明，也不根据 MATCH 反向选择 context。
+复核修正（2026-12-23）：同一 id 下仅允许新增一个键，所有共有键的值和类型必须相同。原 618 对中剔除 178 对，保留 440 对。有效配对数由 contexts.csv 重算，表示比较机会。撤回原边际变化和转 MATCH 数，待用两版 replay JSONL 重新计算。空上下文统计独立于配对。
 
 每个 key 的消息类型、规则 ID、字段、调用位置、Decode/Encode、wire 结构标志、语义标志与调用者依赖见 `context-keys.csv`；每一次 MISSING_CONTEXT 的完整栈和阶段见 `stage-events.csv`。
 
@@ -125,10 +125,7 @@
 
 ### 可判定性与调用方责任
 
-81 个实际观测 key 全部为外部过程、UE 能力、网络决定、安全状态或 EAP 等外部层状态。结论是：
-
-- `determinable_from_message = false`
-- `caller_must_supply = true`
+81 个键的缺失事件只证明执行时需要查询上下文。独立来源样本为 0，逐键来源、报文可判定性和调用方责任均标记为 unknown。建议在来源确认前由调用方显式提供所需值。
 
 不能根据“字段已经出现在报文里”来反推同一条件 key：字段是否出现在报文里正是该校验要判断的对象；EAP 相关 key 还需要 EAP 层语义，不能由 NAS 报文单独确定。
 
@@ -176,7 +173,7 @@
 不作为 Schema 缺陷、但属于 Codec 能力缺口的项：
 
 - `R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT`（placement rule kind）在当前引擎未实现，影响 2 / 408（2 / 299）条；这是引擎能力缺口，不是 Schema 必须修改项。
-- 81 个 context key 均为外部状态；不存在通过修改 Schema 让它们从单个 NAS 报文内自动确定的最小方案。正确处理是调用方提供。
+- 81 个键的来源需逐项核实，暂不依据缺失事件调整 Schema。
 
 ## 9. PR 地址、Commit 及 CI 结果
 
