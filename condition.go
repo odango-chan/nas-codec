@@ -729,7 +729,7 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 		requiredRepeated := fd.IsList() && f.Meta.Repetition == repetitionRepeatedRequired
 		externalPresenceCondition := fieldConditionUsesExternalContext(f, msg, decode)
 		if present || requiredRepeated {
-			if err := s.checkFieldRulesExecutable(f, decode); err != nil {
+			if err := s.checkFieldRulesExecutable(f, msg, decode); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
 					e.Field = string(fd.Name())
@@ -820,7 +820,7 @@ func fieldConditionUsesExternalContext(f *Field, msg protoreflect.Message, decod
 	return ok && scopeIncludes(binding.Scope, decode) && conditionUsesExternalContext(binding.Expr)
 }
 
-func (s *Schema) checkFieldRulesExecutable(f *Field, decode bool) error {
+func (s *Schema) checkFieldRulesExecutable(f *Field, msg protoreflect.Message, decode bool) error {
 	if f == nil {
 		return nil
 	}
@@ -828,7 +828,7 @@ func (s *Schema) checkFieldRulesExecutable(f *Field, decode bool) error {
 		f.ElementLayout, f.Count, f.LengthDeriv, f.Delegation,
 		f.Placement, f.Consistency, f.LengthWidth,
 	}
-	if !fieldConditionUsesExternalContext(f, nil, decode) {
+	if !fieldConditionUsesExternalContext(f, msg, decode) {
 		rules = append(rules, f.Condition)
 	}
 	for _, rule := range rules {
