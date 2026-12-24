@@ -949,6 +949,9 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				if err := s.encodeLayoutMessageField(step, f, md, msg, e, ctx, terminal); err != nil {
 					return false, err
 				}
+				if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
+					return false, err
+				}
 				continue
 			}
 			if f.LengthDeriv != nil {

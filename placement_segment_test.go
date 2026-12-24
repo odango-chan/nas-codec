@@ -799,7 +799,7 @@ func TestPlacementQoSRuleElementLayoutRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode complete QoS Rule: %v", err)
 	}
-	want := []byte{0x01, 0x00, 0x06, 0x21, 0x08, 0x01, 0x01, 0x2a, 0x49}
+	want := []byte{0x01, 0x00, 0x06, 0x21, 0x10, 0x01, 0x01, 0x2a, 0x49}
 	if !bytes.Equal(wire, want) {
 		t.Fatalf("encoded QoS Rule = % X, want % X", wire, want)
 	}
