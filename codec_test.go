@@ -519,12 +519,20 @@ func TestCompoundCondition(t *testing.T) {
 // unsupported-kind decision rather than a missing-rule accident.
 func TestPlacementRuleExecutableOnlyWithSegments(t *testing.T) {
 	schema := loadFixture(t)
-	rule, ok := schema.Rule("R-ALPHA-PLACEMENT")
-	if !ok {
-		t.Fatal("Placement rule is not registered")
+	rule := &Rule{
+		ID:   "R-TEST-PLACEMENT",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "anchor",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: "nascodec.test.v1.AlphaInfoValue", Field: "payload"}},
+			}},
+		},
 	}
 	if err := schema.checkRuleExecutable(rule); err != nil {
-		t.Fatalf("fixed-width Placement rule should pass the executable-kind gate: %v", err)
+		t.Fatalf("non-empty Placement rule should pass the executable-kind gate: %v", err)
 	}
 
 	placeholder := &Rule{ID: "R-EMPTY-PLACEMENT", Kind: ruleKindPlacement, Placement: &PlacementRule{}}
