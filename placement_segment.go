@@ -251,6 +251,20 @@ func (s *Schema) hasPlacementAfterAnchor(md protoreflect.MessageDescriptor, fiel
 	return false
 }
 
+func (s *Schema) encodePlacementAfterAnchorMode(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, ctx *evalContext, e *layoutEncoder, placementSegmentMode bool) error {
+	if placementSegmentMode {
+		return nil
+	}
+	return s.encodePlacementAfterAnchor(md, fieldAnchor, oneofAnchor, msg, ctx, e)
+}
+
+func (s *Schema) decodePlacementAfterLayoutAnchorMode(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, placementSegmentMode bool) error {
+	if placementSegmentMode {
+		return nil
+	}
+	return s.decodePlacementAfterLayoutAnchor(md, fieldAnchor, oneofAnchor, msg, d, ctx)
+}
+
 func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext) error {
 	for _, plan := range s.placementPlansForMessage(md) {
 		matches := placementPlanMatchesFieldAnchor(md, plan, fieldAnchor) ||
