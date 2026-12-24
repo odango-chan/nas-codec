@@ -102,6 +102,12 @@ func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWir
 	if len(plan.fields) == 0 {
 		return nil, newError(ErrInvalidDescriptor, "placement segment %d has no fields", segment.number)
 	}
+	for bit := 0; bit < maxEnd; bit++ {
+		if !occupied[bit] {
+			return nil, newError(ErrInvalidDescriptor, "placement segment %d leaves relative bit %d without a declared field",
+				segment.number, bit)
+		}
+	}
 	plan.octets = (maxEnd + 7) / 8
 	return plan, nil
 }
