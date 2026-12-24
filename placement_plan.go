@@ -105,6 +105,10 @@ func (s *Schema) buildPlacementPlan(md protoreflect.MessageDescriptor, fields []
 	}
 	anchorName := protoreflect.Name(rule.Placement.AfterBlock)
 	if anchor := byName[anchorName]; anchor != nil {
+		if oneof := anchor.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
+			return nil, newError(ErrInvalidDescriptor, "placement rule %s anchor %q is a oneof member; reference the oneof name instead",
+				rule.ID, rule.Placement.AfterBlock)
+		}
 		plan.anchorField = anchor
 	} else if oneof := md.Oneofs().ByName(anchorName); oneof != nil {
 		plan.anchorOneof = oneof
@@ -132,6 +136,10 @@ func (s *Schema) buildPlacementPlan(md protoreflect.MessageDescriptor, fields []
 			if !field.Meta.VariablePosition || field.Meta.PlacementRuleID != rule.ID || field.Placement == nil || field.Placement.ID != rule.ID {
 				return nil, newError(ErrInvalidDescriptor, "placement rule %s field %s is not bound to the same variable-position rule",
 					rule.ID, field.Desc.FullName())
+			}
+			if oneof := field.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
+				return nil, newError(ErrUnsupportedRule, "placement rule %s segment field %s belongs to oneof %s",
+					rule.ID, field.Desc.FullName(), oneof.FullName())
 			}
 			if field.Meta.DecoderOnly {
 				return nil, newError(ErrInvalidDescriptor, "placement rule %s references decoder-only field %s", rule.ID, field.Desc.FullName())
