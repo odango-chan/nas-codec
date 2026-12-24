@@ -603,7 +603,7 @@ func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md proto
 			}
 			raw := append([]byte(nil), data[start:end]...)
 			if err := validateValueOctets(field, len(raw)); err != nil {
-				return annotate(err, func(e *Error) { e.Field = string(field.Desc.Name()); e.MessageTy = string(md.FullName()) })
+				return 0, annotate(err, func(e *Error) { e.Field = string(field.Desc.Name()); e.MessageTy = string(md.FullName()) })
 			}
 			msg.Set(field.Desc, protoreflect.ValueOfBytes(raw))
 			continue
