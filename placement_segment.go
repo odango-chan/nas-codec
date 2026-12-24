@@ -2,6 +2,7 @@ package nascodec
 
 import (
 	"fmt"
+	"sort"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
