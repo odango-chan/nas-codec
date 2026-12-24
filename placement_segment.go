@@ -17,8 +17,8 @@ type placementSegmentFieldPlan struct {
 	bytes bool
 }
 
-// placementSegmentWirePlan is one fixed-width Placement segment. Multiple
-// fields may occupy disjoint bit ranges in the same octet.
+// placementSegmentWirePlan is a compiled Placement segment. Fixed-coordinate
+// segments use fields/octets; sequential segments use Element Layout steps.
 type placementSegmentWirePlan struct {
 	fields []*placementSegmentFieldPlan
 	octets int
