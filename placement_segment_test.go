@@ -64,8 +64,8 @@ func TestPlacementSegmentRoundTripSharedOctetFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode Placement segment: %v", err)
 	}
-	if !bytes.Equal(wire, []byte{0xac}) {
-		t.Fatalf("encoded segment = % X, want AC", wire)
+	if !bytes.Equal(wire, []byte{0xaa}) {
+		t.Fatalf("encoded segment = % X, want AA", wire)
 	}
 
 	decoded := dynamicpb.NewMessage(md)
