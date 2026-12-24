@@ -203,7 +203,7 @@ func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 }
 
 func TestPlacementSegmentDecodeRejectsAmbiguousOptionalPresence(t *testing.T) {
-	schema, md, fields := placementSegmentFixtureFor(t, "nascodec.test.v1.AlphaVariantValue")
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaVariantValue")
 	trailer := placementSegmentField(t, fields, "variant_length")
 	trailer.Meta.Presence = presenceOptional
 	msg := dynamicpb.NewMessage(md)
