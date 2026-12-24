@@ -65,7 +65,24 @@ No ca-schemas files were changed. Do not infer widths, spare bits, list boundari
 7. Unknown Placement kinds, unknown field layouts, ambiguous segment sizes, and unresolved presence must fail closed with the Placement Rule ID and affected field. An intentionally empty unsupported placeholder must remain loadable for registry-level compatibility, but must fail closed if an operation references it.
 8. Keep the public API unchanged. Do not add Parse, Validate, Validator, or Serialize APIs. Do not add message-name or field-name special cases.
 
-## 5. Known Schema gap
+## 5. Known Schema gaps
+
+### QoS Rule minimal reproduction
+
+The pinned Registry metadata does resolve both QoS conditional rules correctly:
+
+- `R-QOSRULE-PRECEDENCE` controls `qos_rule_precedence`.
+- `R-QOSRULE-QFI-OCTET` controls both `segregation` and `qos_flow_identifier`.
+- The Placement anchor resolves to the `packet_filter_list` oneof.
+
+The two remaining blockers are metadata, not condition evaluation:
+
+1. `qos_rule_precedence` is a conditional `uint32` with value range 0..255, but the field declares no segment-relative octet/bit width. The codec deliberately does not infer an 8-bit wire width from the numeric range.
+2. `segregation` occupies bit 7 and `qos_flow_identifier` occupies bits 6..1 of the trailer octet. Bit 8 remains undeclared. The codec does not silently treat it as a spare bit or synthesize a zero.
+
+`TestPlacementQoSRuleMinimalReproduction` locks these facts against the pinned formal descriptor: conditions and the oneof anchor must resolve, while segment 1 fails for missing wire width and segment 2 fails for the undeclared bit gap.
+
+### On-demand NSSAI
 
 `R-ON-DEMAND-NSSAI-INFORMATION-TRAILER` references `slice_deregistration_inactivity_timer`, which is optional and variable-position but has no machine-readable presence condition. Its notes describe the “three octets remaining” condition. Runtime must not parse notes or infer this condition. Until the Schema supplies a machine-readable boundary/presence expression or marks the rule incomplete, this case must fail closed.
 
