@@ -1,7 +1,6 @@
 package nascodec
 
 import (
-	"fmt"
 	"sort"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -161,4 +160,3 @@ func (s *Schema) placementPlan(md protoreflect.MessageDescriptor, ruleID string)
 	return plan, ok
 }
 
-var _ = fmt.Sprintf
