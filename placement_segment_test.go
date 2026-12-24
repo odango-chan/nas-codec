@@ -94,6 +94,7 @@ func TestPlacementSegmentRoundTripFixedBytes(t *testing.T) {
 	payload.Meta.BitOctet = &octet
 	payload.Meta.BitMSB = &msb
 	payload.Meta.BitWidth = &width
+	payload.Delegation = nil
 	segment, err := compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}})
 	if err != nil {
 		t.Fatalf("compile bytes Placement segment: %v", err)
