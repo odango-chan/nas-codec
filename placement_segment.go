@@ -486,7 +486,7 @@ func (s *Schema) decodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 			if !read {
 				continue
 			}
-			wirePlan, err := compilePlacementSegment(segment)
+			wirePlan, err := s.compilePlacementSegment(segment)
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
