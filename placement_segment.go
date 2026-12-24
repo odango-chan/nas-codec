@@ -396,7 +396,7 @@ func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescrip
 			if wirePlan.fixed {
 				consumed, err := s.decodePlacementSegment(wirePlan, md, msg, d.data[d.cursor:d.limit], ctx)
 				if err != nil {
-					return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy string(md.FullName()) })
+					return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 				}
 				if consumed < 0 || d.cursor+consumed > d.limit {
 					return &Error{Code: ErrInvalidLength, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: d.cursor,
@@ -482,6 +482,10 @@ func (s *Schema) encodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 			wirePlan, err := s.compilePlacementSegment(segment)
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if !wirePlan.fixed {
+				return &Error{Code: ErrUnsupportedRule, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: -1,
+					Message: "sequential Placement segments require the Element Layout parent encoder"}
 			}
 			emit, err := s.placementSegmentPresentForEncode(segment, md, msg, ctx)
 			if err != nil {
