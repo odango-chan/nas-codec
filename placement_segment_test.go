@@ -318,6 +318,81 @@ func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
 	}
 }
 
+func TestPlacementOneofAnchorThroughSelectedFieldStep(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaVariantValue")
+	trailer := placementSegmentField(t, fields, "variant_length")
+	octet, msb, width := uint32(1), uint32(8), uint32(8)
+	trailer.Meta.BitOctet = &octet
+	trailer.Meta.BitMSB = &msb
+	trailer.Meta.BitWidth = &width
+	trailer.Meta.Presence = presenceMandatory
+	trailer.Meta.VariablePosition = true
+	trailer.Meta.PlacementRuleID = "R-TEST-ONEOF-PLACEMENT"
+	trailer.LengthDeriv = nil
+	trailer.Meta.LengthDerivationRuleID = ""
+	rule := &Rule{
+		ID:   "R-TEST-ONEOF-PLACEMENT",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "variant_payload",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: string(md.FullName()), Field: "variant_length"}},
+			}},
+		},
+	}
+	trailer.Placement = rule
+	plan, err := schema.buildPlacementPlan(md, fields, rule)
+	if err != nil {
+		t.Fatalf("build Placement plan: %v", err)
+	}
+	schema.placementPlans = map[placementPlanKey]*placementPlan{
+		{message: md.FullName(), ruleID: rule.ID}: plan,
+	}
+	layoutSteps := []LayoutStep{{Kind: layoutStepField, Field: "number_payload"}, {Kind: layoutStepEnd}}
+	if !layoutStepsContainPlacementAnchor(md, layoutSteps, plan) {
+		t.Fatal("layout field step for a selected oneof member was not recognized as the Placement anchor")
+	}
+
+	oneof := md.Oneofs().ByName("variant_payload")
+	numberField := md.Fields().ByName("number_payload")
+	selected := dynamicpb.NewMessage(md)
+	selected.Set(numberField, protoreflect.ValueOfMessage(dynamicpb.NewMessage(numberField.Message())))
+	selected.Set(trailer.Desc, protoreflect.ValueOfUint32(0x42))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	enc := &layoutEncoder{}
+	if err := schema.encodePlacementAfterAnchor(md, "number_payload", "", selected, ctx, enc); err != nil {
+		t.Fatalf("encode Placement after selected oneof member: %v", err)
+	}
+	if !bytes.Equal(enc.data, []byte{0x42}) {
+		t.Fatalf("encoded oneof Placement trailer = % X, want 42", enc.data)
+	}
+
+	unselected := dynamicpb.NewMessage(md)
+	unselectedEnc := &layoutEncoder{}
+	if err := schema.encodePlacementAfterAnchor(md, "number_payload", "", unselected, ctx, unselectedEnc); err != nil {
+		t.Fatalf("encode Placement after unselected oneof member: %v", err)
+	}
+	if len(unselectedEnc.data) != 0 {
+		t.Fatalf("unselected oneof branch emitted Placement bytes % X", unselectedEnc.data)
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	decoded.Set(numberField, protoreflect.ValueOfMessage(dynamicpb.NewMessage(numberField.Message())))
+	dec := &layoutDecoder{data: []byte{0x42}, limit: 1}
+	if err := schema.decodePlacementAfterLayoutAnchor(md, "number_payload", "", decoded, dec, ctx); err != nil {
+		t.Fatalf("decode Placement after selected oneof member: %v", err)
+	}
+	if got := decoded.Get(trailer.Desc).Uint(); got != 0x42 {
+		t.Fatalf("decoded oneof Placement trailer = 0x%X, want 0x42", got)
+	}
+	if dec.cursor != 1 {
+		t.Fatalf("decoded oneof Placement cursor = %d, want 1", dec.cursor)
+	}
+	_ = oneof
+}
+
 func TestContainerEndRepeatedElementRejectsFollowingPlacementBlock(t *testing.T) {
 	schema, md, _ := placementSegmentFixture(t, "nascodec.test.v1.AlphaItemsValue")
 	step := LayoutStep{
