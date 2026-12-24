@@ -90,7 +90,8 @@ jobs:
           NAS_PLACEMENT_DESCRIPTOR="$descriptor" go test -count=1 -v -run TestPlacement . | tee "$RUNNER_TEMP/placement.log"
           grep -q '^--- PASS: TestPlacementQoSRuleMinimalReproduction ' "$RUNNER_TEMP/placement.log"
           grep -q '^--- PASS: TestPlacementQoSRuleElementLayoutRoundTrip ' "$RUNNER_TEMP/placement.log"
-          grep -q '^--- PASS: TestPlacementQoSFullPDURealVector ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSFullPDUUpstreamDerivedVector ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSFullPDUEmptyPacketFilterList ' "$RUNNER_TEMP/placement.log"
           grep -q '^--- PASS: TestPlacementFormalRegistryInventory ' "$RUNNER_TEMP/placement.log"
       - name: Require formal descriptor tests to pass without skips
         run: |

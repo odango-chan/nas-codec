@@ -838,7 +838,7 @@ func TestPlacementQoSRuleElementLayoutRoundTrip(t *testing.T) {
 	}
 }
 
-func TestPlacementQoSFullPDURealVector(t *testing.T) {
+func TestPlacementQoSFullPDUUpstreamDerivedVector(t *testing.T) {
 	path := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
 	if path == "" {
 		t.Skip("NAS_PLACEMENT_DESCRIPTOR is not set")
@@ -850,9 +850,9 @@ func TestPlacementQoSFullPDURealVector(t *testing.T) {
 		t.Skip("formal Placement descriptor is external")
 	}
 
-	// Source: free5gc/nas@ff5ea67383b7b5841247aab712889890b4c67d55,
-	// message/pdu_session_establishment_accept_test.go,
-	// TestPDUSessEstAcceptUnmarshalBinary / "w/o optional IEs".
+	// Upstream-derived fixture from free5gc/nas@ff5ea67383b7b5841247aab712889890b4c67d55:
+	// the "w/o optional IEs" case supplies the message header, QoS Rule and
+	// Session AMBR; the mandatory PDU Address IE is taken from "Real packet 001".
 	wire := mustHex(t, "2e0501c211000901000631310101ff09060600640600c82905010a3c0006")
 	decoded, err := schema.Decode(wire, DecodeOptions{})
 	if err != nil {
@@ -913,6 +913,64 @@ func TestPlacementQoSFullPDURealVector(t *testing.T) {
 	}
 	if !bytes.Equal(reencoded, wire) {
 		t.Fatalf("full PDU Session Establishment Accept round trip differs: got % X, want % X", reencoded, wire)
+	}
+}
+
+func TestPlacementQoSFullPDUEmptyPacketFilterList(t *testing.T) {
+	path := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
+	if path == "" {
+		t.Skip("NAS_PLACEMENT_DESCRIPTOR is not set")
+	}
+	t.Setenv("NAS_CODEC_FULL_DESCRIPTOR", path)
+	t.Setenv("CA_NAS_DESCRIPTOR", path)
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("formal Placement descriptor is external")
+	}
+
+	// Derived from free5gc/nas@ff5ea67383b7b5841247aab712889890b4c67d55,
+	// TestPDUSessEstAcceptUnmarshalBinary / "Real packet 001". Keep both QoS
+	// Rules (the second has zero packet filters) and the mandatory PDU Address,
+	// while omitting unrelated optional IEs.
+	wire := mustHex(t, "2e0a00c211000f01000631310101ff09020003201709060600640600c82905010a3c0006")
+	decoded, err := schema.Decode(wire, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("decode PDU Session Establishment Accept with empty packet-filter list: %v", err)
+	}
+	message := decoded.Message.ProtoReflect()
+	authorizedRulesField := message.Descriptor().Fields().ByName("authorized_qos_rules")
+	if authorizedRulesField == nil || !message.Has(authorizedRulesField) {
+		t.Fatal("decoded message has no Authorized QoS Rules IE")
+	}
+	authorizedRules := message.Get(authorizedRulesField).Message()
+	rulesField := authorizedRules.Descriptor().Fields().ByName("qos_rules")
+	if rulesField == nil {
+		t.Fatal("Authorized QoS Rules wrapper has no qos_rules field")
+	}
+	rules := authorizedRules.Get(rulesField).List()
+	if rules.Len() != 2 {
+		t.Fatalf("decoded QoS Rule count = %d, want 2", rules.Len())
+	}
+	secondRule := rules.Get(1).Message()
+	for name, expected := range map[string]uint64{
+		"qos_rule_identifier": 2,
+		"qos_rule_precedence": 23,
+		"qos_flow_identifier": 9,
+	} {
+		field := secondRule.Descriptor().Fields().ByName(protoreflect.Name(name))
+		if field == nil {
+			t.Fatalf("second QoS Rule is missing field %s", name)
+		}
+		if got := secondRule.Get(field).Uint(); got != expected {
+			t.Fatalf("second QoS Rule field %s = %d, want %d", name, got, expected)
+		}
+	}
+	reencoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("re-encode PDU Session Establishment Accept with empty packet-filter list: %v", err)
+	}
+	if !bytes.Equal(reencoded, wire) {
+		t.Fatalf("empty packet-filter list round trip differs: got % X, want % X", reencoded, wire)
 	}
 }
 
