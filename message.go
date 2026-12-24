@@ -19,7 +19,7 @@ var supportedRuleKinds = map[int32]bool{
 	ruleKindDelegatedStructure: true,
 	ruleKindConsistency:        true,
 	ruleKindAlternateIEI:       true,
-	ruleKindPlacement:           true,
+	ruleKindPlacement:          true,
 }
 
 func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageMeta) (*MessageType, error) {
