@@ -41,7 +41,38 @@ func (s *Schema) compilePlacementSegment(segment placementSegmentPlan) (*placeme
 	return s.compileSequentialPlacementSegment(segment)
 }
 
+func validatePlacementCoordinatePresence(segment placementSegmentPlan) error {
+	conditionID := ""
+	hasUnconditional := false
+	for _, field := range segment.fields {
+		if field == nil || field.Meta.BitOctet == nil || field.Meta.BitWidth == nil {
+			continue
+		}
+		if field.Condition != nil && field.Condition.Condition != nil {
+			if hasUnconditional || (conditionID != "" && conditionID != field.Condition.ID) {
+				return newError(ErrUnsupportedRule, "Placement segment %d mixes independently conditional fixed-coordinate fields; segment presence cannot be inferred safely",
+					segment.number)
+			}
+			conditionID = field.Condition.ID
+			continue
+		}
+		if field.Meta.Presence != presenceMandatory {
+			return newError(ErrUnsupportedRule, "Placement segment %d fixed-coordinate field %s has no machine-readable presence condition",
+				segment.number, field.Desc.FullName())
+		}
+		if conditionID != "" {
+			return newError(ErrUnsupportedRule, "Placement segment %d mixes conditional and unconditional fixed-coordinate fields",
+				segment.number)
+		}
+		hasUnconditional = true
+	}
+	return nil
+}
+
 func compileFixedPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
+	if err := validatePlacementCoordinatePresence(segment); err != nil {
+		return nil, err
+	}
 	plan := &placementSegmentWirePlan{fixed: true}
 	occupied := make(map[int]bool)
 	maxEnd := 0
@@ -138,6 +169,9 @@ func compileFixedPlacementSegment(segment placementSegmentPlan) (*placementSegme
 }
 
 func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
+	if err := validatePlacementCoordinatePresence(segment); err != nil {
+		return nil, err
+	}
 	plan := &placementSegmentWirePlan{}
 	occupied := make(map[int]bool)
 	maxEnd := 0
