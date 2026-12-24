@@ -308,6 +308,13 @@ func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
 	if err == nil {
 		t.Fatal("Element Layout without the declared Placement anchor was accepted")
 	}
+	err = schema.validatePlacementLayoutAnchors(md, []LayoutStep{
+		{Kind: layoutStepLengthField, Field: "mode"},
+		{Kind: layoutStepEnd},
+	})
+	if err == nil {
+		t.Fatal("a length-prefix step was incorrectly accepted as a completed Placement anchor")
+	}
 
 	err = schema.validatePlacementLayoutAnchors(md, []LayoutStep{
 		{Kind: layoutStepLengthField, Field: "mode"},
