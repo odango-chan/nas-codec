@@ -310,6 +310,22 @@ func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
 	}
 }
 
+func TestContainerEndRepeatedElementRejectsFollowingPlacementBlock(t *testing.T) {
+	schema, md, _ := placementSegmentFixture(t, "nascodec.test.v1.AlphaItemsValue")
+	msg := dynamicpb.NewMessage(md)
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	dec := &layoutDecoder{data: []byte{0x11, 0x22}, limit: 2}
+	step := LayoutStep{
+		Kind:                  layoutStepRepeatedElement,
+		Field:                 "items",
+		ElementLayoutRuleID:  "R-ALPHA-ITEM-LAYOUT",
+		Termination:           layoutTerminationContainerEnd,
+	}
+	if err := schema.decodeRepeatedElement(step, md, msg, dec, ctx, false); err == nil {
+		t.Fatal("container-end list was allowed to consume a following Placement block")
+	}
+}
+
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
