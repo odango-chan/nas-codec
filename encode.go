@@ -906,7 +906,14 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 // context, so the cursor, bit coordinates, computed lengths and live message
 // scopes keep their existing semantics across block boundaries.
 func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext, tail bool) (bool, error) {
-	placementFields := placementFieldSet(s.placementPlansForMessage(md))
+	return s.encodeLayoutStepsMode(steps, md, msg, e, ctx, tail, false)
+}
+
+func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext, tail, placementSegmentMode bool) (bool, error) {
+	placementFields := map[protoreflect.Name]bool{}
+	if !placementSegmentMode {
+		placementFields = placementFieldSet(s.placementPlansForMessage(md))
+	}
 	for i := 0; i < len(steps); i++ {
 		step := steps[i]
 		switch step.Kind {
@@ -1185,7 +1192,7 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return false, err
 			}
 			if ok {
-				if _, err := s.encodeLayoutSteps(step.Steps, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+				if _, err := s.encodeLayoutStepsMode(step.Steps, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i), placementSegmentMode); err != nil {
 					return false, err
 				}
 				continue
