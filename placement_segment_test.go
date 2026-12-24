@@ -361,6 +361,48 @@ func TestCompilePlacementSegmentRejectsOptionalFieldWithoutCondition(t *testing.
 	}
 }
 
+func TestPlacementFormalRegistryInventory(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; formal registry is external")
+	}
+	if got := len(schema.placementPlans); got != 10 {
+		t.Fatalf("formal Placement plan count = %d, want 10", got)
+	}
+
+	supportedSegments := 0
+	unsupportedSegments := 0
+	for _, plan := range schema.placementPlans {
+		if plan.anchorField == nil && plan.anchorOneof == nil {
+			t.Errorf("Placement rule %s has no resolved anchor", plan.rule.ID)
+		}
+		layoutFound := false
+		for _, rule := range schema.rules {
+			if rule.ElementLayout == nil || rule.ElementLayout.ElementMessage != string(plan.message.FullName()) {
+				continue
+			}
+			layoutFound = true
+			if err := schema.validatePlacementLayoutAnchors(plan.message, rule.ElementLayout.Steps); err != nil {
+				t.Logf("Placement %s Element Layout %s anchor not yet executable: %v", plan.rule.ID, rule.ID, err)
+			}
+			break
+		}
+		if !layoutFound {
+			t.Logf("Placement %s has no message-level Element Layout; value-path anchor validation applies", plan.rule.ID)
+		}
+		for _, segment := range plan.segments {
+			if _, err := compilePlacementSegment(segment); err != nil {
+				unsupportedSegments++
+				t.Logf("Placement %s segment %d remains fail-closed: %v", plan.rule.ID, segment.number, err)
+				continue
+			}
+			supportedSegments++
+			t.Logf("Placement %s segment %d: fixed-width scalar/bytes supported", plan.rule.ID, segment.number)
+		}
+	}
+	t.Logf("formal Placement inventory: 10 rules; %d fixed-width segments executable; %d segments remain fail-closed", supportedSegments, unsupportedSegments)
+}
+
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
