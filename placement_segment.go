@@ -695,7 +695,7 @@ func (s *Schema) placementTrailerOctetsForDecodeAfterAnchor(md protoreflect.Mess
 				continue
 			}
 		}
-		for _, segment := range plan.segments {
+		for segmentIndex, segment := range plan.segments {
 			present, err := s.placementSegmentPresentForDecode(segment, md, shadow, shadowCtx)
 			if err != nil {
 				return 0, annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
@@ -713,11 +713,85 @@ func (s *Schema) placementTrailerOctetsForDecodeAfterAnchor(md protoreflect.Mess
 			}
 			total += wirePlan.octets
 			for _, field := range segment.fields {
-				shadow.Set(field.Desc, field.Desc.Default())
+				needsPresence := false
+				for _, later := range plan.segments[segmentIndex+1:] {
+					for _, laterField := range later.fields {
+						if laterField.Condition == nil || laterField.Condition.Condition == nil {
+							continue
+						}
+						expr := laterField.Condition.Condition
+						if placementConditionReferencesField(expr, field.Desc.Name(), md.FullName(), operandKindFieldValue) {
+							return 0, &Error{Code: ErrUnsupportedRule, RuleID: plan.rule.ID, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: -1,
+								Message: "a later Placement segment depends on the value of an earlier field that has not yet been decoded"}
+						}
+						if placementConditionReferencesField(expr, field.Desc.Name(), md.FullName(), operandKindFieldPresence) {
+							needsPresence = true
+						}
+					}
+				}
+				if needsPresence {
+					value, ok := placementShadowPresenceValue(field.Desc)
+					if !ok {
+						return 0, &Error{Code: ErrUnsupportedRule, RuleID: plan.rule.ID, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: -1,
+							Message: "cannot represent the presence of this earlier Placement field before decoding its value"}
+					}
+					shadow.Set(field.Desc, value)
+				}
 			}
 		}
 	}
 	return total, nil
+}
+
+func placementConditionReferencesField(expr *ConditionExpr, fieldName protoreflect.Name, message protoreflect.FullName, operandKind int32) bool {
+	if expr == nil {
+		return false
+	}
+	if expr.Operand != nil {
+		op := expr.Operand
+		return op.Kind == operandKind && op.Field.Field == string(fieldName) &&
+			(op.Field.Message == "" || op.Field.Message == string(message))
+	}
+	for _, child := range expr.AllOf {
+		if placementConditionReferencesField(child, fieldName, message, operandKind) {
+			return true
+		}
+	}
+	for _, child := range expr.AnyOf {
+		if placementConditionReferencesField(child, fieldName, message, operandKind) {
+			return true
+		}
+	}
+	return placementConditionReferencesField(expr.Not, fieldName, message, operandKind)
+}
+
+func placementShadowPresenceValue(fd protoreflect.FieldDescriptor) (protoreflect.Value, bool) {
+	switch fd.Kind() {
+	case protoreflect.BoolKind:
+		return protoreflect.ValueOfBool(true), true
+	case protoreflect.EnumKind:
+		values := fd.Enum().Values()
+		for i := 0; i < values.Len(); i++ {
+			if values.Get(i).Number() != 0 {
+				return protoreflect.ValueOfEnum(values.Get(i).Number()), true
+			}
+		}
+		return protoreflect.Value{}, false
+	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind:
+		return protoreflect.ValueOfInt32(1), true
+	case protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
+		return protoreflect.ValueOfInt64(1), true
+	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind:
+		return protoreflect.ValueOfUint32(1), true
+	case protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
+		return protoreflect.ValueOfUint64(1), true
+	case protoreflect.StringKind:
+		return protoreflect.ValueOfString("x"), true
+	case protoreflect.BytesKind:
+		return protoreflect.ValueOfBytes([]byte{0}), true
+	default:
+		return protoreflect.Value{}, false
+	}
 }
 
 func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, data []byte, ctx *evalContext) (int, error) {
