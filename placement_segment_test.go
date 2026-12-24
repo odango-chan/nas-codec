@@ -185,6 +185,19 @@ func TestValueFieldsEncodeDecodePlacementAfterFieldAnchor(t *testing.T) {
 	}
 }
 
+func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
+	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	mode := placementSegmentField(t, fields, "mode")
+	_, err := compilePlacementSegment(placementSegmentPlan{
+		number:                  2,
+		sharesOctetWithPrevious: true,
+		fields:                  []*Field{mode},
+	})
+	if err == nil {
+		t.Fatal("cross-segment shared octet was silently treated as an independent segment")
+	}
+}
+
 func TestCompilePlacementSegmentRejectsOverlappingFields(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
