@@ -469,6 +469,26 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 			if _, err := compilePlacementSegment(segment); err != nil {
 				unsupportedSegments++
 				t.Logf("Placement %s segment %d remains fail-closed: %v", plan.rule.ID, segment.number, err)
+				for _, field := range segment.fields {
+					bitOctet, bitWidth := uint32(0), uint32(0)
+					if field.Meta.BitOctet != nil {
+						bitOctet = *field.Meta.BitOctet
+					}
+					if field.Meta.BitWidth != nil {
+						bitWidth = *field.Meta.BitWidth
+					}
+					minOctets, maxOctets := uint32(0), uint32(0)
+					if field.Meta.ValueMinOctets != nil {
+						minOctets = *field.Meta.ValueMinOctets
+					}
+					if field.Meta.ValueMaxOctets != nil {
+						maxOctets = *field.Meta.ValueMaxOctets
+					}
+					t.Logf("  field=%s kind=%s bit_octet=%d bit_width=%d value_octets=%d..%d presence=%d condition=%t length_derivation=%t count=%t element_layout=%t delegation=%t",
+						field.Desc.Name(), field.Desc.Kind(), bitOctet, bitWidth, minOctets, maxOctets, field.Meta.Presence,
+						field.Condition != nil && field.Condition.Condition != nil, field.LengthDeriv != nil, field.Count != nil,
+						field.ElementLayout != nil, field.Delegation != nil)
+				}
 				continue
 			}
 			supportedSegments++
