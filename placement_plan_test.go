@@ -147,6 +147,52 @@ func TestBuildPlacementPlansRejectsVariablePositionWithoutRule(t *testing.T) {
 	}
 }
 
+func TestBuildPlacementPlanRequiresOneofNameAsAnchor(t *testing.T) {
+	schema, md, fields := placementPlanFixtureFor(t, "nascodec.test.v1.AlphaVariantValue")
+	trailer := findPlacementTestField(t, fields, "variant_length")
+	rule := &Rule{
+		ID:   "R-TEST-ONEOF-MEMBER-ANCHOR",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "number_payload",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Field: "variant_length"}},
+			}},
+		},
+	}
+	trailer.Meta.VariablePosition = true
+	trailer.Meta.PlacementRuleID = rule.ID
+	trailer.Placement = rule
+	if _, err := schema.buildPlacementPlan(md, fields, rule); err == nil {
+		t.Fatal("oneof member was accepted as a field anchor; the oneof name is required")
+	}
+}
+
+func TestBuildPlacementPlanRejectsSegmentFieldInsideOneof(t *testing.T) {
+	schema, md, fields := placementPlanFixtureFor(t, "nascodec.test.v1.AlphaVariantValue")
+	trailer := findPlacementTestField(t, fields, "number_payload")
+	rule := &Rule{
+		ID:   "R-TEST-ONEOF-SEGMENT-FIELD",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "variant_kind",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Field: "number_payload"}},
+			}},
+		},
+	}
+	trailer.Meta.VariablePosition = true
+	trailer.Meta.PlacementRuleID = rule.ID
+	trailer.Placement = rule
+	if _, err := schema.buildPlacementPlan(md, fields, rule); err == nil {
+		t.Fatal("oneof member was accepted as a Placement segment field")
+	}
+}
+
 func TestBuildPlacementPlanRejectsInvalidBindings(t *testing.T) {
 	tests := []struct {
 		name      string
