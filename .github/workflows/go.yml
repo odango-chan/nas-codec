@@ -73,9 +73,9 @@ jobs:
           set -euo pipefail
           descriptor="$RUNNER_TEMP/nas_schema.descriptor.pb"
           curl --fail --location --silent --show-error --retry 3 --max-time 90 \
-            https://raw.githubusercontent.com/odango-chan/ca-schemas/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/f59a7593c4a4ef65eb81bcd1f845bb4b9d2aa9a0/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
             --output "$descriptor"
-          echo "858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca  $descriptor" | sha256sum --check
+          echo "2706547453a3bd5c7bf713b42b7770cf22fdaa25c8353b35f9f6bbd8f85048f0  $descriptor" | sha256sum --check
           echo "NAS_CODEC_FULL_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
           echo "CA_NAS_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
       - name: Require formal descriptor tests to pass without skips
