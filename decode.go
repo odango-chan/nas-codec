@@ -1115,7 +1115,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				if err := s.decodeLayoutRepeatedField(step, f, md, msg, d, ctx, terminal); err != nil {
 					return err
 				}
-				if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
+				if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 					return err
 				}
 				continue
@@ -1124,7 +1124,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				if err := s.decodeLayoutMessageField(step, f, md, msg, d, ctx, terminal); err != nil {
 					return err
 				}
-				if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
+				if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 					return err
 				}
 				continue
@@ -1138,7 +1138,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				if err := s.decodeLayoutFixedBytesField(step, f, md, msg, d); err != nil {
 					return err
 				}
-				if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
+				if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 					return err
 				}
 				continue
@@ -1172,7 +1172,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 						if end := d.cursor * 8; end > d.maxEnd*8 {
 							d.maxEnd = d.cursor
 						}
-						if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
+						if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 							return err
 						}
 						continue
@@ -1187,7 +1187,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 					if end := d.cursor * 8; end > d.maxEnd*8 {
 						d.maxEnd = d.cursor
 					}
-					if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
+					if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 						return err
 					}
 					continue
@@ -1231,7 +1231,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 					if d.cursor > d.maxEnd {
 						d.maxEnd = d.cursor
 					}
-					if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
+					if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 						return err
 					}
 					continue
@@ -1284,7 +1284,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			if end := start + width; end > d.maxEnd*8 {
 				d.maxEnd = (end + 7) / 8
 			}
-			if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
+			if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 				return err
 			}
 
@@ -1438,7 +1438,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			if err := s.decodeOneofVariant(step, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, "", step.Field)); err != nil {
 				return err
 			}
-			if err := s.decodePlacementAfterLayoutAnchor(md, "", step.Field, msg, d, ctx); err != nil {
+			if err := s.decodePlacementAfterLayoutAnchorMode(md, "", step.Field, msg, d, ctx, placementSegmentMode); err != nil {
 				return err
 			}
 
@@ -1446,7 +1446,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			if err := s.decodeRepeatedElement(step, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, step.Field, "")); err != nil {
 				return err
 			}
-			if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
+			if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 				return err
 			}
 
