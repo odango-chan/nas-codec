@@ -337,6 +337,22 @@ func TestContainerEndRepeatedElementRejectsFollowingPlacementBlock(t *testing.T)
 	}
 }
 
+func TestCompilePlacementSegmentRejectsOptionalFieldWithoutCondition(t *testing.T) {
+	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	payload := placementSegmentField(t, fields, "payload")
+	octet, msb, width := uint32(1), uint32(8), uint32(8)
+	payload.Meta.BitOctet = &octet
+	payload.Meta.BitMSB = &msb
+	payload.Meta.BitWidth = &width
+	payload.Meta.Presence = presenceOptional
+	payload.Condition = nil
+	if _, err := compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}}); err == nil {
+		t.Fatal("optional Placement field without a machine-readable presence condition was accepted")
+	} else if !IsCode(err, ErrUnsupportedRule) {
+		t.Fatalf("optional Placement field error = %v, want UNSUPPORTED_RULE", err)
+	}
+}
+
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
