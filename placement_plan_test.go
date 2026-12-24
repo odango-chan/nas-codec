@@ -105,6 +105,48 @@ func TestBuildPlacementPlanResolvesOneofAnchor(t *testing.T) {
 	}
 }
 
+func TestBuildPlacementPlansCachesResolvedPlan(t *testing.T) {
+	schema, md, fields := placementPlanFixture(t)
+	trailer := findPlacementTestField(t, fields, "alpha_tv")
+	rule := &Rule{
+		ID:   "R-TEST-CACHED-PLACEMENT",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "alpha_info",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Field: "alpha_tv"}},
+			}},
+		},
+	}
+	trailer.Meta.VariablePosition = true
+	trailer.Meta.PlacementRuleID = rule.ID
+	trailer.Placement = rule
+	schema.fieldsByMessage[md.FullName()] = fields
+
+	if err := schema.buildPlacementPlans(); err != nil {
+		t.Fatalf("build placement plans: %v", err)
+	}
+	plan, ok := schema.placementPlan(md, rule.ID)
+	if !ok || plan == nil {
+		t.Fatal("placement plan was not cached")
+	}
+	if plan.fields["alpha_tv"] != trailer {
+		t.Fatal("cached plan does not resolve the trailer field")
+	}
+}
+
+func TestBuildPlacementPlansRejectsVariablePositionWithoutRule(t *testing.T) {
+	schema, md, fields := placementPlanFixture(t)
+	trailer := findPlacementTestField(t, fields, "alpha_tv")
+	trailer.Meta.VariablePosition = true
+	schema.fieldsByMessage[md.FullName()] = fields
+	if err := schema.buildPlacementPlans(); err == nil {
+		t.Fatal("variable_position field without placement rule was accepted")
+	}
+}
+
 func TestBuildPlacementPlanRejectsInvalidBindings(t *testing.T) {
 	tests := []struct {
 		name      string
