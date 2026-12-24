@@ -762,15 +762,29 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 		return cached, nil
 	}
 	seenRule := map[string]bool{}
-	seenMsg := map[protoreflect.FullName]bool{}
+	type messageWalkKey struct {
+		name    protoreflect.FullName
+		variant bool
+	}
+	type layoutWalkKey struct {
+		id      string
+		variant bool
+	}
+	seenMsg := map[messageWalkKey]bool{}
 	// layoutVisiting tracks the element-layout rules on the active walk path;
 	// layoutVisited tracks fully walked rules. A rule is legitimately reusable
 	// across layouts, so only re-entering a rule that is still on the active
 	// path is a cycle.
 	layoutVisiting := map[string]bool{}
-	layoutVisited := map[string]bool{}
+	layoutVisited := map[layoutWalkKey]bool{}
 	var out []*Rule
-	addRule := func(r *Rule) {
+	addRule := func(r *Rule, variant bool) {
+		// Do not preflight delegation within an unselected oneof subtree.
+		// The selected child is checked when executed. All references still
+		// resolve during the walk, including those in unselected branches.
+		if r != nil && r.Kind == ruleKindDelegatedStructure && variant {
+			return
+		}
 		if r == nil || seenRule[r.ID] {
 			return
 		}
@@ -786,58 +800,58 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 		}
 		out = append(out, r)
 	}
-	var walkLayout func(rule *Rule) error
-	var walkMessage func(desc protoreflect.MessageDescriptor) error
-	var walkSteps func(steps []LayoutStep) error
-	walkSteps = func(steps []LayoutStep) error {
+	var walkLayout func(rule *Rule, variant bool) error
+	var walkMessage func(desc protoreflect.MessageDescriptor, variant bool) error
+	var walkSteps func(steps []LayoutStep, variant bool) error
+	walkSteps = func(steps []LayoutStep, variant bool) error {
 		for _, step := range steps {
 			if step.ConditionRuleID != "" {
 				r, err := s.resolveRule(step.ConditionRuleID, ruleKindConditional)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if step.LengthDerivationRuleID != "" {
 				r, err := s.resolveRule(step.LengthDerivationRuleID, ruleKindLengthDerivation)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if step.CountRuleID != "" {
 				r, err := s.resolveRule(step.CountRuleID, ruleKindCount)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if step.DelegationRuleID != "" {
 				r, err := s.resolveRule(step.DelegationRuleID, ruleKindDelegatedStructure)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if step.ElementLayoutRuleID != "" {
 				r, err := s.resolveRule(step.ElementLayoutRuleID, ruleKindElementLayout)
 				if err != nil {
 					return err
 				}
-				addRule(r)
-				if err := walkLayout(r); err != nil {
+				addRule(r, variant)
+				if err := walkLayout(r, variant); err != nil {
 					return err
 				}
 			}
 			if len(step.Steps) > 0 {
-				if err := walkSteps(step.Steps); err != nil {
+				if err := walkSteps(step.Steps, variant); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	walkLayout = func(rule *Rule) error {
+	walkLayout = func(rule *Rule, variant bool) error {
 		if rule == nil || rule.ElementLayout == nil {
 			return nil
 		}
@@ -845,7 +859,8 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 		// was already collected, so walking it again adds nothing. Re-entering a
 		// rule that is still on the active path is a reference cycle; recursing
 		// would never terminate, so the descriptor set is rejected.
-		if layoutVisited[rule.ID] {
+		key := layoutWalkKey{id: rule.ID, variant: variant}
+		if layoutVisited[key] {
 			return nil
 		}
 		if layoutVisiting[rule.ID] {
@@ -856,25 +871,26 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 		// A layout program is executable only when every rule it references
 		// resolves. The error must not be dropped: a partial rule set would let
 		// checkIEExecutable accept a structure the interpreter cannot execute.
-		if err := walkSteps(rule.ElementLayout.Steps); err != nil {
+		if err := walkSteps(rule.ElementLayout.Steps, variant); err != nil {
 			return err
 		}
 		delete(layoutVisiting, rule.ID)
-		layoutVisited[rule.ID] = true
+		layoutVisited[key] = true
 		return nil
 	}
-	walkMessage = func(desc protoreflect.MessageDescriptor) error {
-		if seenMsg[desc.FullName()] {
+	walkMessage = func(desc protoreflect.MessageDescriptor, variant bool) error {
+		key := messageWalkKey{name: desc.FullName(), variant: variant}
+		if seenMsg[key] {
 			return nil
 		}
-		seenMsg[desc.FullName()] = true
+		seenMsg[key] = true
 		if wm, ok := s.wireMeta[desc.FullName()]; ok && wm.LayoutRuleID != "" {
 			r, err := s.resolveRule(wm.LayoutRuleID, ruleKindElementLayout)
 			if err != nil {
 				return err
 			}
-			addRule(r)
-			if err := walkLayout(r); err != nil {
+			addRule(r, variant)
+			if err := walkLayout(r, variant); err != nil {
 				return err
 			}
 		}
@@ -883,14 +899,16 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 			if err != nil {
 				return err
 			}
-			addRule(r)
-			if err := walkLayout(r); err != nil {
+			addRule(r, variant)
+			if err := walkLayout(r, variant); err != nil {
 				return err
 			}
 		}
 		fields := desc.Fields()
 		for i := 0; i < fields.Len(); i++ {
 			fd := fields.Get(i)
+			oneof := fd.ContainingOneof()
+			childVariant := variant || (oneof != nil && !oneof.IsSynthetic())
 			meta, ok, err := decodeOption(fd.Options(), s.exts.field)
 			if err != nil {
 				return err
@@ -907,49 +925,49 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if fm.CountRuleID != "" {
 				r, err := s.resolveRule(fm.CountRuleID, ruleKindCount)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if fm.LengthDerivationRuleID != "" {
 				r, err := s.resolveRule(fm.LengthDerivationRuleID, ruleKindLengthDerivation)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if fm.DelegationRuleID != "" {
 				r, err := s.resolveRule(fm.DelegationRuleID, ruleKindDelegatedStructure)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if fm.PlacementRuleID != "" {
 				r, err := s.resolveRule(fm.PlacementRuleID, ruleKindPlacement)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if fm.ConsistencyRuleID != "" {
 				r, err := s.resolveRule(fm.ConsistencyRuleID, ruleKindConsistency)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			if fm.LengthWidthRuleID != "" {
 				r, err := s.resolveRule(fm.LengthWidthRuleID, ruleKindLengthWidth)
 				if err != nil {
 					return err
 				}
-				addRule(r)
+				addRule(r, variant)
 			}
 			for _, alt := range fm.AlternateIEIs {
 				if alt.ConditionRuleID != "" {
@@ -957,7 +975,7 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 					if err != nil {
 						return err
 					}
-					addRule(r)
+					addRule(r, variant)
 				}
 			}
 			if fm.ElementLayoutRuleID != "" {
@@ -965,13 +983,13 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 				if err != nil {
 					return err
 				}
-				addRule(r)
-				if err := walkLayout(r); err != nil {
+				addRule(r, variant)
+				if err := walkLayout(r, variant); err != nil {
 					return err
 				}
 				if layout := r.ElementLayout; layout != nil {
 					if elementDesc, err := s.resolveMessage(layout.ElementMessage); err == nil && elementDesc != nil {
-						if err := walkMessage(elementDesc); err != nil {
+						if err := walkMessage(elementDesc, childVariant); err != nil {
 							return err
 						}
 					} else if err != nil {
@@ -980,14 +998,14 @@ func (s *Schema) ieRules(md protoreflect.MessageDescriptor) ([]*Rule, error) {
 				}
 			}
 			if fd.Kind() == protoreflect.MessageKind {
-				if err := walkMessage(fd.Message()); err != nil {
+				if err := walkMessage(fd.Message(), childVariant); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	if err := walkMessage(md); err != nil {
+	if err := walkMessage(md, false); err != nil {
 		return nil, err
 	}
 	s.ieRuleCache[md.FullName()] = out
