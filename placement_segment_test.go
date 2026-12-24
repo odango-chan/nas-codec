@@ -201,6 +201,19 @@ func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 	}
 }
 
+func TestPlacementSegmentDecodeRejectsAmbiguousOptionalPresence(t *testing.T) {
+	schema, md, fields := placementSegmentFixtureFor(t, "nascodec.test.v1.AlphaVariantValue")
+	trailer := placementSegmentField(t, fields, "variant_length")
+	trailer.Meta.Presence = presenceOptional
+	msg := dynamicpb.NewMessage(md)
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	if _, err := schema.placementSegmentPresentForDecode(
+		placementSegmentPlan{number: 1, fields: []*Field{trailer}}, md, msg, ctx,
+	); err == nil {
+		t.Fatal("optional Placement segment without a presence condition was accepted")
+	}
+}
+
 func TestCompilePlacementSegmentRejectsUndeclaredBitGaps(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	_, err := compilePlacementSegment(placementSegmentPlan{
