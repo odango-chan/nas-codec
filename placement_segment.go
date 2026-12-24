@@ -296,9 +296,9 @@ func (s *Schema) placementSegmentPresentForDecode(segment placementSegmentPlan, 
 			ambiguous = true
 		}
 	}
-	if !present && ambiguous {
+	if ambiguous {
 		return false, &Error{Code: ErrUnsupportedRule, MessageTy: string(md.FullName()), Offset: -1,
-			Message: fmt.Sprintf("Placement segment %d has optional fields but no machine-readable presence condition", segment.number)}
+			Message: fmt.Sprintf("Placement segment %d has optional fields without machine-readable presence conditions", segment.number)}
 	}
 	return present, nil
 }
