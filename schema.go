@@ -25,14 +25,14 @@ import (
 // execution capability is a separate axis and unsupported rule kinds,
 // unsupported condition operands and INCOMPLETE rules still fail closed when an
 // operation needs them.
-const ContractRulesRegistryVersion uint32 = 7
+const ContractRulesRegistryVersion uint32 = 8
 
 // supportedRulesRegistryVersions is the closed set of rule-registry
 // generations whose rule structure this engine build can decode. This engine
-// supports registry v7 only. Registry v1 is not accepted through a compatibility
+// supports registry v8 only. Registry v1 is not accepted through a compatibility
 // path; an unlisted version is rejected instead of being interpreted or
 // bypassed. A registry version is not the nascodec.v1 contract namespace.
-var supportedRulesRegistryVersions = [...]uint32{7}
+var supportedRulesRegistryVersions = [...]uint32{8}
 
 // LoadOptions controls descriptor loading and schema identity verification.
 //
@@ -480,11 +480,21 @@ func (s *Schema) loadRuleRegistry() error {
 			if !validRuleReadiness(rule.Readiness) {
 				return newError(ErrInvalidDescriptor, "rule %s declares unknown readiness %d", rule.ID, rule.Readiness)
 			}
+			if rule.Readiness == readinessSemanticOnly && rule.Kind != ruleKindConditional {
+				return newError(ErrInvalidDescriptor, "semantic-only rule %s must be conditional", rule.ID)
+			}
 			if _, exists := s.rules[rule.ID]; exists {
 				return newError(ErrInvalidDescriptor, "duplicate rule id %q", rule.ID)
 			}
 			s.rules[rule.ID] = rule
 			decoded++
+		}
+	}
+	for _, rule := range s.rules {
+		if rule.ElementLayout != nil {
+			if err := s.checkLayoutReadiness(rule.ElementLayout.Steps); err != nil {
+				return err
+			}
 		}
 	}
 	if decoded == 0 {
@@ -493,6 +503,18 @@ func (s *Schema) loadRuleRegistry() error {
 	for _, fm := range s.filesMeta {
 		if fm.RuleCount != 0 && fm.RuleCount != decoded {
 			return newError(ErrInvalidDescriptor, "declared rule count %d differs from decoded registry %d", fm.RuleCount, decoded)
+		}
+	}
+	return nil
+}
+
+func (s *Schema) checkLayoutReadiness(steps []LayoutStep) error {
+	for _, step := range steps {
+		if r := s.rules[step.ConditionRuleID]; r != nil && r.Readiness == readinessSemanticOnly {
+			return newError(ErrInvalidDescriptor, "semantic-only rule %s cannot determine wire layout", r.ID)
+		}
+		if err := s.checkLayoutReadiness(step.Steps); err != nil {
+			return err
 		}
 	}
 	return nil

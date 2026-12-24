@@ -9,11 +9,10 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 )
 
-// DecodeOptions controls a NAS wire decode.
+// DecodeOptions supplies decisions needed only when a conditional NAS wire
+// layout cannot be determined from the current message and its descriptor.
+// It is not a facility for supplying procedure, session or network state.
 type DecodeOptions struct {
-	// Context carries the caller-supplied decisions declared by
-	// EXECUTABLE_WITH_CONTEXT rules. A rule that needs a key the caller did not
-	// supply fails with ErrMissingContext; the engine never defaults it.
 	Context map[string]bool
 }
 
@@ -37,9 +36,10 @@ func (s *Schema) Decode(nas []byte, opts DecodeOptions) (*Decoded, error) {
 	return s.decode(nas, opts, decodeHooks{})
 }
 
-// decode is the shared implementation behind Decode. hooks are empty in the
-// production build; the Phase 2-E experiment build can install an observer and
-// a post-parse validation callback without changing Decode's behavior.
+// decode is the shared implementation behind Decode. The complete NAS message
+// is parsed and its message-internal structural constraints are checked before
+// a Decoded value is returned. No independent business-semantic validation API
+// or post-decode validation phase exists.
 func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Decoded, error) {
 	sess, err := s.beginParse(nas, opts.Context, hooks.observer)
 	if err != nil {
@@ -47,9 +47,6 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 	}
 	defer sess.close()
 
-	// Presence conditions and REPEATED_REQUIRED are validated after the whole
-	// message exists, so a condition may read a sibling or ancestor field that
-	// appears later in the wire order. The same walk validates Encode.
 	validate := hooks.validate
 	if validate == nil {
 		validate = func(mt *MessageType, msg protoreflect.Message, ctx *evalContext) error {
@@ -71,17 +68,14 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 	}, nil
 }
 
-// parseSession is the internal result of structural NAS parsing. The root
-// message scope stays pushed on ctx until close is called, so the strict Decode
-// walk can reuse the original scope instead of pushing the root a second time.
-// A Parse snapshot takes ownership of the freshly built message, wire copy and
-// context copy from this session.
+// parseSession is the internal result of decoding one NAS message. The root
+// message scope stays pushed on ctx until close is called, so the final
+// message-internal constraint walk can reuse the original scope.
 type parseSession struct {
-	ctx     *evalContext
-	mt      *MessageType
-	msg     protoreflect.Message
-	wire    []byte
-	context map[string]bool
+	ctx  *evalContext
+	mt   *MessageType
+	msg  protoreflect.Message
+	wire []byte
 }
 
 func (p *parseSession) close() {
@@ -93,12 +87,12 @@ func (p *parseSession) close() {
 // beginParse performs the structural part of Decode: EPD/message dispatch,
 // header, mandatory imperative part, IEI framing and every layout, length,
 // boundary, range, oneof and conditional-block decision needed to consume the
-// wire. It deliberately stops before the post-parse presence walk. On success
-// the returned session owns the pushed root scope; the caller must call close.
+// wire. Once the complete message exists, Decode performs its message-local
+// constraint walk before returning. On success the returned session owns the
+// pushed root scope; the caller must call close.
 //
-// The context is copied at entry so a caller mutation after Parse returns
-// cannot change the recorded parse-time decisions or the snapshot kept by
-// Parsed.
+// The context is copied at entry so caller mutation cannot change decisions
+// made while interpreting a conditional wire-layout rule.
 func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2eObserver) (sess *parseSession, err error) {
 	if len(nas) == 0 {
 		return nil, &Error{Code: ErrTruncated, Offset: 0, Message: "empty NAS input"}
@@ -203,11 +197,10 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 	}
 
 	return &parseSession{
-		ctx:     ctx,
-		mt:      mt,
-		msg:     msg,
-		wire:    append([]byte(nil), nas...),
-		context: contextSnapshot,
+		ctx:  ctx,
+		mt:   mt,
+		msg:  msg,
+		wire: append([]byte(nil), nas...),
 	}, nil
 }
 
@@ -1061,14 +1054,12 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return &Error{Code: ErrInvalidDescriptor, Offset: d.cursor, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
 			}
-			if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() && f.Condition != nil && f.Condition.Condition != nil {
-				applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, true)
-				if err != nil {
-					return annotate(err, func(err *Error) { err.Field = step.Field; err.MessageTy = string(md.FullName()) })
-				}
-				if applies && !satisfied {
-					continue
-				}
+			skip, err := s.checkLayoutFieldCondition(f, msg, ctx, true)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+			}
+			if skip {
+				continue
 			}
 			if f.Desc.IsList() {
 				if err := s.decodeLayoutRepeatedField(step, f, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
@@ -1373,6 +1364,11 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			}
 
 		case layoutStepOneofVariant:
+			// A preceding length step already resolved conditional sharing:
+			// sharedOneofs holds the embedded case; other values start fresh.
+			if i > 0 && steps[i-1].Kind == layoutStepLengthField {
+				step.SharesDiscriminatorOctet = false
+			}
 			if err := s.decodeOneofVariant(step, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
 				return err
 			}
@@ -1744,7 +1740,27 @@ func annotate(err error, fn func(*Error)) error {
 		return nil
 	}
 	if e, ok := err.(*Error); ok {
+		before := *e
 		fn(e)
+		// Preserve the most specific location supplied by the inner operation.
+		if before.Field != "" {
+			e.Field = before.Field
+		}
+		if before.RuleID != "" {
+			e.RuleID = before.RuleID
+		}
+		if before.RuleKind != "" {
+			e.RuleKind = before.RuleKind
+		}
+		if before.MessageTy != "" {
+			e.MessageTy = before.MessageTy
+		}
+		if before.ContextKey != "" {
+			e.ContextKey = before.ContextKey
+		}
+		if before.Offset >= 0 {
+			e.Offset = before.Offset
+		}
 	}
 	return err
 }

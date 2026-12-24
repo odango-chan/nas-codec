@@ -7,11 +7,10 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// EncodeOptions controls a NAS wire encode.
+// EncodeOptions supplies decisions needed only when a conditional NAS wire
+// layout cannot be determined from the current message and its descriptor.
+// It is not a facility for supplying procedure, session or network state.
 type EncodeOptions struct {
-	// Context carries the caller-supplied decisions declared by
-	// EXECUTABLE_WITH_CONTEXT rules. A present IE whose inclusion rule needs a
-	// key the caller did not supply fails with ErrMissingContext.
 	Context map[string]bool
 }
 
@@ -48,9 +47,8 @@ func (s *Schema) encode(message proto.Message, opts EncodeOptions, observer phas
 	}
 	ctx.pushScope(m)
 	defer ctx.popScope()
-	// Validate the complete ProtoBuf tree before writing any octet. This uses
-	// the same scope-aware condition walk as Decode and covers value structures,
-	// nested IEs and REPEATED_REQUIRED symmetrically.
+	// Check message-internal constraints before writing any octet. The shared
+	// walk deliberately does not enforce caller-owned procedure/network state.
 	if err := s.validateMessageConditions(mt, m, ctx, false); err != nil {
 		return nil, err
 	}
@@ -881,22 +879,12 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return false, &Error{Code: ErrInvalidDescriptor, Offset: -1, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
 			}
-			if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() && f.Condition != nil && f.Condition.Condition != nil {
-				applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, false)
-				if err != nil {
-					return false, annotate(err, func(err *Error) { err.Field = step.Field; err.MessageTy = string(md.FullName()) })
-				}
-				if applies && !satisfied {
-					if fieldIsPresent(msg, f.Desc) {
-						return false, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: step.Field, Offset: -1,
-							MessageTy: string(md.FullName()), Message: "oneof member layout field is present although its condition is false"}
-					}
-					continue
-				}
-				if applies && satisfied && !fieldIsPresent(msg, f.Desc) {
-					return false, &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, Field: step.Field, Offset: -1,
-						MessageTy: string(md.FullName()), Message: "oneof member layout field is absent although its condition is true"}
-				}
+			skip, err := s.checkLayoutFieldCondition(f, msg, ctx, false)
+			if err != nil {
+				return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+			}
+			if skip {
+				continue
 			}
 			terminal := tail && layoutSequenceEndsAtStep(steps, i)
 			if f.Desc.IsList() {
@@ -1100,6 +1088,11 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			e.registerLayoutPendingLength(pending)
 
 		case layoutStepOneofVariant:
+			// A preceding length step already resolved conditional sharing:
+			// sharedOneofs holds the embedded case; other values start fresh.
+			if i > 0 && steps[i-1].Kind == layoutStepLengthField {
+				step.SharesDiscriminatorOctet = false
+			}
 			if err := s.encodeOneofVariant(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
 				return false, err
 			}

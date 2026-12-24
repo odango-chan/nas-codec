@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 2-F.2 baseline / descriptor / codec regression replay.
+"""Phase 2-F.2 baseline / descriptor / Decode-Encode regression replay.
 
 Runs the external Phase 2-E corpus against the pre-Phase-2-F.2 code and the
 Phase 2-F.2 code, each with its own explicitly supplied descriptor and
@@ -140,18 +140,6 @@ def summarize_group(cases, results, rows, mode, key_fn):
     return dict(counts)
 
 
-def parse_label(r):
-    if not r.get("parse_ok"):
-        return "PARSE_FAILED:" + error_key(r, "parse_error")
-    return "PARSE_OK"
-
-
-def validate_label(r):
-    if not r.get("parse_ok"):
-        return "NOT_REACHED"
-    return error_key(r, "validate_error") or "VALIDATE_SUCCESS"
-
-
 def transition(a_results, b_results, cases, rows, mode):
     idxs = subset_indices(rows, cases, mode)
     counts = collections.Counter()
@@ -280,12 +268,6 @@ def main():
             summary["groups"][label][mode + "_strict"] = summarize_group(
                 cases, group_results, rows, mode, lambda r: r["status"]
             )
-            summary["groups"][label][mode + "_parse"] = summarize_group(
-                cases, group_results, rows, mode, parse_label
-            )
-            summary["groups"][label][mode + "_validate"] = summarize_group(
-                cases, group_results, rows, mode, validate_label
-            )
     for pair in (("a", "b"), ("b", "c"), ("a", "c")):
         if pair[0] not in results or pair[1] not in results:
             continue
@@ -301,7 +283,6 @@ def main():
         comparison_fields += [
             f"{label}_status", f"{label}_decode_code", f"{label}_encode_code",
             f"{label}_first_error_field", f"{label}_first_error_rule",
-            f"{label}_parse_ok", f"{label}_validate_code",
         ]
     with (outdir / "comparison.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
@@ -317,7 +298,6 @@ def main():
                 row += [
                     r["status"], error_key(r, "decode_error"), error_key(r, "encode_error"),
                     e.get("field", ""), e.get("rule", ""),
-                    r.get("parse_ok"), error_key(r, "validate_error"),
                 ]
             w.writerow(row)
 

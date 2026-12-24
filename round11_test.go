@@ -67,12 +67,12 @@ func mutateFixtureFieldOption(t *testing.T, base *Schema, messageName, fieldName
 	return raw
 }
 
-func TestRegistryV7Only(t *testing.T) {
-	if ContractRulesRegistryVersion != 7 {
-		t.Fatalf("ContractRulesRegistryVersion = %d, want 7", ContractRulesRegistryVersion)
+func TestRegistryV8Only(t *testing.T) {
+	if ContractRulesRegistryVersion != 8 {
+		t.Fatalf("ContractRulesRegistryVersion = %d, want 8", ContractRulesRegistryVersion)
 	}
-	if len(supportedRulesRegistryVersions) != 1 || supportedRulesRegistryVersions[0] != 7 {
-		t.Fatalf("supportedRulesRegistryVersions = %v, want [7]", supportedRulesRegistryVersions)
+	if len(supportedRulesRegistryVersions) != 1 || supportedRulesRegistryVersions[0] != 8 {
+		t.Fatalf("supportedRulesRegistryVersions = %v, want [8]", supportedRulesRegistryVersions)
 	}
 
 	for _, tc := range []struct {
@@ -85,8 +85,8 @@ func TestRegistryV7Only(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			schema := tc.load(t)
-			if got := schema.RulesRegistryVersion(); got != 7 {
-				t.Errorf("registry version = %d, want 7", got)
+			if got := schema.RulesRegistryVersion(); got != 8 {
+				t.Errorf("registry version = %d, want 8", got)
 			}
 		})
 	}
@@ -94,12 +94,12 @@ func TestRegistryV7Only(t *testing.T) {
 	base := loadFixture(t)
 	data := fixtureBytes(t)
 
-	// The default and an explicit v7 request both accept the v7 fixture.
+	// The default and an explicit v8 request both accept the v8 fixture.
 	if _, err := Load(data, LoadOptions{}); err != nil {
-		t.Fatalf("default v7 load: %v", err)
+		t.Fatalf("default v8 load: %v", err)
 	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{7}}); err != nil {
-		t.Fatalf("explicit v7 load: %v", err)
+	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{8}}); err != nil {
+		t.Fatalf("explicit v8 load: %v", err)
 	}
 	// A caller list may only narrow the engine's implemented set. v1 is not
 	// an implemented generation and cannot be forced through the caller list.
@@ -110,11 +110,11 @@ func TestRegistryV7Only(t *testing.T) {
 	}
 
 	// A descriptor that actually declares registry v1 is rejected under the
-	// default and under an explicit caller request for v1 or v7.
+	// default and under an explicit caller request for v1 or v8.
 	v1 := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
 		meta.Set(dynamicField(t, meta, "rules_registry_version"), protoreflect.ValueOfUint32(1))
 	})
-	for _, opts := range []LoadOptions{{}, {SupportedRegistryVersions: []uint32{1}}, {SupportedRegistryVersions: []uint32{7}}} {
+	for _, opts := range []LoadOptions{{}, {SupportedRegistryVersions: []uint32{1}}, {SupportedRegistryVersions: []uint32{8}}} {
 		if _, err := Load(v1, opts); !IsCode(err, ErrUnsupportedRegistryVersion) {
 			t.Fatalf("registry v1 descriptor with %+v = %v, want ErrUnsupportedRegistryVersion", opts, err)
 		}
@@ -124,7 +124,7 @@ func TestRegistryV7Only(t *testing.T) {
 	v6 := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
 		meta.Set(dynamicField(t, meta, "rules_registry_version"), protoreflect.ValueOfUint32(6))
 	})
-	for _, opts := range []LoadOptions{{}, {SupportedRegistryVersions: []uint32{6}}, {SupportedRegistryVersions: []uint32{7}}} {
+	for _, opts := range []LoadOptions{{}, {SupportedRegistryVersions: []uint32{6}}, {SupportedRegistryVersions: []uint32{8}}} {
 		if _, err := Load(v6, opts); !IsCode(err, ErrUnsupportedRegistryVersion) {
 			t.Fatalf("registry v6 descriptor with %+v = %v, want ErrUnsupportedRegistryVersion", opts, err)
 		}
@@ -219,8 +219,13 @@ func TestConditionalIEIClassification(t *testing.T) {
 	if !bytes.Equal(encoded, mustHex(t, alphaFullWire)) {
 		t.Fatalf("conditional IE round trip = %x, want %x", encoded, mustHex(t, alphaFullWire))
 	}
-	if _, err := schema.Decode(mustHex(t, alphaFullWire), DecodeOptions{}); !IsCode(err, ErrMissingContext) {
-		t.Fatalf("conditional IE without context = %v, want ErrMissingContext", err)
+	withoutContext, err := schema.Decode(mustHex(t, alphaFullWire), DecodeOptions{})
+	if err != nil {
+		t.Fatalf("conditional IE without external context: %v", err)
+	}
+	fd := withoutContext.Message.ProtoReflect().Descriptor().Fields().ByName("alpha_feature")
+	if fd == nil || !withoutContext.Message.ProtoReflect().Has(fd) {
+		t.Fatal("conditional IE presence was not preserved without external context")
 	}
 }
 

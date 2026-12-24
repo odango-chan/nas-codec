@@ -98,7 +98,7 @@ func (s *Schema) conditionBindingFor(rule *Rule, fieldName protoreflect.Name, ms
 // scope covers decode or encode. The boolean reports whether the condition
 // applies to this operation at all.
 func (s *Schema) evaluateConditionForOperation(f *Field, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, bool, error) {
-	if f == nil || f.Condition == nil || f.Condition.Condition == nil {
+	if f == nil || f.Condition == nil || f.Condition.Readiness == readinessSemanticOnly || f.Condition.Condition == nil {
 		return false, true, nil
 	}
 	binding, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
@@ -664,10 +664,12 @@ func fieldNumeric(msg protoreflect.Message, fd protoreflect.FieldDescriptor) int
 	return 0
 }
 
-// validateMessageConditions walks the complete decoded or to-be-encoded
-// message tree and validates every field condition with the true active scope
-// chain. Decode and Encode use the same walk, so the same condition rule has
-// the same semantics in both directions.
+// validateMessageConditions performs the internal message-local constraint
+// walk used by Decode and Encode. It preserves the live scope chain, checks
+// repeated-required fields and evaluates conditions derivable from the current
+// message. Caller-owned procedure/network flags do not become field-presence
+// requirements; conditional wire-layout blocks are still evaluated by the
+// wire interpreter at the point where their boundaries are needed.
 //
 // A conditional field is always checked, whether it is present or absent: an
 // absent field cannot skip the condition that controls its presence. The
@@ -724,8 +726,15 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 		}
 		fd := f.Desc
 		present := fieldIsPresent(msg, fd)
+		conditionPresent := present
+		if f.Condition != nil && s.fieldConditionAffectsWireLayout(f) && implicitScalarValueAvailable(fd) {
+			// An implicit-presence scalar always contributes a wire value, even
+			// when its default is zero. It satisfies a true layout condition but
+			// does not count as explicitly set when that condition is false.
+			conditionPresent = true
+		}
 		requiredRepeated := fd.IsList() && f.Meta.Repetition == repetitionRepeatedRequired
-		if present || requiredRepeated {
+		if conditionPresent || requiredRepeated {
 			if err := s.checkFieldRulesExecutable(f); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
@@ -734,8 +743,9 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 			}
 		}
 		if f.Condition != nil {
-			// The condition is executable even when the field is absent: its
-			// truth value is what decides whether absence is legal.
+			// Message-local parts of the condition are checked even when the
+			// field is absent. Caller-owned context flags remain unknown here;
+			// structural consumers evaluate them only when they affect layout.
 			if err := s.checkRuleExecutable(f.Condition); err != nil {
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
@@ -751,7 +761,7 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 			}
 			if applies {
 				switch {
-				case satisfied && !present:
+				case satisfied && !conditionPresent:
 					return &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, MessageTy: string(md.FullName()),
 						Field: string(fd.Name()), Offset: -1,
 						Message: "conditional field is absent while its condition requires presence"}
@@ -803,11 +813,9 @@ func (s *Schema) walkMessageConditions(msg protoreflect.Message, ctx *evalContex
 	return s.validateMessageConsistency(msg, ctx)
 }
 
-// checkFieldRulesExecutable checks every rule a present field references. The
-// rules that only constrain presence/values are checked when the field is
-// actually present; a rule on an absent optional field is not needed for the
-// operation. In particular, CONSISTENCY rules are intentionally outside the
-// type-level preflight over reachable oneof branches and are enforced here.
+// checkFieldRulesExecutable checks every rule a present field references.
+// Rules that only constrain presence/values are checked when the field is
+// actually present; a rule on an absent optional field is not needed.
 func (s *Schema) checkFieldRulesExecutable(f *Field) error {
 	if f == nil {
 		return nil
@@ -830,13 +838,235 @@ const (
 	advisory       int32 = 4
 )
 
-// requiredPresence returns the expected presence for this occurrence.
-// A satisfied implication preserves actual presence without consulting C.
-// Structural consumers still evaluate the raw expression.
+func (s *Schema) fieldConditionHandledBySelfReferentialBlock(f *Field, decode bool) bool {
+	if f == nil || f.Condition == nil || f.Desc == nil {
+		return false
+	}
+	md := f.Desc.ContainingMessage()
+	for _, layoutRule := range s.rules {
+		if layoutRule.ElementLayout == nil {
+			continue
+		}
+		if layoutRule.ElementLayout.ElementMessage != "" && layoutRule.ElementLayout.ElementMessage != string(md.FullName()) {
+			continue
+		}
+		var visit func([]LayoutStep) bool
+		visit = func(steps []LayoutStep) bool {
+			for _, step := range steps {
+				if step.Kind == layoutStepConditionalBlock {
+					rule := s.rules[step.ConditionRuleID]
+					if conditionRuleReferencesBlockTargets(rule, step, md, decode) {
+						return true
+					}
+				}
+				if visit(step.Steps) {
+					return true
+				}
+			}
+			return false
+		}
+		if visit(layoutRule.ElementLayout.Steps) {
+			return true
+		}
+	}
+	return false
+}
+
+func conditionUsesExternalContext(expr *ConditionExpr) bool {
+	if expr == nil {
+		return false
+	}
+	if expr.Operand != nil {
+		return expr.Operand.Kind == operandKindContextFlag
+	}
+	for _, child := range expr.AllOf {
+		if conditionUsesExternalContext(child) {
+			return true
+		}
+	}
+	for _, child := range expr.AnyOf {
+		if conditionUsesExternalContext(child) {
+			return true
+		}
+	}
+	return expr.Not != nil && conditionUsesExternalContext(expr.Not)
+}
+
+func conditionRuleUsesExternalContext(rule *ConditionRule) bool {
+	if rule == nil {
+		return false
+	}
+	for _, binding := range rule.Bindings {
+		if conditionUsesExternalContext(binding.Expr) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Schema) fieldConditionHasConditionalBlock(f *Field, decode bool) bool {
+	if f == nil || f.Condition == nil || f.Desc == nil {
+		return false
+	}
+	md := f.Desc.ContainingMessage()
+	fieldName := string(f.Desc.Name())
+	for _, layoutRule := range s.rules {
+		if layoutRule.ElementLayout == nil {
+			continue
+		}
+		if layoutRule.ElementLayout.ElementMessage != "" && layoutRule.ElementLayout.ElementMessage != string(md.FullName()) {
+			continue
+		}
+		var visit func([]LayoutStep) bool
+		visit = func(steps []LayoutStep) bool {
+			for _, step := range steps {
+				// A nested length field may use the conjunction of its parent
+				// and child gates instead of the child gate alone.
+				if step.Kind == layoutStepConditionalBlock && (step.ConditionRuleID == f.Condition.ID || f.LengthDeriv != nil) {
+					targets := layoutBlockTargetFields(step, md)
+					if targets[fieldName] {
+						return true
+					}
+				}
+				if visit(step.Steps) {
+					return true
+				}
+			}
+			return false
+		}
+		if visit(layoutRule.ElementLayout.Steps) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Schema) checkLayoutFieldCondition(f *Field, msg protoreflect.Message, ctx *evalContext, decode bool) (bool, error) {
+	if f == nil || f.Condition == nil || f.Condition.Readiness == readinessSemanticOnly || f.Condition.Condition == nil {
+		return false, nil
+	}
+	// A conditional block may decide its own presence from fields contained
+	// in that block (for example, two fields whose presence is paired). Such a
+	// condition cannot be evaluated before the block has been decoded. Defer it
+	// to the block's two-pass handling, which reads the candidate block and then
+	// evaluates the condition against the populated message.
+	if s.fieldConditionHandledBySelfReferentialBlock(f, decode) {
+		return false, nil
+	}
+	binding, hasBinding := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
+	unframedExternalValue := hasBinding && scopeIncludes(binding.Scope, decode) &&
+		conditionUsesExternalContext(binding.Expr) &&
+		(f.Desc.Kind() == protoreflect.MessageKind || f.Desc.Kind() == protoreflect.BytesKind) &&
+		!s.fieldConditionHasConditionalBlock(f, decode) &&
+		f.LengthDeriv == nil && f.Meta.LengthDerivationRuleID == "" &&
+		f.Meta.CountRuleID == "" && f.Meta.ElementLayoutRuleID == ""
+	applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, decode)
+	if err != nil {
+		return false, err
+	}
+	if !applies {
+		return false, nil
+	}
+	hasExplicitValue := fieldIsPresent(msg, f.Desc)
+	valueAvailable := hasExplicitValue || implicitScalarValueAvailable(f.Desc)
+	if unframedExternalValue && !satisfied && !hasExplicitValue {
+		return false, &Error{Code: ErrUnsupportedRule, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
+			MessageTy: string(msg.Descriptor().FullName()),
+			Message:   "an unframed message/bytes field cannot be skipped by an external condition outside a conditional layout block"}
+	}
+	if !satisfied {
+		if !decode && hasExplicitValue {
+			return false, &Error{Code: ErrConditionViolation, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
+				MessageTy: string(msg.Descriptor().FullName()), Message: "layout field is present although its wire condition is false"}
+		}
+		return true, nil
+	}
+	if !decode && !valueAvailable {
+		return false, &Error{Code: ErrMissingMandatory, RuleID: f.Condition.ID, Field: string(f.Desc.Name()), Offset: -1,
+			MessageTy: string(msg.Descriptor().FullName()), Message: "layout field is absent although its wire condition is true"}
+	}
+	return false, nil
+}
+
+func layoutStepsContainField(steps []LayoutStep, fieldName string) bool {
+	for _, step := range steps {
+		if step.Field == fieldName || layoutStepsContainField(step.Steps, fieldName) {
+			return true
+		}
+	}
+	return false
+}
+
+func layoutStepsBindConditionToField(steps []LayoutStep, ruleID, fieldName string) bool {
+	for _, step := range steps {
+		if step.ConditionRuleID == ruleID && (step.Field == fieldName || layoutStepsContainField(step.Steps, fieldName)) {
+			return true
+		}
+		if layoutStepsBindConditionToField(step.Steps, ruleID, fieldName) {
+			return true
+		}
+	}
+	return false
+}
+
+// fieldConditionAffectsWireLayout identifies field conditions that are also
+// consumed by a wire-layout program, or whose field has explicit bit/variable
+// positioning. These are structural decisions and must remain fail-closed.
+func (s *Schema) fieldConditionAffectsWireLayout(f *Field) bool {
+	if f == nil || f.Condition == nil || f.Condition.Readiness == readinessSemanticOnly {
+		return false
+	}
+	// An IEI-bearing field is self-framed by its IEI and length metadata. Its
+	// presence can be read from the packet itself; a 3GPP business precondition
+	// must not be promoted into a wire-layout input.
+	if f.Meta.IEI != nil {
+		return false
+	}
+	if f.Meta.VariablePosition || f.Meta.BitOctet != nil || f.Meta.BitMSB != nil || f.Meta.BitWidth != nil {
+		return true
+	}
+	// A conditional block explicitly controls a set of wire fields. Its
+	// condition is part of the layout and must remain fail-closed.
+	if s.fieldConditionHasConditionalBlock(f, true) || s.fieldConditionHasConditionalBlock(f, false) {
+		return true
+	}
+	if f.Desc.Kind() == protoreflect.MessageKind || f.Desc.Kind() == protoreflect.BytesKind {
+		// A caller-supplied condition on an unframed variable-length value
+		// leaves the decoder unable to determine the next boundary. Do not guess.
+		hasBoundary := f.LengthDeriv != nil || f.Meta.LengthDerivationRuleID != "" ||
+			f.Meta.CountRuleID != "" || f.Meta.ElementLayoutRuleID != ""
+		if !hasBoundary && conditionRuleUsesExternalContext(f.Condition.Condition) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Schema) requiredPresence(f *Field, msg protoreflect.Message, ctx *evalContext, decode, present bool) (bool, bool, error) {
+	if f.Condition != nil && f.Condition.Readiness == readinessSemanticOnly {
+		return false, false, nil
+	}
 	b, ok := s.conditionBindingFor(f.Condition, f.Desc.Name(), msg, decode)
 	if ok && scopeIncludes(b.Scope, decode) && (b.PresenceRelation == advisory || b.PresenceRelation == necessaryOnly && !present || b.PresenceRelation == sufficientOnly && present) {
 		return true, present || f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired, nil
+	}
+	if ok && scopeIncludes(b.Scope, decode) {
+		if s.fieldConditionAffectsWireLayout(f) {
+			return s.evaluateConditionForOperation(f, msg, ctx, decode)
+		}
+		// Non-layout caller decisions do not constrain the wire. Never
+		// evaluate just the local portion of a mixed expression.
+		if conditionUsesExternalContext(b.Expr) {
+			return true, present, nil
+		}
+		satisfied, err := s.evaluateExpression(b.Expr, msg, ctx)
+		if err != nil {
+			return true, false, err
+		}
+		if f.Desc.IsList() && f.Meta.Repetition == repetitionRepeatedRequired {
+			satisfied = satisfied || present
+		}
+		return true, satisfied, nil
 	}
 	return s.evaluateConditionForOperation(f, msg, ctx, decode)
 }

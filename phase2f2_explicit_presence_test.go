@@ -99,8 +99,27 @@ func TestPhase2F2ExplicitPresenceDescriptor(t *testing.T) {
 	if got := schema.SchemaVersion(); got != "2.4.0" {
 		t.Fatalf("schema version = %q, want 2.4.0", got)
 	}
-	if got := schema.RulesRegistryVersion(); got != 7 {
-		t.Fatalf("registry version = %d, want 7", got)
+	if got := schema.RulesRegistryVersion(); got != 8 {
+		t.Fatalf("registry version = %d, want 8", got)
+	}
+	semantic := 0
+	for _, r := range schema.Rules() {
+		if r.Readiness == readinessSemanticOnly {
+			semantic++
+		}
+	}
+	if semantic != 260 {
+		t.Fatalf("semantic-only rules = %d, want 260", semantic)
+	}
+	for _, id := range []string{"R-REGREQ-FIVE-GMM-CAPABILITY", "R-REGREQ-UE-SECURITY-CAPABILITY"} {
+		r, ok := schema.Rule(id)
+		if !ok || r.Readiness != readinessSemanticOnly || r.Condition == nil {
+			t.Fatalf("expected retained semantic-only registration condition %s", id)
+		}
+	}
+	r, ok := schema.Rule("R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER")
+	if !ok || r.Readiness != readinessSemanticOnly || r.Condition == nil {
+		t.Fatal("expected retained semantic-only Authentication Failure condition")
 	}
 	md, err := schema.resolveMessage("ca.protocol.nas.v1.FiveGsMobileIdentity")
 	if err != nil {
@@ -309,7 +328,7 @@ func TestPhase2F2FiveGsMobileIdentityConditionalPresence(t *testing.T) {
 	})
 }
 
-func TestPhase2F2IdentityResponseZeroFieldsParseDecodeEncode(t *testing.T) {
+func TestPhase2F2IdentityResponseZeroFieldsDecodeEncode(t *testing.T) {
 	schema := loadExternalFullDescriptor(t)
 	if schema == nil {
 		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
@@ -331,13 +350,6 @@ func TestPhase2F2IdentityResponseZeroFieldsParseDecodeEncode(t *testing.T) {
 			wire, err := schema.Encode(msg.Interface(), EncodeOptions{})
 			if err != nil {
 				t.Fatalf("Encode: %v", err)
-			}
-			parsed, err := schema.Parse(wire, DecodeOptions{})
-			if err != nil {
-				t.Fatalf("Parse: %v", err)
-			}
-			if err := schema.Validate(parsed, DecodeOptions{}); err != nil {
-				t.Fatalf("Validate: %v", err)
 			}
 			decoded, err := schema.Decode(wire, DecodeOptions{})
 			if err != nil {

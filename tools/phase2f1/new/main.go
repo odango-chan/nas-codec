@@ -7,8 +7,6 @@ import (
 	"errors"
 	"os"
 
-	"google.golang.org/protobuf/proto"
-
 	n "github.com/odango-chan/nas-codec"
 )
 
@@ -43,27 +41,14 @@ func info(err error) *errInfo {
 	}
 }
 
-func sameErr(a, b error) bool {
-	if a == nil || b == nil {
-		return a == nil && b == nil
-	}
-	ai, bi := info(a), info(b)
-	return *ai == *bi
-}
-
 type result struct {
-	Row                int      `json:"row"`
-	Status             string   `json:"status"`
-	DecodeErr          *errInfo `json:"decode_error,omitempty"`
-	EncodeErr          *errInfo `json:"encode_error,omitempty"`
-	EncodeHex          string   `json:"encode_hex,omitempty"`
-	ParseOK            bool     `json:"parse_ok"`
-	ParseErr           *errInfo `json:"parse_error,omitempty"`
-	ValidateRan        bool     `json:"validate_ran"`
-	ValidateErr        *errInfo `json:"validate_error,omitempty"`
-	ParseDecodeEquiv   bool     `json:"parse_decode_equivalent"`
-	ParseDecodeMsgSame bool     `json:"parse_decode_message_same"`
-	ParseDecodeWire    bool     `json:"parse_decode_wire_same"`
+	Row            int      `json:"row"`
+	Status         string   `json:"status"`
+	DecodeOK       bool     `json:"decode_ok"`
+	DecodeErr      *errInfo `json:"decode_error,omitempty"`
+	EncodeErr      *errInfo `json:"encode_error,omitempty"`
+	EncodeHex      string   `json:"encode_hex,omitempty"`
+	RoundTripEqual bool     `json:"round_trip_equal"`
 }
 
 func check(err error) {
@@ -73,6 +58,9 @@ func check(err error) {
 }
 
 func main() {
+	if len(os.Args) != 2 {
+		panic("usage: new <descriptor.pb>")
+	}
 	pb, err := os.ReadFile(os.Args[1])
 	check(err)
 	s, err := n.Load(pb, n.LoadOptions{ExpectedSHA256: "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"})
@@ -81,47 +69,26 @@ func main() {
 	check(json.NewDecoder(os.Stdin).Decode(&cases))
 	out := json.NewEncoder(os.Stdout)
 	for _, c := range cases {
-		b, err := hex.DecodeString(c.Hex)
+		wire, err := hex.DecodeString(c.Hex)
 		check(err)
 		res := result{Row: c.Row, Status: "MATCH"}
-		parsed, perr := s.Parse(bytes.Clone(b), n.DecodeOptions{Context: c.Context})
-		res.ParseOK = perr == nil
-		res.ParseErr = info(perr)
-		var verr error
-		if perr == nil {
-			res.ValidateRan = true
-			verr = s.Validate(parsed, n.DecodeOptions{})
-			res.ValidateErr = info(verr)
-		}
-
-		d, derr := s.Decode(bytes.Clone(b), n.DecodeOptions{Context: c.Context})
+		decoded, derr := s.Decode(bytes.Clone(wire), n.DecodeOptions{Context: c.Context})
 		if derr != nil {
 			res.Status = "DECODE"
 			res.DecodeErr = info(derr)
 		} else {
-			a, eerr := s.Encode(d.Message, n.EncodeOptions{Context: c.Context})
+			res.DecodeOK = true
+			encoded, eerr := s.Encode(decoded.Message, n.EncodeOptions{Context: c.Context})
 			if eerr != nil {
 				res.Status = "ENCODE"
 				res.EncodeErr = info(eerr)
 			} else {
-				res.EncodeHex = hex.EncodeToString(a)
-				if !bytes.Equal(a, b) {
+				res.EncodeHex = hex.EncodeToString(encoded)
+				res.RoundTripEqual = bytes.Equal(encoded, wire)
+				if !res.RoundTripEqual {
 					res.Status = "DIFF"
 				}
 			}
-		}
-
-		switch {
-		case perr != nil:
-			res.ParseDecodeEquiv = derr != nil && sameErr(perr, derr) && d == nil
-		case verr != nil:
-			res.ParseDecodeEquiv = derr != nil && sameErr(verr, derr) && d == nil
-		default:
-			res.ParseDecodeEquiv = derr == nil && d != nil
-		}
-		if perr == nil && derr == nil {
-			res.ParseDecodeMsgSame = proto.Equal(parsed.Message(), d.Message)
-			res.ParseDecodeWire = bytes.Equal(parsed.Wire(), d.Wire)
 		}
 		check(out.Encode(res))
 	}

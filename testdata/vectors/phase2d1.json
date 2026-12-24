@@ -2,8 +2,8 @@
   "format": "nas-codec phase2d1 vector manifest v1",
   "schema": {
     "schema_version": "2.4.0",
-    "rules_registry_version": 7,
-    "descriptor_sha256": "a491e4043069496f92829e358a674cd48d487e8b3cf05cec8a3729b58cffed08",
+    "rules_registry_version": 8,
+    "descriptor_sha256": "9cd48e67cc3eeab6c0049aefefcec541a83a530bce424ea1174ead888c676ff5",
     "nas_messages": 58,
     "rules": 833
   },
@@ -41,13 +41,10 @@
       "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationFailure",
       "license": "Apache-2.0",
       "wire_hex": "7e005900300e000102030405060708090a0b0c0d",
-      "expect": "reject",
-      "error": "CONDITION_VIOLATION",
-      "expected_rule_id": "R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER",
-      "context": {
-        "procedure_is_5g_aka_authentication": true
-      },
-      "note": "The cross-message condition is now evaluated. The seed carries 5GMM cause 0, not cause 21, so the authentication-failure parameter is not allowed."
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.AuthenticationFailure",
+      "strict_round_trip": true,
+      "note": "Registry v8 marks the complete mixed rule SEMANTIC_ONLY. Preserve the IE bytes without making a procedure-level decision."
     },
     {
       "id": "free5gc-pdu-session-authentication-command-epco-fixed-bits",

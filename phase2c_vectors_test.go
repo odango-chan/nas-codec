@@ -75,7 +75,7 @@ func TestPhase2CRealVectors(t *testing.T) {
 			if err != nil {
 				t.Fatalf("invalid vector hex: %v", err)
 			}
-			decoded, err := schema.Decode(wire, DecodeOptions{Context: vector.Context})
+			decoded, err := schema.Decode(wire, DecodeOptions{})
 			switch vector.Expect {
 			case "accept":
 				if err != nil {
@@ -84,7 +84,7 @@ func TestPhase2CRealVectors(t *testing.T) {
 				if got := string(decoded.MessageType.Desc.FullName()); got != vector.Message {
 					t.Errorf("decoded message = %s, want %s", got, vector.Message)
 				}
-				encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: vector.Context})
+				encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
 				if err != nil {
 					t.Fatalf("encode failed after a successful decode: %v", err)
 				}
@@ -94,7 +94,7 @@ func TestPhase2CRealVectors(t *testing.T) {
 					}
 					return
 				}
-				again, err := schema.Decode(encoded, DecodeOptions{Context: vector.Context})
+				again, err := schema.Decode(encoded, DecodeOptions{})
 				if err != nil {
 					t.Fatalf("decode of the canonical encoding failed: %v", err)
 				}

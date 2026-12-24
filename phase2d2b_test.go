@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/dynamicpb"
 )
 
@@ -24,6 +26,46 @@ func loadPhase2D2BFixture(t *testing.T) *Schema {
 		t.Fatalf("load phase2d2b fixture descriptor: %v", err)
 	}
 	return schema
+}
+
+// Proto3 implicit scalars cannot distinguish unset from zero. Use the same
+// layout with an optional scalar for tests that require explicit presence.
+func p2d2bExplicitGate(t *testing.T, name string) *Schema {
+	t.Helper()
+	raw, err := os.ReadFile(phase2d2bFixtureDescriptorPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var set descriptorpb.FileDescriptorSet
+	if err := proto.Unmarshal(raw, &set); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range set.File {
+		for _, msg := range file.MessageType {
+			if msg.GetName() != name {
+				continue
+			}
+			for _, field := range msg.Field {
+				if field.GetName() != "gated" {
+					continue
+				}
+				field.Proto3Optional = proto.Bool(true)
+				field.OneofIndex = proto.Int32(int32(len(msg.OneofDecl)))
+				msg.OneofDecl = append(msg.OneofDecl, &descriptorpb.OneofDescriptorProto{Name: proto.String("_gated")})
+				data, err := proto.Marshal(&set)
+				if err != nil {
+					t.Fatal(err)
+				}
+				schema, err := Load(data, LoadOptions{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return schema
+			}
+		}
+	}
+	t.Fatalf("missing %s.gated", name)
+	return nil
 }
 
 func p2d2bMessage(t *testing.T, schema *Schema, pti uint32) protoreflect.Message {
@@ -199,6 +241,16 @@ func TestPhase2D2BConditionalBlockEncodeSingleField(t *testing.T) {
 
 	runP2D2BPositiveCases(t, schema, []p2d2bPositiveCase{
 		{
+			name:    "condition true encodes a default-zero scalar field",
+			ieField: ieField,
+			context: trueCtx,
+			build: func(t *testing.T, e protoreflect.Message) {
+				p2d2bSetUint(t, e, "base", 0xA1)
+				p2d2bSetUint(t, e, "gated", 0)
+			},
+			wantWire: "7d0000c17102a100",
+		},
+		{
 			name:    "condition true encodes the single field",
 			ieField: ieField,
 			context: trueCtx,
@@ -245,6 +297,7 @@ func TestPhase2D2BConditionalBlockEncodeSingleField(t *testing.T) {
 	})
 
 	t.Run("condition true with a missing required field fails", func(t *testing.T) {
+		schema := p2d2bExplicitGate(t, "P2D2BSingleGate")
 		msg := p2d2bMessage(t, schema, 0)
 		ie := p2d2bIE(t, msg, ieField)
 		p2d2bSetUint(t, ie, "base", 0xA1)
@@ -518,6 +571,7 @@ func TestPhase2D2BConditionalBlockEncodeCrossMessage(t *testing.T) {
 	})
 
 	t.Run("cross-message true with a missing field fails", func(t *testing.T) {
+		schema := p2d2bExplicitGate(t, "P2D2BCrossGate")
 		msg := p2d2bMessage(t, schema, 1)
 		ie := p2d2bIE(t, msg, ieField)
 		p2d2bSetUint(t, ie, "base", 0xC1)
@@ -599,7 +653,7 @@ func TestPhase2D2BConditionalBlockEncodeUnsupportedStep(t *testing.T) {
 		if wire != nil {
 			t.Errorf("Encode returned partial wire %x with error %v", wire, err)
 		}
-		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "unsupported_ie", "")
+		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "child", "")
 		if !strings.Contains(err.Error(), "message field boundary cannot be determined") {
 			t.Errorf("error does not retain the specific blocking reason: %v", err)
 		}
@@ -617,6 +671,6 @@ func TestPhase2D2BConditionalBlockEncodeUnsupportedStep(t *testing.T) {
 		if wire != nil {
 			t.Errorf("Encode returned partial wire %x with error %v", wire, err)
 		}
-		p2d2bRequireCode(t, err, ErrConditionViolation, "R-P2D2B-UNSUPPORTED", "unsupported_ie", "nascodec.test.p2d2b.v1.P2D2BUnsupportedGate")
+		p2d2bRequireCode(t, err, ErrConditionViolation, "R-P2D2B-UNSUPPORTED", "child", "nascodec.test.p2d2b.v1.P2D2BUnsupportedGate")
 	})
 }

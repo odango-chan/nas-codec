@@ -65,8 +65,7 @@ func TestWireFixtureTypeOnlyIE(t *testing.T) {
 func TestWireFixtureConditionalTypeOnlyIE(t *testing.T) {
 	schema := loadWireFixture(t)
 	wire := mustHex(t, "7d0602817174")
-	ctx := map[string]bool{"wire_conditional_type_only": true}
-	decoded, err := schema.Decode(wire, DecodeOptions{Context: ctx})
+	decoded, err := schema.Decode(wire, DecodeOptions{})
 	if err != nil {
 		t.Fatalf("decode conditional type-only IE: %v", err)
 	}
@@ -74,7 +73,7 @@ func TestWireFixtureConditionalTypeOnlyIE(t *testing.T) {
 	if !m.Has(wireField(m, "type_only")) || !m.Has(wireField(m, "conditional_type_only")) {
 		t.Fatal("type-only field presence was not preserved")
 	}
-	encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: ctx})
+	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
 	if err != nil {
 		t.Fatalf("encode conditional type-only IE: %v", err)
 	}
@@ -82,11 +81,16 @@ func TestWireFixtureConditionalTypeOnlyIE(t *testing.T) {
 		t.Errorf("conditional type-only round trip = %x, want %x", encoded, wire)
 	}
 
-	if _, err := schema.Decode(wire, DecodeOptions{}); !IsCode(err, ErrMissingContext) {
-		t.Errorf("decode without context error = %v, want MISSING_CONTEXT", err)
+	withoutContext, err := schema.Decode(wire, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("decode without business context: %v", err)
 	}
-	if _, err := schema.Encode(decoded.Message, EncodeOptions{}); !IsCode(err, ErrMissingContext) {
-		t.Errorf("encode without context error = %v, want MISSING_CONTEXT", err)
+	encodedWithoutContext, err := schema.Encode(withoutContext.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("encode without business context: %v", err)
+	}
+	if !bytes.Equal(encodedWithoutContext, wire) {
+		t.Errorf("context-free conditional type-only round trip = %x, want %x", encodedWithoutContext, wire)
 	}
 }
 
