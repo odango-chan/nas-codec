@@ -95,7 +95,7 @@ func TestPlacementSegmentRoundTripFixedBytes(t *testing.T) {
 	payload.Meta.BitMSB = &msb
 	payload.Meta.BitWidth = &width
 	payload.Delegation = nil
-	segment, err := schema.schema.compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}})
+	segment, err := schema.compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}})
 	if err != nil {
 		t.Fatalf("compile bytes Placement segment: %v", err)
 	}
@@ -421,7 +421,7 @@ func TestContainerEndRepeatedElementRejectsFollowingPlacementBlock(t *testing.T)
 }
 
 func TestCompilePlacementSegmentRejectsOptionalFieldWithoutCondition(t *testing.T) {
-	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	schema, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	payload := placementSegmentField(t, fields, "payload")
 	octet, msb, width := uint32(1), uint32(8), uint32(8)
 	payload.Meta.BitOctet = &octet
@@ -492,10 +492,10 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 				continue
 			}
 			supportedSegments++
-			t.Logf("Placement %s segment %d: fixed-width scalar/bytes supported", plan.rule.ID, segment.number)
+			t.Logf("Placement %s segment %d: segment codec executable", plan.rule.ID, segment.number)
 		}
 	}
-	t.Logf("formal Placement inventory: 10 rules; %d fixed-width segments executable; %d segments remain fail-closed", supportedSegments, unsupportedSegments)
+	t.Logf("formal Placement inventory: 10 rules; %d segments executable; %d segments remain fail-closed", supportedSegments, unsupportedSegments)
 }
 
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
