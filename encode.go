@@ -964,7 +964,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				if err := s.encodeLayoutDerivedLengthField(step, f, md, msg, e, ctx); err != nil {
 					return false, err
 				}
-				if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+				if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
 					return false, err
 				}
 				continue
@@ -979,7 +979,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 					if err := s.encodeLayoutFixedBytesField(step, f, md, msg, e, ctx); err != nil {
 						return false, err
 					}
-					if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+					if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
 						return false, err
 					}
 					continue
@@ -994,7 +994,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				}
 				e.appendBytes(raw)
 				e.captureLayoutField(step.Field, len(raw))
-				if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+				if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
 					return false, err
 				}
 				continue
@@ -1035,7 +1035,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 					}
 					e.writeUintCursor(uint64(derived), n)
 					e.captureLayoutField(step.Field, n)
-					if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+					if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
 						return false, err
 					}
 					continue
@@ -1059,7 +1059,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			if n, err := layoutScalarEncodedOctets(f); err == nil {
 				e.captureLayoutField(step.Field, n)
 			}
-			if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+			if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
 				return false, err
 			}
 
@@ -1167,7 +1167,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			if err := s.encodeOneofVariant(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, "", step.Field)); err != nil {
 				return false, err
 			}
-			if err := s.encodePlacementAfterAnchor(md, "", step.Field, msg, ctx, e); err != nil {
+			if err := s.encodePlacementAfterAnchorMode(md, "", step.Field, msg, ctx, e, placementSegmentMode); err != nil {
 				return false, err
 			}
 
@@ -1175,7 +1175,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			if err := s.encodeRepeatedElement(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, step.Field, "")); err != nil {
 				return false, err
 			}
-			if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+			if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
 				return false, err
 			}
 
