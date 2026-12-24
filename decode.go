@@ -628,6 +628,8 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 	if err != nil {
 		return err
 	}
+	placementPlans := s.placementPlansForMessage(md)
+	placementFields := placementFieldSet(placementPlans)
 	if err := s.validateMessageValueOctets(md, len(data)); err != nil {
 		return err
 	}
@@ -641,6 +643,9 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			continue
 		}
 		fd := f.Desc
+		if placementFields[fd.Name()] {
+			continue
+		}
 		if oneof := fd.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
 			if processedOneofs[oneof.FullName()] {
 				continue
@@ -651,6 +656,9 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				return newError(ErrInvalidDescriptor, "value-plan oneof %s has no field group", oneof.FullName())
 			}
 			if err := s.decodeValueOneof(group, md, msg, data, dec, ctx); err != nil {
+				return err
+			}
+			if err := s.decodePlacementAfterAnchor(md, "", string(oneof.Name()), msg, data, dec, ctx); err != nil {
 				return err
 			}
 			continue
@@ -728,10 +736,16 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				}
 			}
 			dec.noteBitEnd(dec.cursor * 8)
+			if err := s.decodePlacementAfterAnchor(md, string(fd.Name()), "", msg, data, dec, ctx); err != nil {
+				return err
+			}
 			continue
 		}
 		if fd.Kind() == protoreflect.MessageKind {
 			if err := s.decodeValueMessageField(f, plan, i, md, msg, data, dec, ctx); err != nil {
+				return err
+			}
+			if err := s.decodePlacementAfterAnchor(md, string(fd.Name()), "", msg, data, dec, ctx); err != nil {
 				return err
 			}
 			continue
@@ -821,6 +835,9 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			if tag := (startBit + n + 7) / 8; tag > dec.cursor {
 				dec.cursor = tag
 			}
+			if err := s.decodePlacementAfterAnchor(md, string(fd.Name()), "", msg, data, dec, ctx); err != nil {
+				return err
+			}
 			continue
 		}
 		v, err := readBits(data, octet, msb, width)
@@ -843,6 +860,9 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				return err
 			}
 			valueLengthChecks = append(valueLengthChecks, check)
+		}
+		if err := s.decodePlacementAfterAnchor(md, string(fd.Name()), "", msg, data, dec, ctx); err != nil {
+			return err
 		}
 	}
 	for _, check := range valueLengthChecks {
