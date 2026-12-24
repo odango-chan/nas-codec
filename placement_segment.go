@@ -719,13 +719,15 @@ func (s *Schema) placementTrailerOctetsForDecodeAfterAnchor(md protoreflect.Mess
 						if laterField.Condition == nil || laterField.Condition.Condition == nil {
 							continue
 						}
-						expr := laterField.Condition.Condition
-						if placementConditionReferencesField(expr, field.Desc.Name(), md.FullName(), operandKindFieldValue) {
-							return 0, &Error{Code: ErrUnsupportedRule, RuleID: plan.rule.ID, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: -1,
-								Message: "a later Placement segment depends on the value of an earlier field that has not yet been decoded"}
-						}
-						if placementConditionReferencesField(expr, field.Desc.Name(), md.FullName(), operandKindFieldPresence) {
-							needsPresence = true
+						for _, binding := range laterField.Condition.Condition.Bindings {
+							expr := binding.Expr
+							if placementConditionReferencesField(expr, field.Desc.Name(), md.FullName(), operandKindFieldValue) {
+								return 0, &Error{Code: ErrUnsupportedRule, RuleID: plan.rule.ID, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: -1,
+									Message: "a later Placement segment depends on the value of an earlier field that has not yet been decoded"}
+							}
+							if placementConditionReferencesField(expr, field.Desc.Name(), md.FullName(), operandKindFieldPresence) {
+								needsPresence = true
+							}
 						}
 					}
 				}
