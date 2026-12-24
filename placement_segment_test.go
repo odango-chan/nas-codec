@@ -188,6 +188,66 @@ func TestValueFieldsEncodeDecodePlacementAfterFieldAnchor(t *testing.T) {
 	}
 }
 
+func TestValueFieldsEncodeDecodePlacementAfterOneofAnchor(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaVariantValue")
+	trailer := placementSegmentField(t, fields, "variant_length")
+	octet, msb, width := uint32(1), uint32(8), uint32(8)
+	trailer.Meta.BitOctet = &octet
+	trailer.Meta.BitMSB = &msb
+	trailer.Meta.BitWidth = &width
+	trailer.Meta.VariablePosition = true
+	trailer.Meta.PlacementRuleID = "R-TEST-ONEOF-ANCHOR"
+	trailer.LengthDeriv = nil
+	rule := &Rule{
+		ID:   "R-TEST-ONEOF-ANCHOR",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "variant_payload",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: string(md.FullName()), Field: "variant_length"}},
+			}},
+		},
+	}
+	trailer.Placement = rule
+	plan, err := schema.buildPlacementPlan(md, fields, rule)
+	if err != nil {
+		t.Fatalf("build Placement plan: %v", err)
+	}
+	schema.placementPlans = map[placementPlanKey]*placementPlan{
+		{message: md.FullName(), ruleID: rule.ID}: plan,
+	}
+
+	source := dynamicpb.NewMessage(md)
+	source.Set(md.Fields().ByName("variant_kind"), protoreflect.ValueOfUint32(1))
+	source.Set(trailer.Desc, protoreflect.ValueOfUint32(0x33))
+	numberField := md.Fields().ByName("number_payload")
+	numberPayload := source.Mutable(numberField).Message()
+	numberPayload.Set(numberPayload.Descriptor().Fields().ByName("number"), protoreflect.ValueOfUint32(0x55))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	wire, err := schema.encodeValueFields(md, source, ctx)
+	if err != nil {
+		t.Fatalf("encode value with oneof Placement trailer: %v", err)
+	}
+	if !bytes.Equal(wire, []byte{0x10, 0x55, 0x33}) {
+		t.Fatalf("encoded oneof value = % X, want 10 55 33", wire)
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	decodeCtx := &evalContext{schema: schema, context: map[string]bool{}}
+	if err := schema.decodeValueFields(md, decoded, wire, decodeCtx); err != nil {
+		t.Fatalf("decode value with oneof Placement trailer: %v", err)
+	}
+	if got := decoded.Get(trailer.Desc).Uint(); got != 0x33 {
+		t.Fatalf("decoded Placement trailer = 0x%X, want 0x33", got)
+	}
+	selected := decoded.WhichOneof(md.Oneofs().ByName("variant_payload"))
+	if selected == nil || selected.Name() != "number_payload" {
+		t.Fatalf("decoded oneof member = %v, want number_payload", selected)
+	}
+}
+
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
