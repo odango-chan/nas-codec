@@ -185,7 +185,7 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 		}
 		hasNamedLength := false
 		for _, previous := range segment.fields[:i] {
-			if previous.LengthDeriv == nil ||
+			if previous.LengthDeriv == nil || previous.LengthDeriv.LengthDeriv == nil ||
 				previous.LengthDeriv.LengthDeriv.MeasuredField == nil {
 				continue
 			}
@@ -204,7 +204,7 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 				step.LengthWidth = int32(*field.Meta.BitWidth / 8)
 			}
 			if step.LengthWidth == lengthIndicatorNone &&
-				field.LengthDeriv.LengthDeriv.LengthWidthRuleID == "" {
+				field.LengthDeriv.LengthDeriv == nil || field.LengthDeriv.LengthDeriv.LengthWidthRuleID == "" {
 				return nil, newError(ErrUnsupportedRule, "placement segment %d length field %s has no declared length width",
 					segment.number, field.Desc.FullName())
 			}
