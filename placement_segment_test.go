@@ -86,7 +86,7 @@ func TestPlacementSegmentRoundTripSharedOctetFields(t *testing.T) {
 
 func TestPlacementSegmentRoundTripFixedBytes(t *testing.T) {
 	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaBlobValue")
-	payload := placementSegmentField(t, fields, "payload")
+	payload := placementSegmentField(t, fields, "blob")
 	octet, msb, width := uint32(1), uint32(8), uint32(16)
 	payload.Meta.BitOctet = &octet
 	payload.Meta.BitMSB = &msb
