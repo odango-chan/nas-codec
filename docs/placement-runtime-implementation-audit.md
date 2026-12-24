@@ -1,0 +1,77 @@
+# Placement Runtime Implementation Audit
+
+Date: 2026-12-24  
+Repository: `odango-chan/nas-codec`  
+Baseline: `main` at `9ace711c277d88e6280b5d5542d213454d60d0fa`  
+Scope: generic execution of the existing NAS Placement contract. This work is separate from PR #26 (R1 Load / Decode / Encode API cleanup).
+
+## 1. Current implementation
+
+The descriptor loader already:
+
+- reads `variable_position` and `placement_rule_id`;
+- resolves the referenced Placement rule into `Field.Placement`;
+- converts `NasPlacementRule` and its segments;
+- validates that Placement field references resolve.
+
+The runtime does not execute Placement rules. `ruleKindPlacement` is absent from `supportedRuleKinds`. The ordinary IE value path is `encodeValueFields` / `decodeValueFields`; it currently interprets fixed bit coordinates relative to the entire value part. Therefore, merely adding Placement to the supported-kind set would be incorrect: segment-relative fields could be written or read at the wrong offset, and variable-length list decoders could consume trailer bytes.
+
+## 2. Registry inventory
+
+The current NAS Registry contains ten `TRAILER_AFTER_BLOCK` rules:
+
+| Rule | Anchor | Segment content |
+|---|---|---|
+| `R-QOSRULE-TRAILER-OCTETS` | `packet_filter_list` | precedence; shared segregation/QFI octet |
+| `R-5GMM-CIPHERING-DATA-SET-TRAILER` | `c0` | two spare/length octets, applicability masks, validity time/duration, TAI length/list |
+| `R-5GMM-LADN-INFORMATION-TAI-TRAILER` | `dnn_value` | TAI-list length and TAI-list value |
+| `R-5GMM-NSSRG-BLOCK-TRAILER` | `snssai` | repeated NSSRG values |
+| `R-5GMM-EXT-CAG-ENTRY-TRAILERS` | `cag_ids` | additional-info length and repeated items |
+| `R-5GMM-NSAG-ENTRY-TRAILERS` | `snssai_list` | priority octet and optional TAI-list message |
+| `R-5GMM-EXT-LADN-ENTRY-TRAILERS` | `dnn_value` | S-NSSAI length/value and TAI-list length/value |
+| `R-ON-DEMAND-NSSAI-INFORMATION-TRAILER` | `on_demand_snssai` | optional three-octet timer |
+| `R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT` | `pdu_address_information` | optional 16-octet address after a oneof |
+| `R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PLACEMENT` | `rtp_header_extension_information` | optional length-delimited repeated list |
+
+The inventory demonstrates that Placement is not a QoS-only feature. The common interpreter must cover scalar fields, segment-relative bit fields, length fields, bytes, nested messages, repeated lists, optional fields, and oneof anchors.
+
+## 3. Runtime design constraints
+
+1. Build one immutable Placement execution plan during schema loading. Do not interpret free-form notes.
+2. Validate the rule kind, anchor, ordered segment indices, field references, duplicate references, field-to-rule ownership, and segment-relative coordinates. Reject malformed or unsupported descriptors at the point the rule is needed.
+3. Treat each segment as a relative coordinate scope. Fields sharing a segment must be composed into the same segment buffer; they must not overwrite each other.
+4. Encode the anchor first, then encode applicable segments in declared segment order using the same field codecs and length/count derivation already used by ordinary value fields.
+5. Decode must use the same plan and preserve the parent element boundary. A variable-length anchor/container must be bounded so it cannot consume bytes assigned to Placement segments.
+6. A count rule validates element count; it is not a substitute for a declared wire boundary.
+7. Unknown Placement kinds, unknown field layouts, ambiguous segment sizes, and unresolved presence must fail closed with the Placement Rule ID and affected field.
+8. Keep the public API unchanged. Do not add Parse, Validate, Validator, or Serialize APIs. Do not add message-name or field-name special cases.
+
+## 4. Known Schema gap
+
+`R-ON-DEMAND-NSSAI-INFORMATION-TRAILER` references `slice_deregistration_inactivity_timer`, which is optional and variable-position but has no machine-readable presence condition. Its notes describe the “three octets remaining” condition. Runtime must not parse notes or infer this condition. Until the Schema supplies a machine-readable boundary/presence expression or marks the rule incomplete, this case must fail closed.
+
+## 5. Implementation sequence
+
+- **P0 — Plan construction and validation:** create and validate Placement plans; keep unsupported execution fail-closed.
+- **P1 — Fixed-size segments:** implement relative bit/scalar/bytes fields and shared-octet composition, with synthetic descriptor tests.
+- **P2 — Length-delimited segments:** reuse existing length derivation, nested-message and delegated-value codecs.
+- **P3 — Repeated/list segments and anchor bounding:** implement parent-end-aware trailer reservation so container-end lists cannot consume trailer bytes.
+- **P4 — Optional/conditional segments and oneof anchors:** use existing message-local condition evaluation; block unresolved external/semantic-only conditions.
+- **P5 — Formal regression:** all ten registry rules, full descriptor tests, full suite, race, and the original 408-sample replay with before/after per-sample comparison.
+
+## 6. Required regression coverage
+
+- zero, one, and multiple list elements;
+- fixed and variable-length anchors;
+- segment-relative fields and multiple fields sharing one octet;
+- optional fields absent, present with zero, and present with non-zero values;
+- conditional branches and oneof anchors;
+- length/count mismatch, truncation, extra trailing octets, invalid segment ordering, duplicate field references, unknown Placement kind, and missing placement metadata;
+- QoS full/delete/modify branches, including the expected `INCOMPLETE_RULE` for the genuinely unknown packet-filter component. Placement support must not turn that sample into success or mask the delegated-rule error.
+
+## 7. Explicit non-goals
+
+- No change to PR #26 or its R1 API work.
+- No schema/protocol reinterpretation to accommodate the current runtime.
+- No weakening of length, boundary, or fail-closed checks.
+- No SHA-256 / LoadOptions cleanup and no unrelated NAS/NGAP/PFCP work.
