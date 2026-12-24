@@ -51,7 +51,11 @@ func TestDecodeLayoutFixedBytesFieldChecksAbsolutePlacementBoundary(t *testing.T
 	if !IsCode(err, ErrTruncated) {
 		t.Fatalf("decode error = %v, want ErrTruncated (without panic)", err)
 	}
-	if got := err.(*Error).Offset; got != 1 {
-		t.Fatalf("error offset = %d, want absolute offset 1", got)
+	codecErr, ok := err.(*Error)
+	if !ok {
+		t.Fatalf("decode error type = %T, want *Error", err)
+	}
+	if codecErr.Offset != 1 {
+		t.Fatalf("error offset = %d, want absolute offset 1", codecErr.Offset)
 	}
 }
