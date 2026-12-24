@@ -1155,9 +1155,6 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					Message: "length measure is not implemented by this engine build"}
 			}
 			e.registerLayoutPendingLength(pending)
-			if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
-				return false, err
-			}
 
 		case layoutStepOneofVariant:
 			if err := s.encodeOneofVariant(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, "", step.Field)); err != nil {
