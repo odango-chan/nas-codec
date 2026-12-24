@@ -478,12 +478,17 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 		return nil, err
 	}
 	processedOneofs := make(map[protoreflect.FullName]bool)
-	variableTail := false
+	placementPlans := s.placementPlansForMessage(md)
+	placementFields := placementFieldSet(placementPlans)
+	variableTail := len(placementPlans) > 0
 	for i, f := range plan {
 		if f.Meta.DecoderOnly {
 			continue
 		}
 		fd := f.Desc
+		if placementFields[fd.Name()] {
+			continue
+		}
 		if oneof := fd.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
 			if processedOneofs[oneof.FullName()] {
 				continue
@@ -500,11 +505,17 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			if variable {
 				variableTail = true
 			}
+			if err := s.encodePlacementAfterAnchor(md, "", string(oneof.Name()), msg, ctx, e); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if fd.IsList() {
 			list := msg.Get(fd).List()
 			if list.Len() == 0 {
+				if err := s.encodePlacementAfterAnchor(md, string(fd.Name()), "", msg, ctx, e); err != nil {
+					return nil, err
+				}
 				continue
 			}
 			if f.ElementLayout == nil || f.ElementLayout.ElementLayout == nil {
@@ -532,6 +543,9 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				}
 				e.appendBytes(bytes)
 			}
+			if err := s.encodePlacementAfterAnchor(md, string(fd.Name()), "", msg, ctx, e); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if fd.Kind() == protoreflect.MessageKind {
@@ -541,6 +555,9 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			}
 			if variable {
 				variableTail = true
+			}
+			if err := s.encodePlacementAfterAnchor(md, string(fd.Name()), "", msg, ctx, e); err != nil {
+				return nil, err
 			}
 			continue
 		}
@@ -565,10 +582,16 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			}
 			e.appendBytes(raw)
 			variableTail = true
+			if err := s.encodePlacementAfterAnchor(md, string(fd.Name()), "", msg, ctx, e); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if f.LengthDeriv != nil {
 			if err := s.registerValueLengthField(f, md, msg, ctx, e); err != nil {
+				return nil, err
+			}
+			if err := s.encodePlacementAfterAnchor(md, string(fd.Name()), "", msg, ctx, e); err != nil {
 				return nil, err
 			}
 			continue
@@ -611,6 +634,9 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 					Message: "byte field value exceeds its declared bit width"}
 			}
 			e.writeBytesAt(int(*f.Meta.BitOctet), raw)
+			if err := s.encodePlacementAfterAnchor(md, string(fd.Name()), "", msg, ctx, e); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		if f.Meta.Presence != presenceMandatory && !fieldIsPresent(msg, fd) {
@@ -634,6 +660,9 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			}
 			width := int(*f.Meta.BitWidth)
 			e.writeBits(octet, msb, width, v)
+			if err := s.encodePlacementAfterAnchor(md, string(fd.Name()), "", msg, ctx, e); err != nil {
+				return nil, err
+			}
 			continue
 		}
 	}
