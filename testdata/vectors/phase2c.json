@@ -31,7 +31,9 @@
       "wire_hex": "7e005878000400010203",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.AuthenticationReject",
-      "context": {"message_conveys_eap_failure": true},
+      "context": {
+        "message_conveys_eap_failure": true
+      },
       "strict_round_trip": true
     },
     {
@@ -41,7 +43,10 @@
       "wire_hex": "7e00560002000121000102030405060708090a0b0c0d0e0f2010000102030405060708090a0b0c0d0e0f78000400010203",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.AuthenticationRequest",
-      "context": {"procedure_is_5g_aka_authentication": true, "procedure_is_eap_based_primary_authentication": true},
+      "context": {
+        "procedure_is_5g_aka_authentication": true,
+        "procedure_is_eap_based_primary_authentication": true
+      },
       "strict_round_trip": true
     },
     {
@@ -51,7 +56,10 @@
       "wire_hex": "7e00572d10000102030405060708090a0b0c0d0e0f78000400010203",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.AuthenticationResponse",
-      "context": {"eap_request_received_in_related_authentication_request": true, "procedure_is_5g_aka_authentication": true},
+      "context": {
+        "eap_request_received_in_related_authentication_request": true,
+        "procedure_is_5g_aka_authentication": true
+      },
       "strict_round_trip": true
     },
     {
@@ -111,7 +119,9 @@
       "wire_hex": "7e006650020001",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.NotificationResponse",
-      "context": {"ue_needs_to_indicate_active_pdu_sessions_for_3gpp_access_over_non_3gpp_access": true},
+      "context": {
+        "ue_needs_to_indicate_active_pdu_sessions_for_3gpp_access_over_non_3gpp_access": true
+      },
       "strict_round_trip": true
     },
     {
@@ -121,7 +131,15 @@
       "wire_hex": "7e0044005f010016010078000400010203",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.RegistrationReject",
-      "context": {"general_nas_level_mm_congestion_control_active": true, "message_conveys_eap_failure": true, "message_sent_via_satellite_ngran_access": false, "ue_supports_extended_cag_information_list": false, "ue_supports_extended_rejected_nssai": false, "ue_supports_slice_based_n3iwf_selection_over_non_3gpp_access": false, "ue_supports_slice_based_tngf_selection_over_trusted_non_3gpp_access": false},
+      "context": {
+        "general_nas_level_mm_congestion_control_active": true,
+        "message_conveys_eap_failure": true,
+        "message_sent_via_satellite_ngran_access": false,
+        "ue_supports_extended_cag_information_list": false,
+        "ue_supports_extended_rejected_nssai": false,
+        "ue_supports_slice_based_n3iwf_selection_over_non_3gpp_access": false,
+        "ue_supports_slice_based_tngf_selection_over_trusted_non_3gpp_access": false
+      },
       "strict_round_trip": true
     },
     {
@@ -131,7 +149,15 @@
       "wire_hex": "7e005d0000020001e05700360100780004000102033802000119020001",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.SecurityModeCommand",
-      "context": {"amf_needs_to_provide_selected_eps_nas_security_algorithms": true, "amf_supports_n26_interface": true, "eap_message_contains_eap_success": true, "eap_success_sent_as_part_of_eap_based_primary_authentication": true, "message_provided_to_5g_rg_for_aun3_device": false, "network_needs_to_provide_horizontal_derivation_parameter": true, "ue_set_s1_mode_supported_bit_in_5gmm_capability_of_registration_request": true},
+      "context": {
+        "amf_needs_to_provide_selected_eps_nas_security_algorithms": true,
+        "amf_supports_n26_interface": true,
+        "eap_message_contains_eap_success": true,
+        "eap_success_sent_as_part_of_eap_based_primary_authentication": true,
+        "message_provided_to_5g_rg_for_aun3_device": false,
+        "network_needs_to_provide_horizontal_derivation_parameter": true,
+        "ue_set_s1_mode_supported_bit_in_5gmm_capability_of_registration_request": true
+      },
       "strict_round_trip": true
     },
     {
@@ -151,7 +177,14 @@
       "wire_hex": "7e004d00500200015f010078000400010203",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.ServiceReject",
-      "context": {"congestion_control_for_control_plane_user_data_active": false, "general_nas_level_mm_congestion_control_active": true, "message_conveys_eap_failure": true, "message_sent_via_satellite_ngran_access": false, "network_needs_to_indicate_active_pdu_sessions": true, "ue_supports_extended_cag_information_list": false},
+      "context": {
+        "congestion_control_for_control_plane_user_data_active": false,
+        "general_nas_level_mm_congestion_control_active": true,
+        "message_conveys_eap_failure": true,
+        "message_sent_via_satellite_ngran_access": false,
+        "network_needs_to_indicate_active_pdu_sessions": true,
+        "ue_supports_extended_cag_information_list": false
+      },
       "strict_round_trip": true
     },
     {
@@ -181,7 +214,47 @@
       "wire_hex": "7e004201015e0106",
       "expect": "accept",
       "message": "ca.protocol.nas.v1.RegistrationAccept",
-      "context": {"congestion_control_for_control_plane_user_data_active": false, "message_sent_via_satellite_ngran_access": false, "network_generated_eps_bearer_context_status_during_s1_to_n1_change": false, "network_indicates_emergency_number_usage_via_non_3gpp_access": false, "network_knows_ue_will_not_treat_type_6_ie_as_unknown_comprehension_required": false, "network_needs_to_indicate_active_pdu_sessions": false, "network_needs_to_provide_lp_wusps_assistance_information": false, "network_needs_to_provide_peips_assistance_information": false, "network_needs_to_provide_unavailability_period_parameters": false, "network_needs_to_send_ciphering_key_data_for_ciphered_broadcast_assistance_data": false, "network_provides_default_snssai_not_subject_to_nssaa_when_no_requested_nssai_allowed": false, "network_provides_new_configured_nssai_for_current_plmn_or_snpn": false, "network_registers_ue_over_non_3gpp_access": false, "nssaa_completed_for_requested_snssai": false, "nssai_inclusion_mode_required_by_operator_policy": false, "registration_accept_is_part_of_emergency_registration": false, "registration_procedure_over_3gpp_access": true, "registration_type_in_request_is_periodic_registration_updating": false, "requested_nssai_has_snssai_allowed_by_amf": false, "ue_included_allowed_pdu_session_status_with_reactivatable_pdu_sessions_in_registration_request": false, "ue_included_mico_indication_in_registration_request": false, "ue_included_requested_drx_parameters_in_registration_request": false, "ue_included_requested_extended_drx_parameters_in_registration_request": false, "ue_included_requested_nb_n1_mode_drx_parameters_in_registration_request": false, "ue_included_uplink_data_status_in_registration_request": false, "ue_indicated_service_gap_control_support_in_registration_request": false, "ue_is_in_nb_n1_mode": false, "ue_is_not_in_nb_n1_mode": false, "ue_requested_active_time_value_in_registration_request": false, "ue_set_nsag_supported_bit_in_5gmm_capability_of_registration_request_over_3gpp_access": false, "ue_set_ran_timing_reconnection_supported_bit_in_5gmm_capability_of_registration_request": false, "ue_supports_equivalent_snpns_and_serving_snpn_changes": false, "ue_supports_extended_cag_information_list": false, "ue_supports_extended_rejected_nssai": false, "ue_supports_snssai_time_validity_information": false, "ue_supports_wus_assistance_information": false, "users_network_slicing_subscription_changed_in_udm": false, "uuAA_procedure_triggered_for_ue_supporting_uas_services": false, "valid_ladn_service_areas_exist_for_subscribed_dnns_in_current_registration_area": false},
+      "context": {
+        "congestion_control_for_control_plane_user_data_active": false,
+        "message_sent_via_satellite_ngran_access": false,
+        "network_generated_eps_bearer_context_status_during_s1_to_n1_change": false,
+        "network_indicates_emergency_number_usage_via_non_3gpp_access": false,
+        "network_knows_ue_will_not_treat_type_6_ie_as_unknown_comprehension_required": false,
+        "network_needs_to_indicate_active_pdu_sessions": false,
+        "network_needs_to_provide_lp_wusps_assistance_information": false,
+        "network_needs_to_provide_peips_assistance_information": false,
+        "network_needs_to_provide_unavailability_period_parameters": false,
+        "network_needs_to_send_ciphering_key_data_for_ciphered_broadcast_assistance_data": false,
+        "network_provides_default_snssai_not_subject_to_nssaa_when_no_requested_nssai_allowed": false,
+        "network_provides_new_configured_nssai_for_current_plmn_or_snpn": false,
+        "network_registers_ue_over_non_3gpp_access": false,
+        "nssaa_completed_for_requested_snssai": false,
+        "nssai_inclusion_mode_required_by_operator_policy": false,
+        "registration_accept_is_part_of_emergency_registration": false,
+        "registration_procedure_over_3gpp_access": true,
+        "registration_type_in_request_is_periodic_registration_updating": false,
+        "requested_nssai_has_snssai_allowed_by_amf": false,
+        "ue_included_allowed_pdu_session_status_with_reactivatable_pdu_sessions_in_registration_request": false,
+        "ue_included_mico_indication_in_registration_request": false,
+        "ue_included_requested_drx_parameters_in_registration_request": false,
+        "ue_included_requested_extended_drx_parameters_in_registration_request": false,
+        "ue_included_requested_nb_n1_mode_drx_parameters_in_registration_request": false,
+        "ue_included_uplink_data_status_in_registration_request": false,
+        "ue_indicated_service_gap_control_support_in_registration_request": false,
+        "ue_is_in_nb_n1_mode": false,
+        "ue_is_not_in_nb_n1_mode": false,
+        "ue_requested_active_time_value_in_registration_request": false,
+        "ue_set_nsag_supported_bit_in_5gmm_capability_of_registration_request_over_3gpp_access": false,
+        "ue_set_ran_timing_reconnection_supported_bit_in_5gmm_capability_of_registration_request": false,
+        "ue_supports_equivalent_snpns_and_serving_snpn_changes": false,
+        "ue_supports_extended_cag_information_list": false,
+        "ue_supports_extended_rejected_nssai": false,
+        "ue_supports_snssai_time_validity_information": false,
+        "ue_supports_wus_assistance_information": false,
+        "users_network_slicing_subscription_changed_in_udm": false,
+        "uuAA_procedure_triggered_for_ue_supporting_uas_services": false,
+        "valid_ladn_service_areas_exist_for_subscribed_dnns_in_current_registration_area": false
+      },
       "strict_round_trip": true,
       "note": "Plain Registration Accept header and T3512 IE assembled by the UERANSIM test; see source_path."
     },
@@ -220,9 +293,9 @@
       "source_path": "testdata/fuzz/FuzzGsmMessageDecode/msgPDUSessionEstablishmentAccept",
       "wire_hex": "2e0000c2000004000102030600010203040559002905000102030456002201008075000400010203780004000102037900030001027b000100250100",
       "expect": "reject",
-      "error": "INCOMPLETE_RULE",
-      "expected_rule_id": "R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT",
-      "note": "Schema marks the unknown packet-filter component boundary rule INCOMPLETE."
+      "error": "INVALID_LENGTH",
+      "expected_rule_id": "",
+      "note": "Original free5gc/nas fuzz seed is preserved byte-for-byte. Its PDU Session Establishment Accept Authorized QoS Rules LV-E declares 4 value octets (00 01 02 03); those bytes decode as QRI=0 and QoS Rule length=0x0102 (258), which exceeds the enclosing 4-octet value boundary before any Packet Filter Component discriminator is present. The first valid rejection is therefore INVALID_LENGTH, not the delegated unknown-component INCOMPLETE_RULE."
     },
     {
       "id": "free5gc-pdu-session-authentication-command-length-width",
