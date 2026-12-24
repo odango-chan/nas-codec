@@ -121,9 +121,9 @@ func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md proto
 			}
 		}
 		if !fieldIsPresent(msg, field.Desc) {
-			if field.Meta.Presence == presenceMandatory {
+			if field.Meta.Presence == presenceMandatory || (field.Condition != nil && field.Condition.Condition != nil) {
 				return nil, &Error{Code: ErrMissingMandatory, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: -1,
-					Message: "mandatory Placement segment field is absent"}
+					Message: "required Placement segment field is absent"}
 			}
 			continue
 		}
@@ -150,6 +150,149 @@ func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md proto
 	}
 	e.ensureOctets(plan.octets)
 	return append([]byte(nil), e.data[:plan.octets]...), nil
+}
+
+func (s *Schema) placementPlansForMessage(md protoreflect.MessageDescriptor) []*placementPlan {
+	plans := make([]*placementPlan, 0)
+	for key, plan := range s.placementPlans {
+		if key.message == md.FullName() {
+			plans = append(plans, plan)
+		}
+	}
+	sort.Slice(plans, func(i, j int) bool { return plans[i].rule.ID < plans[j].rule.ID })
+	return plans
+}
+
+func placementFieldSet(plans []*placementPlan) map[protoreflect.Name]bool {
+	fields := make(map[protoreflect.Name]bool)
+	for _, plan := range plans {
+		for name := range plan.fields {
+			fields[name] = true
+		}
+	}
+	return fields
+}
+
+func (s *Schema) encodePlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, ctx *evalContext, e *layoutEncoder) error {
+	for _, plan := range s.placementPlansForMessage(md) {
+		matches := (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
+			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor)
+		if !matches {
+			continue
+		}
+		for _, segment := range plan.segments {
+			wirePlan, err := compilePlacementSegment(segment)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			emit, err := s.placementSegmentPresentForEncode(segment, md, msg, ctx)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if !emit {
+				continue
+			}
+			value, err := s.encodePlacementSegment(wirePlan, md, msg, ctx)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			e.appendBytes(value)
+		}
+	}
+	return nil
+}
+
+func (s *Schema) placementSegmentPresentForEncode(segment placementSegmentPlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) (bool, error) {
+	present := false
+	for _, field := range segment.fields {
+		active := true
+		required := field.Meta.Presence == presenceMandatory
+		if field.Condition != nil && field.Condition.Condition != nil {
+			applies, satisfied, err := s.evaluateConditionForOperation(field, msg, ctx, false)
+			if err != nil {
+				return false, annotate(err, func(e *Error) {
+					e.Field = string(field.Desc.Name())
+					e.MessageTy = string(md.FullName())
+				})
+			}
+			if applies {
+				active = satisfied
+				required = satisfied
+			}
+		}
+		if !active {
+			continue
+		}
+		if required || fieldIsPresent(msg, field.Desc) {
+			present = true
+		}
+	}
+	return present, nil
+}
+
+func (s *Schema) decodePlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, data []byte, dec *valueDecoder, ctx *evalContext) error {
+	for _, plan := range s.placementPlansForMessage(md) {
+		matches := (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
+			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor)
+		if !matches {
+			continue
+		}
+		for _, segment := range plan.segments {
+			read, err := s.placementSegmentPresentForDecode(segment, md, msg, ctx)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if !read {
+				continue
+			}
+			wirePlan, err := compilePlacementSegment(segment)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if dec.cursor+wirePlan.octets > len(data) {
+				return &Error{Code: ErrTruncated, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: dec.cursor,
+					Message: fmt.Sprintf("Placement segment %d needs %d octets but only %d remain", segment.number, wirePlan.octets, len(data)-dec.cursor)}
+			}
+			if err := s.decodePlacementSegment(wirePlan, md, msg, data[dec.cursor:dec.cursor+wirePlan.octets], ctx); err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			dec.cursor += wirePlan.octets
+			dec.noteBitEnd(dec.cursor * 8)
+		}
+	}
+	return nil
+}
+
+func (s *Schema) placementSegmentPresentForDecode(segment placementSegmentPlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) (bool, error) {
+	present := false
+	ambiguous := false
+	for _, field := range segment.fields {
+		if field.Condition != nil && field.Condition.Condition != nil {
+			applies, satisfied, err := s.evaluateConditionForOperation(field, msg, ctx, true)
+			if err != nil {
+				return false, annotate(err, func(e *Error) {
+					e.Field = string(field.Desc.Name())
+					e.MessageTy = string(md.FullName())
+				})
+			}
+			if applies {
+				if satisfied {
+					present = true
+				}
+				continue
+			}
+		}
+		if field.Meta.Presence == presenceMandatory {
+			present = true
+		} else {
+			ambiguous = true
+		}
+	}
+	if !present && ambiguous {
+		return false, &Error{Code: ErrUnsupportedRule, MessageTy: string(md.FullName()), Offset: -1,
+			Message: fmt.Sprintf("Placement segment %d has optional fields but no machine-readable presence condition", segment.number)}
+	}
+	return present, nil
 }
 
 func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, data []byte, ctx *evalContext) error {
