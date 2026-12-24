@@ -87,7 +87,11 @@ jobs:
             --output "$descriptor"
           echo "1824f0003933e2bfbd4c8eefa2ba654e0b75842c70393d4a33ebb4e568da2a9a  $descriptor" | sha256sum --check
           echo "NAS_PLACEMENT_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
-          NAS_PLACEMENT_DESCRIPTOR="$descriptor" go test -count=1 -v -run '^TestPlacement(QoSRuleMinimalReproduction|QoSRuleElementLayoutRoundTrip|QoSFullPDURealVector|FormalRegistryInventory)
+          NAS_PLACEMENT_DESCRIPTOR="$descriptor" go test -count=1 -v -run TestPlacement . | tee "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSRuleMinimalReproduction ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSRuleElementLayoutRoundTrip ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSFullPDURealVector ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementFormalRegistryInventory ' "$RUNNER_TEMP/placement.log"
       - name: Require formal descriptor tests to pass without skips
         run: |
           set -euo pipefail
