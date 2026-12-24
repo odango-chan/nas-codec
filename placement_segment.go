@@ -193,6 +193,36 @@ func placementFieldSet(plans []*placementPlan) map[protoreflect.Name]bool {
 	return fields
 }
 
+func layoutStepsContainPlacementAnchor(steps []LayoutStep, plan *placementPlan) bool {
+	for _, step := range steps {
+		switch step.Kind {
+		case layoutStepField, layoutStepLengthField:
+			if plan.anchorField != nil && step.Field == string(plan.anchorField.Desc.Name()) {
+				return true
+			}
+		case layoutStepOneofVariant:
+			if plan.anchorOneof != nil && step.Field == string(plan.anchorOneof.Name()) {
+				return true
+			}
+		case layoutStepConditionalBlock:
+			if layoutStepsContainPlacementAnchor(step.Steps, plan) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (s *Schema) validatePlacementLayoutAnchors(md protoreflect.MessageDescriptor, steps []LayoutStep) error {
+	for _, plan := range s.placementPlansForMessage(md) {
+		if !layoutStepsContainPlacementAnchor(steps, plan) {
+			return &Error{Code: ErrInvalidDescriptor, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: -1,
+				Message: "Placement anchor is not present in the message Element Layout"}
+		}
+	}
+	return nil
+}
+
 func (s *Schema) hasPlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string) bool {
 	for _, plan := range s.placementPlansForMessage(md) {
 		if (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
