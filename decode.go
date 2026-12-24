@@ -1240,7 +1240,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "layout field step without bit coordinates is not implemented"}
 			}
-			octet := int(*f.Meta.BitOctet)
+			octet := int(*f.Meta.BitOctet) + d.baseOctet
 			msb := 8
 			if f.Meta.BitMSB != nil {
 				msb = int(*f.Meta.BitMSB)
