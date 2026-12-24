@@ -135,6 +135,42 @@ func compileFixedPlacementSegment(segment placementSegmentPlan) (*placementSegme
 
 func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
 	plan := &placementSegmentWirePlan{}
+	occupied := make(map[int]bool)
+	maxEnd := 0
+	sawSequentialField := false
+	for _, field := range segment.fields {
+		if field == nil {
+			continue
+		}
+		if field.Meta.BitOctet == nil || field.Meta.BitWidth == nil {
+			sawSequentialField = true
+			continue
+		}
+		if sawSequentialField {
+			return nil, newError(ErrUnsupportedRule, "placement segment %d has bit-positioned field %s after a sequential field; mixed ordering is ambiguous",
+				segment.number, field.Desc.FullName())
+		}
+		msb := 8
+		if field.Meta.BitMSB != nil {
+			msb = int(*field.Meta.BitMSB)
+		}
+		start := bitOffset(int(*field.Meta.BitOctet), msb)
+		end := start + int(*field.Meta.BitWidth)
+		for bit := start; bit < end; bit++ {
+			if occupied[bit] {
+				return nil, newError(ErrInvalidDescriptor, "placement segment %d fields overlap at relative bit %d", segment.number, bit)
+			}
+			occupied[bit] = true
+		}
+		if end > maxEnd {
+			maxEnd = end
+		}
+	}
+	for bit := 0; bit < maxEnd; bit++ {
+		if !occupied[bit] {
+			return nil, newError(ErrInvalidDescriptor, "placement segment %d leaves relative bit %d without a declared field", segment.number, bit)
+		}
+	}
 	for i, field := range segment.fields {
 		if field == nil {
 			return nil, newError(ErrInvalidDescriptor, "placement segment %d contains a nil field", segment.number)
