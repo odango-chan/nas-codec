@@ -658,7 +658,12 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			if err := s.decodeValueOneof(group, md, msg, data, dec, ctx); err != nil {
 				return err
 			}
-			if err := s.decodePlacementAfterAnchor(md, "", string(oneof.Name()), msg, data, dec, ctx); err != nil {
+			selected := msg.WhichOneof(oneof)
+			fieldAnchor := ""
+			if selected != nil {
+				fieldAnchor = string(selected.Name())
+			}
+			if err := s.decodePlacementAfterAnchor(md, fieldAnchor, string(oneof.Name()), msg, data, dec, ctx); err != nil {
 				return err
 			}
 			continue
