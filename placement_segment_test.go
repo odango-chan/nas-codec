@@ -318,6 +318,48 @@ func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
 	}
 }
 
+func TestPlacementSequentialSegmentRejectsUnframedBytesSymmetrically(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	payload := placementSegmentField(t, fields, "payload")
+	payload.Meta.Presence = presenceMandatory
+	payload.Meta.VariablePosition = true
+	payload.Meta.PlacementRuleID = "R-TEST-UNFRAMED-PLACEMENT"
+	payload.Delegation = nil
+	rule := &Rule{
+		ID:   "R-TEST-UNFRAMED-PLACEMENT",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "mode",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: string(md.FullName()), Field: "payload"}},
+			}},
+		},
+	}
+	payload.Placement = rule
+	plan, err := schema.buildPlacementPlan(md, fields, rule)
+	if err != nil {
+		t.Fatalf("build unframed bytes Placement plan: %v", err)
+	}
+	schema.placementPlans = map[placementPlanKey]*placementPlan{
+		{message: md.FullName(), ruleID: rule.ID}: plan,
+	}
+	source := dynamicpb.NewMessage(md)
+	source.Set(payload.Desc, protoreflect.ValueOfBytes([]byte{0x12, 0x34}))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	enc := &layoutEncoder{}
+	if err := schema.encodePlacementAfterAnchor(md, "mode", "", source, ctx, enc); err == nil {
+		t.Fatal("encoder accepted an unframed bytes Placement field before the parent boundary")
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	dec := &valueDecoder{}
+	if err := schema.decodePlacementAfterAnchor(md, "mode", "", decoded, []byte{0x12, 0x34}, dec, ctx); err == nil {
+		t.Fatal("decoder accepted an unframed bytes Placement field before the parent boundary")
+	}
+}
+
 func TestPlacementSequentialSegmentRoundTripCountedRepeatedField(t *testing.T) {
 	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaItemsValue")
 	items := placementSegmentField(t, fields, "items")
