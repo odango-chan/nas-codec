@@ -29,39 +29,39 @@ func TestValidatePlacementRuleShape(t *testing.T) {
 		mutate func(*Rule)
 	}{
 		{
-			name: "unknown kind",
+			name:   "unknown kind",
 			mutate: func(r *Rule) { r.Placement.Kind = 99 },
 		},
 		{
-			name: "missing anchor",
+			name:   "missing anchor",
 			mutate: func(r *Rule) { r.Placement.AfterBlock = "" },
 		},
 		{
-			name: "no segments",
+			name:   "no segments",
 			mutate: func(r *Rule) { r.Placement.Segments = nil },
 		},
 		{
-			name: "zero segment index",
+			name:   "zero segment index",
 			mutate: func(r *Rule) { r.Placement.Segments[0].Segment = 0 },
 		},
 		{
-			name: "non increasing segment index",
+			name:   "non increasing segment index",
 			mutate: func(r *Rule) { r.Placement.Segments[1].Segment = 1 },
 		},
 		{
-			name: "first segment shares previous",
+			name:   "first segment shares previous",
 			mutate: func(r *Rule) { r.Placement.Segments[0].SharesOctetWithPrevious = true },
 		},
 		{
-			name: "empty segment",
+			name:   "empty segment",
 			mutate: func(r *Rule) { r.Placement.Segments[0].Fields = nil },
 		},
 		{
-			name: "field name missing",
+			name:   "field name missing",
 			mutate: func(r *Rule) { r.Placement.Segments[0].Fields[0].Field = "" },
 		},
 		{
-			name: "duplicate field reference",
+			name:   "duplicate field reference",
 			mutate: func(r *Rule) { r.Placement.Segments[1].Fields[0] = r.Placement.Segments[0].Fields[0] },
 		},
 	}
