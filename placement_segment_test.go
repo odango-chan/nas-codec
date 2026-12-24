@@ -1,0 +1,135 @@
+package nascodec
+
+import (
+	"bytes"
+	"testing"
+
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/dynamicpb"
+)
+
+func placementSegmentFixture(t *testing.T, messageName string) (*Schema, protoreflect.MessageDescriptor, []*Field) {
+	t.Helper()
+	schema := loadFixture(t)
+	md, err := schema.resolveMessage(messageName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields, err := schema.fieldPlan(md)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return schema, md, fields
+}
+
+func placementSegmentField(t *testing.T, fields []*Field, name protoreflect.Name) *Field {
+	t.Helper()
+	for _, field := range fields {
+		if field.Desc.Name() == name {
+			return field
+		}
+	}
+	t.Fatalf("field %q not found", name)
+	return nil
+}
+
+func TestPlacementSegmentRoundTripSharedOctetFields(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	segment, err := compilePlacementSegment(placementSegmentPlan{
+		number: 1,
+		fields: []*Field{
+			placementSegmentField(t, fields, "mode"),
+			placementSegmentField(t, fields, "flag"),
+			placementSegmentField(t, fields, "level"),
+		},
+	})
+	if err != nil {
+		t.Fatalf("compile Placement segment: %v", err)
+	}
+	if segment.octets != 1 {
+		t.Fatalf("segment width = %d octets, want 1", segment.octets)
+	}
+
+	source := dynamicpb.NewMessage(md)
+	source.Set(md.Fields().ByName("mode"), protoreflect.ValueOfUint32(10))
+	source.Set(md.Fields().ByName("flag"), protoreflect.ValueOfBool(true))
+	source.Set(md.Fields().ByName("level"), protoreflect.ValueOfUint32(2))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	ctx.pushScope(source)
+	wire, err := schema.encodePlacementSegment(segment, md, source, ctx)
+	ctx.popScope()
+	if err != nil {
+		t.Fatalf("encode Placement segment: %v", err)
+	}
+	if !bytes.Equal(wire, []byte{0xac}) {
+		t.Fatalf("encoded segment = % X, want AC", wire)
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	decodeCtx := &evalContext{schema: schema, context: map[string]bool{}}
+	decodeCtx.pushScope(decoded)
+	err = schema.decodePlacementSegment(segment, md, decoded, wire, decodeCtx)
+	decodeCtx.popScope()
+	if err != nil {
+		t.Fatalf("decode Placement segment: %v", err)
+	}
+	if got := decoded.Get(md.Fields().ByName("mode")).Uint(); got != 10 {
+		t.Fatalf("decoded mode = %d, want 10", got)
+	}
+	if got := decoded.Get(md.Fields().ByName("flag")).Bool(); !got {
+		t.Fatalf("decoded flag = %v, want true", got)
+	}
+	if got := decoded.Get(md.Fields().ByName("level")).Uint(); got != 2 {
+		t.Fatalf("decoded level = %d, want 2", got)
+	}
+}
+
+func TestPlacementSegmentRoundTripFixedBytes(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaBlobValue")
+	payload := placementSegmentField(t, fields, "payload")
+	octet, msb, width := uint32(1), uint32(8), uint32(16)
+	payload.Meta.BitOctet = &octet
+	payload.Meta.BitMSB = &msb
+	payload.Meta.BitWidth = &width
+	segment, err := compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}})
+	if err != nil {
+		t.Fatalf("compile bytes Placement segment: %v", err)
+	}
+
+	source := dynamicpb.NewMessage(md)
+	source.Set(payload.Desc, protoreflect.ValueOfBytes([]byte{0x12, 0x34}))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	ctx.pushScope(source)
+	wire, err := schema.encodePlacementSegment(segment, md, source, ctx)
+	ctx.popScope()
+	if err != nil {
+		t.Fatalf("encode bytes Placement segment: %v", err)
+	}
+	if !bytes.Equal(wire, []byte{0x12, 0x34}) {
+		t.Fatalf("encoded bytes segment = % X, want 12 34", wire)
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	decodeCtx := &evalContext{schema: schema, context: map[string]bool{}}
+	decodeCtx.pushScope(decoded)
+	err = schema.decodePlacementSegment(segment, md, decoded, wire, decodeCtx)
+	decodeCtx.popScope()
+	if err != nil {
+		t.Fatalf("decode bytes Placement segment: %v", err)
+	}
+	if got := decoded.Get(payload.Desc).Bytes(); !bytes.Equal(got, []byte{0x12, 0x34}) {
+		t.Fatalf("decoded bytes = % X, want 12 34", got)
+	}
+}
+
+func TestCompilePlacementSegmentRejectsOverlappingFields(t *testing.T) {
+	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	mode := placementSegmentField(t, fields, "mode")
+	flag := placementSegmentField(t, fields, "flag")
+	flag.Meta.BitOctet = mode.Meta.BitOctet
+	flag.Meta.BitMSB = mode.Meta.BitMSB
+	flag.Meta.BitWidth = mode.Meta.BitWidth
+	if _, err := compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{mode, flag}}); err == nil {
+		t.Fatal("overlapping Placement segment fields were accepted")
+	}
+}
