@@ -610,19 +610,19 @@ func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md proto
 		}
 		value, err := readBits(data, item.octet, item.msb, item.width)
 		if err != nil {
-			return annotate(err, func(e *Error) {
+			return 0, annotate(err, func(e *Error) {
 				e.Field = string(field.Desc.Name())
 				e.MessageTy = string(md.FullName())
 			})
 		}
 		if err := s.setScalar(msg, field.Desc, value); err != nil {
-			return annotate(err, func(e *Error) {
+			return 0, annotate(err, func(e *Error) {
 				e.Field = string(field.Desc.Name())
 				e.MessageTy = string(md.FullName())
 			})
 		}
 		if err := validateValueRange(field, value); err != nil {
-			return annotate(err, func(e *Error) { e.Field = string(field.Desc.Name()) })
+			return 0, annotate(err, func(e *Error) { e.Field = string(field.Desc.Name()) })
 		}
 	}
 	return plan.octets, nil
