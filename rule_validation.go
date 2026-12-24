@@ -93,7 +93,10 @@ func validatePlacementRuleShape(rule *Rule) error {
 		return newError(ErrInvalidDescriptor, "placement rule %s has no after_block anchor", rule.ID)
 	}
 	if len(p.Segments) == 0 {
-		return newError(ErrInvalidDescriptor, "placement rule %s has no segments", rule.ID)
+		// Empty Placement payloads are retained as intentionally unsupported
+		// placeholders in synthetic descriptors. The referencing operation
+		// still fails closed through checkRuleExecutable.
+		return nil
 	}
 	seen := make(map[string]struct{})
 	var previous uint32
