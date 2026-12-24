@@ -135,7 +135,7 @@ func compileFixedPlacementSegment(segment placementSegmentPlan) (*placementSegme
 
 func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
 	plan := &placementSegmentWirePlan{}
-	for _, field := range segment.fields {
+	for i, field := range segment.fields {
 		if field == nil {
 			return nil, newError(ErrInvalidDescriptor, "placement segment %d contains a nil field", segment.number)
 		}
@@ -146,6 +146,17 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 		if field.Meta.Presence != presenceMandatory && (field.Condition == nil || field.Condition.Condition == nil) {
 			return nil, newError(ErrUnsupportedRule, "placement segment %d optional field %s has no machine-readable presence condition",
 				segment.number, field.Desc.FullName())
+		}
+		hasNamedLength := false
+		for _, previous := range segment.fields[:i] {
+			if previous.LengthDeriv == nil || previous.LengthDeriv.LengthDerivation == nil ||
+				previous.LengthDeriv.LengthDerivation.MeasuredField == nil {
+				continue
+			}
+			if previous.LengthDeriv.LengthDerivation.MeasuredField.Field == string(field.Desc.Name()) {
+				hasNamedLength = true
+				break
+			}
 		}
 		step := LayoutStep{Field: string(field.Desc.Name())}
 		switch {
@@ -167,10 +178,14 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 			}
 			step.Kind = layoutStepRepeatedElement
 			step.ElementLayoutRuleID = layout.ID
-			if field.Count != nil {
+			if field.Count != nil && !s.layoutRuleMayConsumeRemaining(layout, map[string]bool{}) {
 				step.CountRuleID = field.Count.ID
 				step.Termination = layoutTerminationElementCount
 			} else {
+				if !hasNamedLength {
+					return nil, newError(ErrUnsupportedRule, "placement segment %d repeated field %s has no explicit count/fixed-element or named-length boundary",
+						segment.number, field.Desc.FullName())
+				}
 				step.Termination = layoutTerminationContainerEnd
 			}
 		case field.Desc.Kind() == protoreflect.MessageKind:
@@ -182,8 +197,16 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 				return nil, newError(ErrUnsupportedRule, "placement segment %d message field %s has no executable value layout",
 					segment.number, field.Desc.FullName())
 			}
+			if s.layoutRuleMayConsumeRemaining(layout, map[string]bool{}) && !hasNamedLength {
+				return nil, newError(ErrUnsupportedRule, "placement segment %d message field %s has no explicit length boundary",
+					segment.number, field.Desc.FullName())
+			}
 			step.Kind = layoutStepField
 		case field.Desc.Kind() == protoreflect.BytesKind:
+			if !hasNamedLength {
+				return nil, newError(ErrUnsupportedRule, "placement segment %d bytes field %s has no named-length boundary",
+					segment.number, field.Desc.FullName())
+			}
 			step.Kind = layoutStepField
 		case field.Meta.BitOctet != nil && field.Meta.BitWidth != nil:
 			step.Kind = layoutStepField
