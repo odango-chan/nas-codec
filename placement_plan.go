@@ -193,6 +193,14 @@ func (s *Schema) buildPlacementPlan(md protoreflect.MessageDescriptor, fields []
 				field.LengthDeriv.LengthDeriv.MeasuredField == nil {
 				continue
 			}
+			presenceKnown := field.Meta.Presence == presenceMandatory ||
+				(field.Condition != nil && field.Condition.Condition != nil)
+			widthKnown := field.Meta.LengthIndicator != lengthIndicatorNone ||
+				(field.Meta.BitWidth != nil && *field.Meta.BitWidth > 0 && *field.Meta.BitWidth%8 == 0) ||
+				field.LengthDeriv.LengthDeriv.LengthWidthRuleID != ""
+			if !presenceKnown || !widthKnown {
+				continue
+			}
 			target := protoreflect.Name(field.LengthDeriv.LengthDeriv.MeasuredField.Field)
 			if _, belongsToPlan := plan.fields[target]; belongsToPlan {
 				namedLengthTargets[target] = true
