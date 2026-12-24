@@ -185,11 +185,11 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 		}
 		hasNamedLength := false
 		for _, previous := range segment.fields[:i] {
-			if previous.LengthDeriv == nil || previous.LengthDeriv.LengthDerivation == nil ||
-				previous.LengthDeriv.LengthDerivation.MeasuredField == nil {
+			if previous.LengthDeriv == nil || previous.LengthDeriv == nil ||
+				previous.LengthDeriv.MeasuredField == nil {
 				continue
 			}
-			if previous.LengthDeriv.LengthDerivation.MeasuredField.Field == string(field.Desc.Name()) {
+			if previous.LengthDeriv.MeasuredField.Field == string(field.Desc.Name()) {
 				hasNamedLength = true
 				break
 			}
@@ -204,7 +204,7 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 				step.LengthWidth = int32(*field.Meta.BitWidth / 8)
 			}
 			if step.LengthWidth == lengthIndicatorNone &&
-				(field.LengthDeriv.LengthDerivation == nil || field.LengthDeriv.LengthDerivation.LengthWidthRuleID == "") {
+				(field.LengthDeriv == nil || field.LengthDeriv.LengthWidthRuleID == "") {
 				return nil, newError(ErrUnsupportedRule, "placement segment %d length field %s has no declared length width",
 					segment.number, field.Desc.FullName())
 			}
@@ -267,22 +267,6 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
 	if plan == nil || !plan.fixed || plan.octets == 0 {
 		return nil, newError(ErrInvalidDescriptor, "placement segment has no fixed-width wire plan")
-	}
-	e := &layoutEncoder{}
-		ended, err := s.encodeLayoutStepsMode(plan.steps, md, msg, e, ctx, false, true)
-		if err != nil {
-			return nil, err
-		}
-		if !ended {
-			return nil, newError(ErrInvalidDescriptor, "Placement segment layout has no end step")
-		}
-		if err := s.finalizeLayoutLengths(e, md); err != nil {
-			return nil, err
-		}
-		return e.finish(e.maxOctet(), md)
-	}
-	if plan.octets == 0 {
-		return nil, newError(ErrInvalidDescriptor, "placement segment has no fixed wire width")
 	}
 	e := &layoutEncoder{}
 	for _, item := range plan.fields {
