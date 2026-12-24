@@ -219,10 +219,13 @@ func TestValueFieldsEncodeDecodePlacementAfterOneofAnchor(t *testing.T) {
 		{message: md.FullName(), ruleID: rule.ID}: plan,
 	}
 
+	numberField := md.Fields().ByName("number_payload")
+	blobField := placementSegmentField(t, fields, "blob_payload")
+	blobField.Meta.EncodingOrder = numberField.Meta.EncodingOrder
+
 	source := dynamicpb.NewMessage(md)
 	source.Set(md.Fields().ByName("variant_kind"), protoreflect.ValueOfUint32(1))
 	source.Set(trailer.Desc, protoreflect.ValueOfUint32(0x33))
-	numberField := md.Fields().ByName("number_payload")
 	numberPayload := source.Mutable(numberField).Message()
 	numberPayload.Set(numberPayload.Descriptor().Fields().ByName("number"), protoreflect.ValueOfUint32(0x55))
 	ctx := &evalContext{schema: schema, context: map[string]bool{}}
