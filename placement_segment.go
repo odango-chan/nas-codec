@@ -365,12 +365,50 @@ func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md proto
 func (s *Schema) placementPlansForMessage(md protoreflect.MessageDescriptor) []*placementPlan {
 	plans := make([]*placementPlan, 0)
 	for key, plan := range s.placementPlans {
-		if key.message == md.FullName() {
+		if key.message == md.FullName() && !s.placementCoveredBySequentialLayout(plan) {
 			plans = append(plans, plan)
 		}
 	}
 	sort.Slice(plans, func(i, j int) bool { return plans[i].rule.ID < plans[j].rule.ID })
 	return plans
+}
+
+// placementCoveredBySequentialLayout recognizes a complete, explicitly
+// length-delimited trailer already represented by the message layout.
+func (s *Schema) placementCoveredBySequentialLayout(plan *placementPlan) bool {
+	if plan.anchorField == nil {
+		return false
+	}
+	for _, rule := range s.rules {
+		if rule.ElementLayout == nil || rule.ElementLayout.ElementMessage != string(plan.message.FullName()) {
+			continue
+		}
+		steps := rule.ElementLayout.Steps
+		for i, step := range steps {
+			if step.Field != string(plan.anchorField.Desc.Name()) || step.LengthFromField == "" {
+				continue
+			}
+			j := i + 1
+			valid := true
+			for _, segment := range plan.segments {
+				if segment.sharesOctetWithPrevious || len(segment.fields) != 1 || j >= len(steps) {
+					valid = false
+					break
+				}
+				field := segment.fields[0]
+				next := steps[j]
+				if next.Field != string(field.Desc.Name()) || (next.Kind != layoutStepLengthField && (next.Kind != layoutStepField || next.LengthFromField == "")) {
+					valid = false
+					break
+				}
+				j++
+			}
+			if valid && j < len(steps) && steps[j].Kind == layoutStepEnd {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func placementFieldSet(plans []*placementPlan) map[protoreflect.Name]bool {
