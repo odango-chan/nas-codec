@@ -119,6 +119,7 @@ func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md proto
 	e := &layoutEncoder{}
 	for _, item := range plan.fields {
 		field := item.field
+		required := field.Meta.Presence == presenceMandatory
 		if field.Condition != nil && field.Condition.Condition != nil {
 			applies, satisfied, err := s.evaluateConditionForOperation(field, msg, ctx, false)
 			if err != nil {
@@ -127,12 +128,13 @@ func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md proto
 					e.MessageTy = string(md.FullName())
 				})
 			}
-			if applies && !satisfied {
+			if !applies || !satisfied {
 				continue
 			}
+			required = true
 		}
 		if !fieldIsPresent(msg, field.Desc) {
-			if field.Meta.Presence == presenceMandatory || (field.Condition != nil && field.Condition.Condition != nil) {
+			if required {
 				return nil, &Error{Code: ErrMissingMandatory, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: -1,
 					Message: "required Placement segment field is absent"}
 			}
@@ -216,7 +218,6 @@ func (s *Schema) encodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 func (s *Schema) placementSegmentPresentForEncode(segment placementSegmentPlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) (bool, error) {
 	present := false
 	for _, field := range segment.fields {
-		active := true
 		required := field.Meta.Presence == presenceMandatory
 		if field.Condition != nil && field.Condition.Condition != nil {
 			applies, satisfied, err := s.evaluateConditionForOperation(field, msg, ctx, false)
@@ -226,13 +227,10 @@ func (s *Schema) placementSegmentPresentForEncode(segment placementSegmentPlan, 
 					e.MessageTy = string(md.FullName())
 				})
 			}
-			if applies {
-				active = satisfied
-				required = satisfied
+			if !applies || !satisfied {
+				continue
 			}
-		}
-		if !active {
-			continue
+			required = true
 		}
 		if required || fieldIsPresent(msg, field.Desc) {
 			present = true
@@ -286,12 +284,11 @@ func (s *Schema) placementSegmentPresentForDecode(segment placementSegmentPlan, 
 					e.MessageTy = string(md.FullName())
 				})
 			}
-			if applies {
-				if satisfied {
-					present = true
-				}
+			if !applies || !satisfied {
 				continue
 			}
+			present = true
+			continue
 		}
 		if field.Meta.Presence == presenceMandatory {
 			present = true
@@ -324,7 +321,7 @@ func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md proto
 					e.MessageTy = string(md.FullName())
 				})
 			}
-			if applies && !satisfied {
+			if !applies || !satisfied {
 				continue
 			}
 		}
