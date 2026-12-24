@@ -189,7 +189,7 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 				previous.LengthDeriv.LengthDeriv.MeasuredField == nil {
 				continue
 			}
-			if previous.LengthDeriv.MeasuredField.Field == string(field.Desc.Name()) {
+			if previous.LengthDeriv.LengthDeriv.MeasuredField.Field == string(field.Desc.Name()) {
 				hasNamedLength = true
 				break
 			}
