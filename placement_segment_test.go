@@ -38,7 +38,7 @@ func TestPlacementSegmentRoundTripSharedOctetFields(t *testing.T) {
 	level := placementSegmentField(t, fields, "level")
 	threeBits := uint32(3)
 	level.Meta.BitWidth = &threeBits
-	segment, err := compilePlacementSegment(placementSegmentPlan{
+	segment, err := schema.compilePlacementSegment(placementSegmentPlan{
 		number: 1,
 		fields: []*Field{
 			placementSegmentField(t, fields, "mode"),
@@ -95,7 +95,7 @@ func TestPlacementSegmentRoundTripFixedBytes(t *testing.T) {
 	payload.Meta.BitMSB = &msb
 	payload.Meta.BitWidth = &width
 	payload.Delegation = nil
-	segment, err := compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}})
+	segment, err := schema.schema.compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}})
 	if err != nil {
 		t.Fatalf("compile bytes Placement segment: %v", err)
 	}
@@ -429,7 +429,7 @@ func TestCompilePlacementSegmentRejectsOptionalFieldWithoutCondition(t *testing.
 	payload.Meta.BitWidth = &width
 	payload.Meta.Presence = presenceOptional
 	payload.Condition = nil
-	if _, err := compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}}); err == nil {
+	if _, err := schema.schema.compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}}); err == nil {
 		t.Fatal("optional Placement field without a machine-readable presence condition was accepted")
 	} else if !IsCode(err, ErrUnsupportedRule) {
 		t.Fatalf("optional Placement field error = %v, want UNSUPPORTED_RULE", err)
@@ -466,7 +466,7 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 			t.Logf("Placement %s has no message-level Element Layout; value-path anchor validation applies", plan.rule.ID)
 		}
 		for _, segment := range plan.segments {
-			if _, err := compilePlacementSegment(segment); err != nil {
+			if _, err := schema.compilePlacementSegment(segment); err != nil {
 				unsupportedSegments++
 				t.Logf("Placement %s segment %d remains fail-closed: %v", plan.rule.ID, segment.number, err)
 				for _, field := range segment.fields {
@@ -501,7 +501,7 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
-	_, err := compilePlacementSegment(placementSegmentPlan{
+	_, err := schema.compilePlacementSegment(placementSegmentPlan{
 		number:                  2,
 		sharesOctetWithPrevious: true,
 		fields:                  []*Field{mode},
@@ -526,7 +526,7 @@ func TestPlacementSegmentDecodeRejectsAmbiguousOptionalPresence(t *testing.T) {
 
 func TestCompilePlacementSegmentRejectsUndeclaredBitGaps(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
-	_, err := compilePlacementSegment(placementSegmentPlan{
+	_, err := schema.compilePlacementSegment(placementSegmentPlan{
 		number: 1,
 		fields: []*Field{
 			placementSegmentField(t, fields, "mode"),
@@ -546,7 +546,7 @@ func TestCompilePlacementSegmentRejectsOverlappingFields(t *testing.T) {
 	flag.Meta.BitOctet = mode.Meta.BitOctet
 	flag.Meta.BitMSB = mode.Meta.BitMSB
 	flag.Meta.BitWidth = mode.Meta.BitWidth
-	if _, err := compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{mode, flag}}); err == nil {
+	if _, err := schema.compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{mode, flag}}); err == nil {
 		t.Fatal("overlapping Placement segment fields were accepted")
 	}
 }
