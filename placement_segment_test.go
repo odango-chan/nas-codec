@@ -201,6 +201,21 @@ func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 	}
 }
 
+func TestCompilePlacementSegmentRejectsUndeclaredBitGaps(t *testing.T) {
+	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	_, err := compilePlacementSegment(placementSegmentPlan{
+		number: 1,
+		fields: []*Field{
+			placementSegmentField(t, fields, "mode"),
+			placementSegmentField(t, fields, "flag"),
+			placementSegmentField(t, fields, "level"),
+		},
+	})
+	if err == nil {
+		t.Fatal("Placement segment with undeclared spare bit was accepted")
+	}
+}
+
 func TestCompilePlacementSegmentRejectsOverlappingFields(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
