@@ -229,19 +229,10 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 }
 
 func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
-	if plan == nil {
-		return nil, newError(ErrInvalidDescriptor, "placement segment has no compiled wire plan")
+	if plan == nil || !plan.fixed || plan.octets == 0 {
+		return nil, newError(ErrInvalidDescriptor, "placement segment has no fixed-width wire plan")
 	}
-	if !plan.fixed {
-		if ctx.layoutDepth >= maxLayoutRecursionDepth {
-			return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
-				Message: fmt.Sprintf("nested element layout depth exceeds the supported limit of %d", maxLayoutRecursionDepth)}
-		}
-		ctx.pushScope(msg)
-		defer ctx.popScope()
-		ctx.layoutDepth++
-		defer func() { ctx.layoutDepth-- }()
-		e := &layoutEncoder{}
+	e := &layoutEncoder{}
 		ended, err := s.encodeLayoutStepsMode(plan.steps, md, msg, e, ctx, false, true)
 		if err != nil {
 			return nil, err
@@ -630,44 +621,8 @@ func (s *Schema) placementSegmentPresentForDecode(segment placementSegmentPlan, 
 }
 
 func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, data []byte, ctx *evalContext) (int, error) {
-	if plan == nil {
-		return 0, newError(ErrInvalidDescriptor, "placement segment has no compiled wire plan")
-	}
-	if !plan.fixed {
-		if ctx.layoutDepth >= maxLayoutRecursionDepth {
-			return 0, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
-				Message: fmt.Sprintf("nested element layout depth exceeds the supported limit of %d", maxLayoutRecursionDepth)}
-		}
-		ctx.pushScope(msg)
-		defer ctx.popScope()
-		ctx.layoutDepth++
-		defer func() { ctx.layoutDepth-- }()
-		d := &layoutDecoder{data: data, limit: len(data), pendingOneofDiscriminators: map[string]uint64{}}
-		if err := s.decodeLayoutStepsMode(plan.steps, md, msg, d, ctx, false, true); err != nil {
-			return 0, err
-		}
-		consumed := d.consumed()
-		if consumed > len(data) || consumed > d.limit {
-			return 0, &Error{Code: ErrInvalidLength, Offset: consumed, MessageTy: string(md.FullName()),
-				Message: "Placement segment consumed beyond its available boundary"}
-		}
-		for _, end := range d.declaredEnds {
-			if end != consumed {
-				return 0, &Error{Code: ErrInvalidLength, Offset: consumed, MessageTy: string(md.FullName()),
-					Message: fmt.Sprintf("Placement segment length requires end at octet %d, decoded %d", end, consumed)}
-			}
-		}
-		for field := range d.namedLengths {
-			return 0, &Error{Code: ErrInvalidLength, Offset: consumed, MessageTy: string(md.FullName()), Field: field,
-				Message: "Placement segment length measures a field that was not decoded"}
-		}
-		if err := s.validateLayoutCounts(d, md, msg, ctx); err != nil {
-			return 0, err
-		}
-		return consumed, nil
-	}
-	if plan.octets == 0 {
-		return 0, newError(ErrInvalidDescriptor, "placement segment has no fixed wire width")
+	if plan == nil || !plan.fixed || plan.octets == 0 {
+		return 0, newError(ErrInvalidDescriptor, "placement segment has no fixed-width wire plan")
 	}
 	if len(data) < plan.octets {
 		return 0, &Error{Code: ErrTruncated, MessageTy: string(md.FullName()), Offset: len(data),
