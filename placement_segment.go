@@ -25,6 +25,10 @@ type placementSegmentWirePlan struct {
 }
 
 func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
+	if segment.sharesOctetWithPrevious {
+		return nil, newError(ErrUnsupportedRule, "Placement segment %d shares an octet with the previous segment; cross-segment bit composition is not implemented",
+			segment.number)
+	}
 	plan := &placementSegmentWirePlan{}
 	occupied := make(map[int]bool)
 	maxEnd := 0
