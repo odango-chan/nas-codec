@@ -108,8 +108,14 @@ func TestPhase2F2ExplicitPresenceDescriptor(t *testing.T) {
 			semantic++
 		}
 	}
-	if semantic != 258 {
-		t.Fatalf("semantic-only rules = %d, want 258", semantic)
+	if semantic != 260 {
+		t.Fatalf("semantic-only rules = %d, want 260", semantic)
+	}
+	for _, id := range []string{"R-REGREQ-FIVE-GMM-CAPABILITY", "R-REGREQ-UE-SECURITY-CAPABILITY"} {
+		r, ok := schema.Rule(id)
+		if !ok || r.Readiness != readinessSemanticOnly || r.Condition == nil {
+			t.Fatalf("expected retained semantic-only registration condition %s", id)
+		}
 	}
 	r, ok := schema.Rule("R-AUTHFAIL-AUTHENTICATION-FAILURE-PARAMETER")
 	if !ok || r.Readiness != readinessSemanticOnly || r.Condition == nil {
