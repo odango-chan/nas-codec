@@ -24,6 +24,7 @@ type placementSegmentPlan struct {
 	number                  uint32
 	sharesOctetWithPrevious bool
 	fields                  []*Field
+	namedLengthTargets      map[protoreflect.Name]bool
 }
 
 // buildPlacementPlans resolves descriptor-authored Placement metadata into
@@ -178,6 +179,24 @@ func (s *Schema) buildPlacementPlan(md protoreflect.MessageDescriptor, fields []
 		if _, ok := plan.fields[field.Desc.Name()]; !ok {
 			return nil, newError(ErrInvalidDescriptor, "field %s references placement rule %s but is absent from its segments",
 				field.Desc.FullName(), rule.ID)
+		}
+	}
+	namedLengthTargets := make(map[protoreflect.Name]bool)
+	for i := range plan.segments {
+		segment := &plan.segments[i]
+		segment.namedLengthTargets = make(map[protoreflect.Name]bool, len(namedLengthTargets))
+		for name := range namedLengthTargets {
+			segment.namedLengthTargets[name] = true
+		}
+		for _, field := range segment.fields {
+			if field.LengthDeriv == nil || field.LengthDeriv.LengthDeriv == nil ||
+				field.LengthDeriv.LengthDeriv.MeasuredField == nil {
+				continue
+			}
+			target := protoreflect.Name(field.LengthDeriv.LengthDeriv.MeasuredField.Field)
+			if _, belongsToPlan := plan.fields[target]; belongsToPlan {
+				namedLengthTargets[target] = true
+			}
 		}
 	}
 	if len(plan.fields) == 0 {
