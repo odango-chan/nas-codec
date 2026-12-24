@@ -78,6 +78,122 @@ jobs:
           echo "9cd48e67cc3eeab6c0049aefefcec541a83a530bce424ea1174ead888c676ff5  $descriptor" | sha256sum --check
           echo "NAS_CODEC_FULL_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
           echo "CA_NAS_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
+      - name: Verify QoS placement on ca-schemas PR 52 separately from R1
+        run: |
+          set -euo pipefail
+          descriptor="$RUNNER_TEMP/placement.pb"
+          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/e35e7d2258fd9f9204b08cc8eb206a68af5c6e01/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            --output "$descriptor"
+          echo "1824f0003933e2bfbd4c8eefa2ba654e0b75842c70393d4a33ebb4e568da2a9a  $descriptor" | sha256sum --check
+          echo "NAS_PLACEMENT_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
+          NAS_PLACEMENT_DESCRIPTOR="$descriptor" go test -count=1 -v -run '^TestPlacement(QoSRuleMinimalReproduction|FormalRegistryInventory) descriptor tests to pass without skips
+        run: |
+          set -euo pipefail
+          required=(
+            TestFullDescriptorLoadFromEnvironment
+            TestFullDescriptorAuthenticationRequestSpotCheck
+            TestPhase2BFullDescriptorLoad
+            TestPhase2CRealVectors
+            TestPhase2D1FormalDescriptorFacts
+            TestPhase2D1RealVectors
+            TestPhase2D2AFormalConditionalBlockBindings
+            TestPhase2D2AFormalDescriptorConsistencyFacts
+            TestPhase2D2AFormalMutualExclusionLiveInstances
+            TestPhase2D2AFormalSequencePairing
+            TestPhase2D2BFormalConditionalBlockWire
+            TestPhase2D2BFormalConditionalBlockInventory
+            TestPhase2D3AFormalMessageFieldLayouts
+            TestPhase2D3AFormalPayloadContainerEventNotification
+            TestPhase2D3BFormalBytesLayouts
+            TestPhase2D3CFormalSnssaiTimeValidityWindow
+            TestPhase2D3CFormalPayloadContainerMultiplePayloads
+            TestPhase2D3CFormalPayloadContainerMultiplePayloadsZeroOptionalIE
+            TestPhase2D3CFormalExtCagAdditionalInfo
+            TestPhase2D3CFormalSequentialPortRangeCount
+            TestPhase2D3CFormalNon3gppDeviceIPv4PublicWire
+            TestPhase2D3EFormalPacketFilterComponentDiscriminatorOctet
+            TestPhase2D3EFormalSorContainerConditionalOneofs
+            TestPhase2D3EFormalSuciImsiBytesOneof
+            TestPhase2D3EFormalTaiListPartialOneof
+            TestPhase2D3EFormalZeroValuedSiblingDiscriminator
+            TestPhase2D3EFormalAncestorDiscriminatorSource
+            TestPhase2D3EFormalIpv6ConnectionAddressAndPrefix
+            TestPhase2D3FFormalIpv4v6ConnectionLayout
+            TestPhase2D3GFormalNon3gppConnectionBranchesPublicWire
+            TestPhase2D3GFormalNon3gppMultiDevicePublicWire
+            TestPhase2D4ServiceLevelValueMessages
+            TestPhase2D4RemoteUeValueMessageFields
+            TestPhase2D4MobileIdentityValueOneof
+            TestPhase2D4PublicServiceLevelValues
+            TestPhase2D4RemoteUeProtocolLayout
+            TestPhase2D4ValuePlanLengthFields
+            TestPhase2D4PublicRemoteUeReport
+            TestPhase2D4ConditionalBitFieldPresence
+            TestPhase2D4TruncatedLengthField
+            TestPhase2D4PublicRemoteUeReportPrukHplmn
+            TestPhase2D5SyntheticAlternateIEI
+            TestPhase2D5SyntheticAlternateIEILoadChecks
+            TestPhase2D5AlternateRuleMetadataValidation
+            TestPhase2D5RegistrationRejectAlternateIEI
+            TestPhase2D5MappedEPSAlternateIEI
+            TestPhase2D5ServiceRejectAlternateIEI
+            TestPhase2D5DeregistrationRequestAlternateIEI
+            TestPhase2D6ServiceLevelAaPendingIndication
+            TestPhase2D6ServiceLevelAaPendingIndicationFalse
+            TestPhase2D6ServiceLevelAaMultiplePendingIndications
+            TestPhase2D6ServiceLevelAaMalformedSharedOctet
+            TestPhase2D6UnsupportedSharedShapeFailsClosed
+            TestPhase2D6ServiceLevelAaLengthPresence
+            TestRegistrationRequestCapabilityScope
+            TestRegistrationRequestSecurityCapabilitySpareLength
+            TestCIoTSharedDiscriminator
+            TestPhase2F2ExplicitPresenceDescriptor
+            TestPhase2F2OptionalScalarPresenceStates
+            TestPhase2F2FiveGsMobileIdentityZeroWire
+            TestPhase2F2FiveGsMobileIdentityConditionalPresence
+            TestPhase2F2IdentityResponseZeroFieldsDecodeEncode
+            TestPhase2F2IdentityResponseMissingMandatoryStillRejected
+          )
+          pattern=$(IFS='|'; echo "${required[*]}")
+          log="$RUNNER_TEMP/formal.log"
+          go test -count=1 -v -run "^($pattern)$" . | tee "$log"
+          for test_name in "${required[@]}"; do
+            if ! grep -Fq -- "--- PASS: $test_name (" "$log"; then
+              echo "::error::$test_name did not pass (skipped or missing)"
+              exit 1
+            fi
+          done
+      - name: Test
+        run: go test -count=1 ./...
+      - name: Build standalone Linux replay driver for external NAS samples
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/nas-replay"
+          mkdir -p "$out"
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$out/replay" ./tools/phase2f2/driver
+          cp "$NAS_CODEC_FULL_DESCRIPTOR" "$out/nas_schema.descriptor.pb"
+          cd "$out"
+          sha256sum replay nas_schema.descriptor.pb | tee SHA256SUMS
+      - name: Save replay driver and pinned public descriptor
+        uses: actions/upload-artifact@v4
+        with:
+          name: nas-replay-linux-amd64
+          path: ${{ runner.temp }}/nas-replay/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Race test
+        run: go test -count=1 -race ./...
+      - name: Ensure tracked files were not modified
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            echo "::error::CI modified tracked files; validation workflows must be read-only"
+            exit 1
+          fi
+ . | tee "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSRuleMinimalReproduction ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementFormalRegistryInventory ' "$RUNNER_TEMP/placement.log"
       - name: Require formal descriptor tests to pass without skips
         run: |
           set -euo pipefail
