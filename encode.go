@@ -988,6 +988,10 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 					return false, &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 						Message: "bytes field declares bit_octet without bit_width"}
 				}
+				if !terminal && step.LengthFromField == "" && !e.hasNamedPending(step.Field) {
+					return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+						Message: "unframed bytes field cannot precede another layout block without an explicit length boundary"}
+				}
 				raw := msg.Get(f.Desc).Bytes()
 				if err := s.validatePlainLengthSource(md, msg, step, len(raw)); err != nil {
 					return false, err
