@@ -689,12 +689,6 @@ func (s *Schema) placementTrailerOctetsForDecodeAfterAnchor(md protoreflect.Mess
 			}
 			shadowCtx = &copyCtx
 		}
-		if plan.anchorOneof != nil && fieldAnchor != "" {
-			field := md.Fields().ByName(protoreflect.Name(fieldAnchor))
-			if field == nil || shadow.WhichOneof(plan.anchorOneof) != field {
-				continue
-			}
-		}
 		for segmentIndex, segment := range plan.segments {
 			present, err := s.placementSegmentPresentForDecode(segment, md, shadow, shadowCtx)
 			if err != nil {
