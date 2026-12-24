@@ -868,7 +868,7 @@ func TestPlacementQoSFullPDURealVector(t *testing.T) {
 		t.Fatal("decoded message has no Authorized QoS Rules IE")
 	}
 	authorizedRules := message.Get(authorizedRulesField).Message()
-	rulesField := authorizedRules.Descriptor().Fields().ByName("rules")
+	rulesField := authorizedRules.Descriptor().Fields().ByName("qos_rules")
 	if rulesField == nil {
 		t.Fatal("Authorized QoS Rules wrapper has no rules field")
 	}
