@@ -672,6 +672,23 @@ func (s *Schema) placementTrailerOctetsForDecodeAfterAnchor(md protoreflect.Mess
 			continue
 		}
 		shadow := proto.Clone(msg.Interface()).ProtoReflect()
+		shadowCtx := ctx
+		if ctx != nil {
+			copyCtx := *ctx
+			copyCtx.scopes = append([]messageScope(nil), ctx.scopes...)
+			replaced := false
+			for i := len(copyCtx.scopes) - 1; i >= 0; i-- {
+				if copyCtx.scopes[i].message != nil && copyCtx.scopes[i].message.Descriptor().FullName() == md.FullName() {
+					copyCtx.scopes[i].message = shadow
+					replaced = true
+					break
+				}
+			}
+			if !replaced {
+				copyCtx.pushScope(shadow)
+			}
+			shadowCtx = &copyCtx
+		}
 		if plan.anchorOneof != nil && fieldAnchor != "" {
 			field := md.Fields().ByName(protoreflect.Name(fieldAnchor))
 			if field == nil || shadow.WhichOneof(plan.anchorOneof) != field {
@@ -679,7 +696,7 @@ func (s *Schema) placementTrailerOctetsForDecodeAfterAnchor(md protoreflect.Mess
 			}
 		}
 		for _, segment := range plan.segments {
-			present, err := s.placementSegmentPresentForDecode(segment, md, shadow, ctx)
+			present, err := s.placementSegmentPresentForDecode(segment, md, shadow, shadowCtx)
 			if err != nil {
 				return 0, annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
