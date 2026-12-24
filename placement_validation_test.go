@@ -24,6 +24,14 @@ func TestValidatePlacementRuleShape(t *testing.T) {
 		}
 	})
 
+	t.Run("unsupported placeholder without segments", func(t *testing.T) {
+		rule := validPlacementRule()
+		rule.Placement.Segments = nil
+		if err := validatePlacementRuleShape(rule); err != nil {
+			t.Fatalf("unsupported placeholder rejected during load validation: %v", err)
+		}
+	})
+
 	tests := []struct {
 		name   string
 		mutate func(*Rule)
@@ -35,10 +43,6 @@ func TestValidatePlacementRuleShape(t *testing.T) {
 		{
 			name:   "missing anchor",
 			mutate: func(r *Rule) { r.Placement.AfterBlock = "" },
-		},
-		{
-			name:   "no segments",
-			mutate: func(r *Rule) { r.Placement.Segments = nil },
 		},
 		{
 			name:   "zero segment index",
