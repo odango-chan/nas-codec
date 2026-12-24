@@ -122,6 +122,69 @@ func TestPlacementSegmentRoundTripFixedBytes(t *testing.T) {
 	}
 }
 
+func TestValueFieldsEncodeDecodePlacementAfterFieldAnchor(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	payload := placementSegmentField(t, fields, "payload")
+	octet, msb, width := uint32(1), uint32(8), uint32(8)
+	payload.Meta.BitOctet = &octet
+	payload.Meta.BitMSB = &msb
+	payload.Meta.BitWidth = &width
+	payload.Meta.VariablePosition = true
+	payload.Meta.PlacementRuleID = "R-TEST-FIELD-ANCHOR"
+	rule := &Rule{
+		ID:   "R-TEST-FIELD-ANCHOR",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "mode",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: string(md.FullName()), Field: "payload"}},
+			}},
+		},
+	}
+	payload.Placement = rule
+	plan, err := schema.buildPlacementPlan(md, fields, rule)
+	if err != nil {
+		t.Fatalf("build Placement plan: %v", err)
+	}
+	schema.placementPlans = map[placementPlanKey]*placementPlan{
+		{message: md.FullName(), ruleID: rule.ID}: plan,
+	}
+
+	source := dynamicpb.NewMessage(md)
+	source.Set(md.Fields().ByName("mode"), protoreflect.ValueOfUint32(10))
+	source.Set(md.Fields().ByName("flag"), protoreflect.ValueOfBool(true))
+	source.Set(md.Fields().ByName("level"), protoreflect.ValueOfUint32(2))
+	source.Set(payload.Desc, protoreflect.ValueOfUint32(0x42))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	wire, err := schema.encodeValueFields(md, source, ctx)
+	if err != nil {
+		t.Fatalf("encode value with Placement trailer: %v", err)
+	}
+	if !bytes.Equal(wire, []byte{0xac, 0x42}) {
+		t.Fatalf("encoded value = % X, want AC 42", wire)
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	decodeCtx := &evalContext{schema: schema, context: map[string]bool{}}
+	if err := schema.decodeValueFields(md, decoded, wire, decodeCtx); err != nil {
+		t.Fatalf("decode value with Placement trailer: %v", err)
+	}
+	if got := decoded.Get(payload.Desc).Uint(); got != 0x42 {
+		t.Fatalf("decoded Placement payload = 0x%X, want 0x42", got)
+	}
+	if got := decoded.Get(md.Fields().ByName("mode")).Uint(); got != 10 {
+		t.Fatalf("decoded mode = %d, want 10", got)
+	}
+	if got := decoded.Get(md.Fields().ByName("flag")).Bool(); !got {
+		t.Fatalf("decoded flag = %v, want true", got)
+	}
+	if got := decoded.Get(md.Fields().ByName("level")).Uint(); got != 2 {
+		t.Fatalf("decoded level = %d, want 2", got)
+	}
+}
+
 func TestCompilePlacementSegmentRejectsOverlappingFields(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
