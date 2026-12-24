@@ -499,7 +499,7 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 }
 
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
-	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	schema, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
 	_, err := schema.compilePlacementSegment(placementSegmentPlan{
 		number:                  2,
@@ -525,7 +525,7 @@ func TestPlacementSegmentDecodeRejectsAmbiguousOptionalPresence(t *testing.T) {
 }
 
 func TestCompilePlacementSegmentRejectsUndeclaredBitGaps(t *testing.T) {
-	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	schema, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	_, err := schema.compilePlacementSegment(placementSegmentPlan{
 		number: 1,
 		fields: []*Field{
@@ -540,7 +540,7 @@ func TestCompilePlacementSegmentRejectsUndeclaredBitGaps(t *testing.T) {
 }
 
 func TestCompilePlacementSegmentRejectsOverlappingFields(t *testing.T) {
-	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	schema, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
 	flag := placementSegmentField(t, fields, "flag")
 	flag.Meta.BitOctet = mode.Meta.BitOctet
