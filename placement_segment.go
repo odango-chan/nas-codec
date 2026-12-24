@@ -196,7 +196,7 @@ func placementFieldSet(plans []*placementPlan) map[protoreflect.Name]bool {
 func layoutStepsContainPlacementAnchor(steps []LayoutStep, plan *placementPlan) bool {
 	for _, step := range steps {
 		switch step.Kind {
-		case layoutStepField, layoutStepLengthField:
+		case layoutStepField, layoutStepLengthField, layoutStepRepeatedElement:
 			if plan.anchorField != nil && step.Field == string(plan.anchorField.Desc.Name()) {
 				return true
 			}
