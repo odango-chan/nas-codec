@@ -6,10 +6,10 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-func placementPlanFixture(t *testing.T) (*Schema, protoreflect.MessageDescriptor, []*Field) {
+func placementPlanFixtureFor(t *testing.T, messageName string) (*Schema, protoreflect.MessageDescriptor, []*Field) {
 	t.Helper()
 	schema := loadFixture(t)
-	md, err := schema.resolveMessage("nascodec.test.v1.AlphaMessage")
+	md, err := schema.resolveMessage(messageName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,6 +23,10 @@ func placementPlanFixture(t *testing.T) (*Schema, protoreflect.MessageDescriptor
 		cloned[i] = &copy
 	}
 	return schema, md, cloned
+}
+
+func placementPlanFixture(t *testing.T) (*Schema, protoreflect.MessageDescriptor, []*Field) {
+	return placementPlanFixtureFor(t, "nascodec.test.v1.AlphaMessage")
 }
 
 func findPlacementTestField(t *testing.T, fields []*Field, name protoreflect.Name) *Field {
@@ -71,8 +75,8 @@ func TestBuildPlacementPlanResolvesFieldAnchor(t *testing.T) {
 }
 
 func TestBuildPlacementPlanResolvesOneofAnchor(t *testing.T) {
-	schema, md, fields := placementPlanFixture(t)
-	trailer := findPlacementTestField(t, fields, "alpha_tv")
+	schema, md, fields := placementPlanFixtureFor(t, "nascodec.test.v1.AlphaVariantValue")
+	trailer := findPlacementTestField(t, fields, "variant_length")
 	rule := &Rule{
 		ID:   "R-TEST-ONEOF-PLACEMENT",
 		Kind: ruleKindPlacement,
@@ -81,7 +85,7 @@ func TestBuildPlacementPlanResolvesOneofAnchor(t *testing.T) {
 			AfterBlock: "variant_payload",
 			Segments: []PlacementSegment{{
 				Segment: 1,
-				Fields:  []FieldRef{{Field: "alpha_tv"}},
+				Fields:  []FieldRef{{Field: "variant_length"}},
 			}},
 		},
 	}
