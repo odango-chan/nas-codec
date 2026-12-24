@@ -133,6 +133,9 @@ func (s *Schema) buildPlacementPlan(md protoreflect.MessageDescriptor, fields []
 				return nil, newError(ErrInvalidDescriptor, "placement rule %s field %s is not bound to the same variable-position rule",
 					rule.ID, field.Desc.FullName())
 			}
+			if field.Meta.DecoderOnly {
+				return nil, newError(ErrInvalidDescriptor, "placement rule %s references decoder-only field %s", rule.ID, field.Desc.FullName())
+			}
 			if plan.anchorField == field || (plan.anchorOneof != nil && field.Desc.ContainingOneof() == plan.anchorOneof) {
 				return nil, newError(ErrInvalidDescriptor, "placement rule %s uses trailer field %s inside its own anchor",
 					rule.ID, field.Desc.FullName())
