@@ -272,6 +272,44 @@ func TestElementLayoutEncodeDecodePlacementAfterFieldAnchor(t *testing.T) {
 	}
 }
 
+func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	payload := placementSegmentField(t, fields, "payload")
+	octet, msb, width := uint32(1), uint32(8), uint32(8)
+	payload.Meta.BitOctet = &octet
+	payload.Meta.BitMSB = &msb
+	payload.Meta.BitWidth = &width
+	payload.Meta.VariablePosition = true
+	payload.Meta.PlacementRuleID = "R-TEST-MISSING-LAYOUT-ANCHOR"
+	placement := &Rule{
+		ID:   "R-TEST-MISSING-LAYOUT-ANCHOR",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "mode",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: string(md.FullName()), Field: "payload"}},
+			}},
+		},
+	}
+	payload.Placement = placement
+	plan, err := schema.buildPlacementPlan(md, fields, placement)
+	if err != nil {
+		t.Fatalf("build Placement plan: %v", err)
+	}
+	schema.placementPlans = map[placementPlanKey]*placementPlan{
+		{message: md.FullName(), ruleID: placement.ID}: plan,
+	}
+	err = schema.validatePlacementLayoutAnchors(md, []LayoutStep{
+		{Kind: layoutStepField, Field: "flag"},
+		{Kind: layoutStepEnd},
+	})
+	if err == nil {
+		t.Fatal("Element Layout without the declared Placement anchor was accepted")
+	}
+}
+
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
 	_, _, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
 	mode := placementSegmentField(t, fields, "mode")
