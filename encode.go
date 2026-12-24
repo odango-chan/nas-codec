@@ -1168,7 +1168,10 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			}
 
 		case layoutStepRepeatedElement:
-			if err := s.encodeRepeatedElement(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+			if err := s.encodeRepeatedElement(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, step.Field, "")); err != nil {
+				return false, err
+			}
+			if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
 				return false, err
 			}
 
