@@ -1426,9 +1426,6 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return &Error{Code: ErrUnsupportedRule, Offset: startCursor, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "length measure is not implemented by this engine build"}
 			}
-			if err := s.decodePlacementAfterLayoutAnchor(md, step.Field, "", msg, d, ctx); err != nil {
-				return err
-			}
 
 		case layoutStepOneofVariant:
 			if err := s.decodeOneofVariant(step, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, "", step.Field)); err != nil {
