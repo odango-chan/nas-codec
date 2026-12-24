@@ -318,6 +318,102 @@ func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
 	}
 }
 
+func TestPlacementNamedLengthSpansSequentialSegments(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	lengthField := placementSegmentField(t, fields, "level")
+	payload := placementSegmentField(t, fields, "payload")
+	lengthOctet, msb, width := uint32(1), uint32(8), uint32(8)
+	lengthField.Meta.BitOctet = &lengthOctet
+	lengthField.Meta.BitMSB = &msb
+	lengthField.Meta.BitWidth = &width
+	lengthField.Meta.LengthIndicator = 1
+	lengthField.Meta.Presence = presenceMandatory
+	lengthField.Meta.VariablePosition = true
+	lengthField.Meta.PlacementRuleID = "R-TEST-CROSS-SEGMENT-LENGTH"
+	payloadOctet := uint32(1)
+	payload.Meta.BitOctet = &payloadOctet
+	payload.Meta.BitMSB = &msb
+	payload.Meta.BitWidth = &width
+	payload.Meta.Presence = presenceMandatory
+	payload.Meta.VariablePosition = true
+	payload.Meta.PlacementRuleID = "R-TEST-CROSS-SEGMENT-LENGTH"
+
+	lengthRule := &Rule{
+		ID:   "R-TEST-CROSS-SEGMENT-LENGTH-DERIVATION",
+		Kind: ruleKindLengthDerivation,
+		LengthDeriv: &LengthDerivationRule{
+			LengthField:    FieldRef{Message: string(md.FullName()), Field: "level"},
+			DefaultMeasure: lengthMeasureNamedFieldOctets,
+			MeasuredField:  &FieldRef{Message: string(md.FullName()), Field: "payload"},
+		},
+	}
+	schema.rules[lengthRule.ID] = lengthRule
+	lengthField.LengthDeriv = lengthRule
+	rule := &Rule{
+		ID:   "R-TEST-CROSS-SEGMENT-LENGTH",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "mode",
+			Segments: []PlacementSegment{
+				{Segment: 1, Fields: []FieldRef{{Message: string(md.FullName()), Field: "level"}}},
+				{Segment: 2, Fields: []FieldRef{{Message: string(md.FullName()), Field: "payload"}}},
+			},
+		},
+	}
+	lengthField.Placement = rule
+	payload.Placement = rule
+	plan, err := schema.buildPlacementPlan(md, fields, rule)
+	if err != nil {
+		t.Fatalf("build cross-segment named-length Placement plan: %v", err)
+	}
+	schema.placementPlans = map[placementPlanKey]*placementPlan{
+		{message: md.FullName(), ruleID: rule.ID}: plan,
+	}
+	if !plan.segments[1].namedLengthTargets[protoreflect.Name("payload")] {
+		t.Fatal("later Placement segment did not inherit the earlier named-length dependency")
+	}
+	layout := &Rule{
+		ID:        "R-TEST-CROSS-SEGMENT-PARENT-LAYOUT",
+		Kind:      ruleKindElementLayout,
+		Readiness: readinessExecutable,
+		ElementLayout: &ElementLayoutRule{
+			ElementMessage: string(md.FullName()),
+			Steps: []LayoutStep{
+				{Kind: layoutStepField, Field: "mode"},
+				{Kind: layoutStepEnd},
+			},
+		},
+	}
+	schema.rules[layout.ID] = layout
+	source := dynamicpb.NewMessage(md)
+	source.Set(md.Fields().ByName("mode"), protoreflect.ValueOfUint32(10))
+	source.Set(lengthField.Desc, protoreflect.ValueOfUint32(0))
+	source.Set(payload.Desc, protoreflect.ValueOfUint32(0x42))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	wire, err := schema.encodeLayout(layout, md, source, ctx)
+	if err != nil {
+		t.Fatalf("encode cross-segment named-length Placement: %v", err)
+	}
+	if !bytes.Equal(wire, []byte{0xa0, 0x01, 0x42}) {
+		t.Fatalf("encoded cross-segment Placement = % X, want A0 01 42", wire)
+	}
+	decoded := dynamicpb.NewMessage(md)
+	consumed, err := schema.decodeLayout(layout, md, decoded, wire, ctx)
+	if err != nil {
+		t.Fatalf("decode cross-segment named-length Placement: %v", err)
+	}
+	if consumed != 3 {
+		t.Fatalf("decoded cross-segment Placement consumed %d octets, want 3", consumed)
+	}
+	if got := decoded.Get(lengthField.Desc).Uint(); got != 1 {
+		t.Fatalf("decoded named length = %d, want 1", got)
+	}
+	if got := decoded.Get(payload.Desc).Uint(); got != 0x42 {
+		t.Fatalf("decoded named-length payload = 0x%X, want 0x42", got)
+	}
+}
+
 func TestPlacementSequentialSegmentRejectsUnframedBytesSymmetrically(t *testing.T) {
 	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaForwardValue")
 	payload := placementSegmentField(t, fields, "payload")
