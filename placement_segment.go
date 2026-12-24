@@ -183,7 +183,7 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 			return nil, newError(ErrUnsupportedRule, "placement segment %d optional field %s has no machine-readable presence condition",
 				segment.number, field.Desc.FullName())
 		}
-		hasNamedLength := false
+		hasNamedLength := segment.namedLengthTargets[field.Desc.Name()]
 		for _, previous := range segment.fields[:i] {
 			if previous.LengthDeriv == nil || previous.LengthDeriv.LengthDeriv == nil ||
 				previous.LengthDeriv.LengthDeriv.MeasuredField == nil {
