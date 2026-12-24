@@ -45,6 +45,13 @@ func (s *Schema) buildPlacementPlans() error {
 		md := fields[0].Desc.ContainingMessage()
 		rulesByID := make(map[string]*Rule)
 		for _, field := range fields {
+			if field.Meta.VariablePosition && field.Placement == nil {
+				return newError(ErrInvalidDescriptor, "field %s declares variable_position without a placement rule", field.Desc.FullName())
+			}
+			if !field.Meta.VariablePosition && field.Placement != nil {
+				return newError(ErrInvalidDescriptor, "field %s references placement rule %s without variable_position",
+					field.Desc.FullName(), field.Placement.ID)
+			}
 			if field.Placement == nil {
 				continue
 			}
@@ -126,8 +133,8 @@ func (s *Schema) buildPlacementPlan(md protoreflect.MessageDescriptor, fields []
 				return nil, newError(ErrInvalidDescriptor, "placement rule %s field %s is not bound to the same variable-position rule",
 					rule.ID, field.Desc.FullName())
 			}
-			if plan.anchorField == field {
-				return nil, newError(ErrInvalidDescriptor, "placement rule %s uses trailer field %s as its own anchor",
+			if plan.anchorField == field || (plan.anchorOneof != nil && field.Desc.ContainingOneof() == plan.anchorOneof) {
+				return nil, newError(ErrInvalidDescriptor, "placement rule %s uses trailer field %s inside its own anchor",
 					rule.ID, field.Desc.FullName())
 			}
 			if _, exists := plan.fields[name]; exists {
