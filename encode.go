@@ -1291,6 +1291,11 @@ func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 		return &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
 			Message: fmt.Sprintf("repeated-element termination %d is not implemented", step.Termination)}
 	}
+	bounded := step.LengthFromField != "" || e.hasNamedPending(step.Field)
+	if step.Termination == layoutTerminationContainerEnd && !terminal && !bounded {
+		return &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
+			Message: "container-end repeated list cannot precede another layout block without an explicit length boundary"}
+	}
 	if s.layoutRuleMayConsumeRemaining(layoutRule, map[string]bool{}) {
 		if !terminal || list.Len() > 1 || step.Termination == layoutTerminationNextMarker {
 			return &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
