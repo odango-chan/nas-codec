@@ -49,6 +49,10 @@ func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWir
 			return nil, newError(ErrUnsupportedRule, "placement segment %d field %s requires a derived, delegated, or decoder-only codec",
 				segment.number, field.Desc.FullName())
 		}
+		if field.Meta.Presence != presenceMandatory && (field.Condition == nil || field.Condition.Condition == nil) {
+			return nil, newError(ErrUnsupportedRule, "placement segment %d optional field %s has no machine-readable presence condition",
+				segment.number, field.Desc.FullName())
+		}
 		if *field.Meta.BitOctet == 0 || *field.Meta.BitWidth == 0 {
 			return nil, newError(ErrInvalidDescriptor, "placement segment %d field %s has a zero bit coordinate or width",
 				segment.number, field.Desc.FullName())
