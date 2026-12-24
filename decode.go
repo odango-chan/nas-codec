@@ -628,6 +628,8 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 	if err != nil {
 		return err
 	}
+	placementPlans := s.placementPlansForMessage(md)
+	placementFields := placementFieldSet(placementPlans)
 	if err := s.validateMessageValueOctets(md, len(data)); err != nil {
 		return err
 	}
@@ -641,6 +643,9 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			continue
 		}
 		fd := f.Desc
+		if placementFields[fd.Name()] {
+			continue
+		}
 		if oneof := fd.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
 			if processedOneofs[oneof.FullName()] {
 				continue
@@ -651,6 +656,14 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				return newError(ErrInvalidDescriptor, "value-plan oneof %s has no field group", oneof.FullName())
 			}
 			if err := s.decodeValueOneof(group, md, msg, data, dec, ctx); err != nil {
+				return err
+			}
+			selected := msg.WhichOneof(oneof)
+			fieldAnchor := ""
+			if selected != nil {
+				fieldAnchor = string(selected.Name())
+			}
+			if err := s.decodePlacementAfterAnchor(md, fieldAnchor, string(oneof.Name()), msg, data, dec, ctx); err != nil {
 				return err
 			}
 			continue
@@ -728,10 +741,16 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				}
 			}
 			dec.noteBitEnd(dec.cursor * 8)
+			if err := s.decodePlacementAfterAnchor(md, string(fd.Name()), "", msg, data, dec, ctx); err != nil {
+				return err
+			}
 			continue
 		}
 		if fd.Kind() == protoreflect.MessageKind {
 			if err := s.decodeValueMessageField(f, plan, i, md, msg, data, dec, ctx); err != nil {
+				return err
+			}
+			if err := s.decodePlacementAfterAnchor(md, string(fd.Name()), "", msg, data, dec, ctx); err != nil {
 				return err
 			}
 			continue
@@ -821,6 +840,9 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			if tag := (startBit + n + 7) / 8; tag > dec.cursor {
 				dec.cursor = tag
 			}
+			if err := s.decodePlacementAfterAnchor(md, string(fd.Name()), "", msg, data, dec, ctx); err != nil {
+				return err
+			}
 			continue
 		}
 		v, err := readBits(data, octet, msb, width)
@@ -843,6 +865,9 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				return err
 			}
 			valueLengthChecks = append(valueLengthChecks, check)
+		}
+		if err := s.decodePlacementAfterAnchor(md, string(fd.Name()), "", msg, data, dec, ctx); err != nil {
+			return err
 		}
 	}
 	for _, check := range valueLengthChecks {
@@ -973,6 +998,9 @@ func (s *Schema) decodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 		return 0, &Error{Code: ErrInvalidDescriptor, RuleID: rule.ID, Offset: -1,
 			Message: "element layout declares a different element message"}
 	}
+	if err := s.validatePlacementLayoutAnchors(md, rule.ElementLayout.Steps); err != nil {
+		return 0, err
+	}
 	d := &layoutDecoder{data: data, limit: len(data), pendingOneofDiscriminators: map[string]uint64{}}
 	if err := s.decodeLayoutSteps(rule.ElementLayout.Steps, md, msg, d, ctx, true); err != nil {
 		return 0, err
@@ -1021,6 +1049,7 @@ func (s *Schema) decodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 type layoutDecoder struct {
 	data                       []byte
 	cursor                     int
+	baseOctet                  int
 	maxEnd                     int
 	limit                      int
 	declaredEnds               []int
@@ -1050,6 +1079,14 @@ func (d *layoutDecoder) consumed() int {
 }
 
 func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, tail bool) error {
+	return s.decodeLayoutStepsMode(steps, md, msg, d, ctx, tail, false)
+}
+
+func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, tail, placementSegmentMode bool) error {
+	placementFields := map[protoreflect.Name]bool{}
+	if !placementSegmentMode {
+		placementFields = placementFieldSet(s.placementPlansForMessage(md))
+	}
 	for i, step := range steps {
 		switch step.Kind {
 		case layoutStepEnd:
@@ -1061,6 +1098,11 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				return &Error{Code: ErrInvalidDescriptor, Offset: d.cursor, MessageTy: string(md.FullName()),
 					Message: "layout step references an unknown field " + step.Field}
 			}
+			if placementFields[f.Desc.Name()] {
+				continue
+			}
+			hasPlacement := s.hasPlacementAfterAnchor(md, step.Field, "")
+			terminal := tail && layoutSequenceEndsAtStep(steps, i) && !hasPlacement
 			if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() && f.Condition != nil && f.Condition.Condition != nil {
 				applies, satisfied, err := s.evaluateConditionForOperation(f, msg, ctx, true)
 				if err != nil {
@@ -1071,13 +1113,19 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				}
 			}
 			if f.Desc.IsList() {
-				if err := s.decodeLayoutRepeatedField(step, f, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+				if err := s.decodeLayoutRepeatedField(step, f, md, msg, d, ctx, terminal); err != nil {
+					return err
+				}
+				if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 					return err
 				}
 				continue
 			}
 			if f.Desc.Kind() == protoreflect.MessageKind {
-				if err := s.decodeLayoutMessageField(step, f, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+				if err := s.decodeLayoutMessageField(step, f, md, msg, d, ctx, terminal); err != nil {
+					return err
+				}
+				if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 					return err
 				}
 				continue
@@ -1089,6 +1137,9 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			}
 			if f.Desc.Kind() == protoreflect.BytesKind && f.Meta.BitWidth != nil {
 				if err := s.decodeLayoutFixedBytesField(step, f, md, msg, d); err != nil {
+					return err
+				}
+				if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 					return err
 				}
 				continue
@@ -1122,9 +1173,12 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 						if end := d.cursor * 8; end > d.maxEnd*8 {
 							d.maxEnd = d.cursor
 						}
+						if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
+							return err
+						}
 						continue
 					}
-					if !tail || !layoutStepsEndAfter(steps, i) {
+					if hasPlacement || !tail || !layoutStepsEndAfter(steps, i) {
 						return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
 							Message: "unframed bytes field step is only supported as the final element value"}
 					}
@@ -1133,6 +1187,9 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					d.cursor = d.limit
 					if end := d.cursor * 8; end > d.maxEnd*8 {
 						d.maxEnd = d.cursor
+					}
+					if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
+						return err
 					}
 					continue
 				}
@@ -1175,12 +1232,15 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					if d.cursor > d.maxEnd {
 						d.maxEnd = d.cursor
 					}
+					if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
+						return err
+					}
 					continue
 				}
 				return &Error{Code: ErrUnsupportedRule, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,
 					Message: "layout field step without bit coordinates is not implemented"}
 			}
-			octet := int(*f.Meta.BitOctet)
+			octet := int(*f.Meta.BitOctet) + d.baseOctet
 			msb := 8
 			if f.Meta.BitMSB != nil {
 				msb = int(*f.Meta.BitMSB)
@@ -1224,6 +1284,9 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			}
 			if end := start + width; end > d.maxEnd*8 {
 				d.maxEnd = (end + 7) / 8
+			}
+			if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
+				return err
 			}
 
 		case layoutStepLengthField:
@@ -1373,12 +1436,18 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			}
 
 		case layoutStepOneofVariant:
-			if err := s.decodeOneofVariant(step, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+			if err := s.decodeOneofVariant(step, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, "", step.Field)); err != nil {
+				return err
+			}
+			if err := s.decodePlacementAfterLayoutAnchorMode(md, "", step.Field, msg, d, ctx, placementSegmentMode); err != nil {
 				return err
 			}
 
 		case layoutStepRepeatedElement:
-			if err := s.decodeRepeatedElement(step, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+			if err := s.decodeRepeatedElement(step, md, msg, d, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, step.Field, "")); err != nil {
+				return err
+			}
+			if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 				return err
 			}
 
@@ -1396,7 +1465,7 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			}
 			terminalBlock := tail && layoutSequenceEndsAtStep(steps, i)
 			if ok {
-				if err := s.decodeLayoutSteps(step.Steps, md, msg, d, ctx, terminalBlock); err != nil {
+				if err := s.decodeLayoutStepsMode(step.Steps, md, msg, d, ctx, terminalBlock, placementSegmentMode); err != nil {
 					return err
 				}
 			} else if terminalBlock && d.cursor < d.limit && conditionRuleReferencesBlockTargets(rule, step, md, true) {
@@ -1404,7 +1473,7 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				// block body produces. For a terminal block, any remaining
 				// octets belong to that body: decode it, then require the
 				// condition to hold with the decoded fields in place.
-				if err := s.decodeLayoutSteps(step.Steps, md, msg, d, ctx, true); err != nil {
+				if err := s.decodeLayoutStepsMode(step.Steps, md, msg, d, ctx, true, placementSegmentMode); err != nil {
 					return err
 				}
 				ok, err = s.evaluateRuleForBlock(rule, step, msg, ctx, true)
@@ -1468,6 +1537,9 @@ func (s *Schema) decodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 			return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
 				Message: "a length-delimited repeated list with next-marker termination is not implemented"}
 		}
+	} else if step.Termination == layoutTerminationContainerEnd && !terminal {
+		return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+			Message: "container-end repeated list cannot precede another layout block without an explicit length boundary"}
 	}
 	countRuleID := step.CountRuleID
 	if countRuleID == "" && f.Count != nil {

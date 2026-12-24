@@ -133,6 +133,8 @@ jobs:
             TestPhase2D6ServiceLevelAaMalformedSharedOctet
             TestPhase2D6UnsupportedSharedShapeFailsClosed
             TestPhase2D6ServiceLevelAaLengthPresence
+            TestPlacementQoSRuleMinimalReproduction
+            TestPlacementFormalRegistryInventory
             TestPhase2F2ExplicitPresenceDescriptor
             TestPhase2F2OptionalScalarPresenceStates
             TestPhase2F2FiveGsMobileIdentityZeroWire
