@@ -159,4 +159,3 @@ func (s *Schema) placementPlan(md protoreflect.MessageDescriptor, ruleID string)
 	plan, ok := s.placementPlans[placementPlanKey{message: md.FullName(), ruleID: ruleID}]
 	return plan, ok
 }
-
