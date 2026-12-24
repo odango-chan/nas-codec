@@ -1532,6 +1532,9 @@ func (s *Schema) decodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 			return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
 				Message: "a length-delimited repeated list with next-marker termination is not implemented"}
 		}
+	} else if step.Termination == layoutTerminationContainerEnd && !terminal {
+		return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+			Message: "container-end repeated list cannot precede another layout block without an explicit length boundary"}
 	}
 	countRuleID := step.CountRuleID
 	if countRuleID == "" && f.Count != nil {
