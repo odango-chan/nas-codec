@@ -43,16 +43,16 @@ The same inventory currently finds **24 Placement segments, 0 executable with th
 
 | Blocking metadata / shape | Segments | Meaning |
 |---|---:|---|
-| No fixed bit coordinates | 18 | The segment field needs a generic sequential/framed field codec or explicit segment-relative wire coordinates. |
-| Optional field has no machine-readable presence condition | 3 | Encode/Decode cannot determine whether the field is present without guessing. |
-| Derived/delegated field shape | 2 | Existing length/delegation semantics are not yet integrated into Placement segment execution. |
+| Optional/conditional presence is not machine-readable | 16 | Encode/Decode cannot determine whether the field is present without guessing. |
+| Missing wire width, framing, or executable nested layout | 5 | The field has no explicit width/boundary, or its nested value has no executable layout. |
+| Incomplete length/delegation metadata | 2 | A length field has no declared width, or a field depends on an unsupported delegated codec. |
 | Undeclared bit gap | 1 | The QoS segregation/QFI octet leaves a bit not represented by a field or declared fixed region. |
 
 For QoS specifically:
 - Segment 1 (qos_rule_precedence) has no segment-relative bit coordinates. Its numeric range is not a substitute for a declared wire width.
 - Segment 2 (segregation + qos_flow_identifier) has declared bit positions but leaves the remaining high bit undeclared. The codec must not silently treat that bit as spare or force it to zero without a schema declaration.
 
-No ca-schemas files were changed. Do not infer widths, spare bits, list boundaries, or optional presence from notes, comments, field names, or numeric ranges. The current code therefore validates the generic anchor integration and fails closed on all 24 formal segments. The next engineering stage is a schema-driven sequential segment interpreter that reuses existing scalar, length, nested-message, repeated-list, and condition codecs; any missing protocol metadata must be raised separately for schema-owner resolution rather than patched by codec heuristics.
+No ca-schemas files were changed. Do not infer widths, spare bits, list boundaries, or optional presence from notes, comments, field names, or numeric ranges. The current code therefore validates the generic anchor integration and fails closed on all 24 formal segments. The runtime now has a schema-driven sequential segment interpreter alongside the fixed-coordinate codec. It reuses the existing Element Layout interpreter for length fields, nested messages, repeated elements with explicit counts or named lengths, and structured conditions. All segments in one Placement rule execute against the same parent encoder/decoder, with a segment-relative bit offset, so named-length dependencies can span segment boundaries. Synthetic round trips cover a counted repeated segment and a named length in one segment measuring a scalar in the next. Unframed bytes, unbounded repeated lists, missing widths, missing conditions, and undeclared gaps remain fail-closed. The remaining 24 formal segments are blocked by current Registry metadata, not by a missing generic interpreter; resolve those metadata gaps with the Schema owner rather than patching protocol heuristics into the codec.
 
 ## 4. Runtime design constraints
 
