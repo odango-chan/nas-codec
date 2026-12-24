@@ -313,10 +313,10 @@ func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
 func TestContainerEndRepeatedElementRejectsFollowingPlacementBlock(t *testing.T) {
 	schema, md, _ := placementSegmentFixture(t, "nascodec.test.v1.AlphaItemsValue")
 	step := LayoutStep{
-		Kind:                 layoutStepRepeatedElement,
-		Field:                "items",
+		Kind:                layoutStepRepeatedElement,
+		Field:               "items",
 		ElementLayoutRuleID: "R-ALPHA-ITEM-LAYOUT",
-		Termination:          layoutTerminationContainerEnd,
+		Termination:         layoutTerminationContainerEnd,
 	}
 	ctx := &evalContext{schema: schema, context: map[string]bool{}}
 
