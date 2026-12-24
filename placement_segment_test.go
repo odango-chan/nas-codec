@@ -429,7 +429,7 @@ func TestCompilePlacementSegmentRejectsOptionalFieldWithoutCondition(t *testing.
 	payload.Meta.BitWidth = &width
 	payload.Meta.Presence = presenceOptional
 	payload.Condition = nil
-	if _, err := schema.schema.compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}}); err == nil {
+	if _, err := schema.compilePlacementSegment(placementSegmentPlan{number: 1, fields: []*Field{payload}}); err == nil {
 		t.Fatal("optional Placement field without a machine-readable presence condition was accepted")
 	} else if !IsCode(err, ErrUnsupportedRule) {
 		t.Fatalf("optional Placement field error = %v, want UNSUPPORTED_RULE", err)
