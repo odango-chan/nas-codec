@@ -71,7 +71,7 @@ func TestPlacementSegmentRoundTripSharedOctetFields(t *testing.T) {
 	decoded := dynamicpb.NewMessage(md)
 	decodeCtx := &evalContext{schema: schema, context: map[string]bool{}}
 	decodeCtx.pushScope(decoded)
-	err = schema.decodePlacementSegment(segment, md, decoded, wire, decodeCtx)
+	_, err = schema.decodePlacementSegment(segment, md, decoded, wire, decodeCtx)
 	decodeCtx.popScope()
 	if err != nil {
 		t.Fatalf("decode Placement segment: %v", err)
