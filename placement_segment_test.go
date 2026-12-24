@@ -645,6 +645,52 @@ func TestCompilePlacementSegmentRejectsOptionalFieldWithoutCondition(t *testing.
 	}
 }
 
+func TestPlacementQoSRuleMinimalReproduction(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; formal QoS schema is external")
+	}
+	var plan *placementPlan
+	for _, candidate := range schema.placementPlans {
+		if candidate.rule.ID == "R-QOSRULE-TRAILER-OCTETS" {
+			plan = candidate
+			break
+		}
+	}
+	if plan == nil {
+		t.Fatal("formal QoS Rule Placement plan is missing")
+	}
+	if plan.anchorOneof == nil || string(plan.anchorOneof.Name()) != "packet_filter_list" {
+		t.Fatalf("QoS Placement anchor = %v, want oneof packet_filter_list", plan.anchorOneof)
+	}
+	if len(plan.segments) != 2 {
+		t.Fatalf("QoS Placement segment count = %d, want 2", len(plan.segments))
+	}
+
+	precedence := plan.segments[0].fields[0]
+	if precedence.Meta.ConditionRuleID != "R-QOSRULE-PRECEDENCE" ||
+		precedence.Condition == nil || precedence.Condition.Condition == nil {
+		t.Fatal("QoS precedence presence condition was not resolved from the structured Registry rule")
+	}
+	if _, err := schema.compilePlacementSegment(plan.segments[0]); err == nil ||
+		!strings.Contains(err.Error(), "no declared wire width") {
+		t.Fatalf("QoS precedence segment error = %v, want missing explicit wire width", err)
+	}
+
+	segregation := plan.segments[1].fields[0]
+	qfi := plan.segments[1].fields[1]
+	for _, field := range []*Field{segregation, qfi} {
+		if field.Meta.ConditionRuleID != "R-QOSRULE-QFI-OCTET" ||
+			field.Condition == nil || field.Condition.Condition == nil {
+			t.Fatalf("QoS field %s condition was not resolved from the structured Registry rule", field.Desc.Name())
+		}
+	}
+	if _, err := schema.compilePlacementSegment(plan.segments[1]); err == nil ||
+		!strings.Contains(err.Error(), "leaves relative bit") {
+		t.Fatalf("QoS shared-octet segment error = %v, want undeclared spare-bit gap", err)
+	}
+}
+
 func TestPlacementFormalRegistryInventory(t *testing.T) {
 	schema := loadExternalFullDescriptor(t)
 	if schema == nil {
