@@ -312,17 +312,28 @@ func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
 
 func TestContainerEndRepeatedElementRejectsFollowingPlacementBlock(t *testing.T) {
 	schema, md, _ := placementSegmentFixture(t, "nascodec.test.v1.AlphaItemsValue")
-	msg := dynamicpb.NewMessage(md)
-	ctx := &evalContext{schema: schema, context: map[string]bool{}}
-	dec := &layoutDecoder{data: []byte{0x11, 0x22}, limit: 2}
 	step := LayoutStep{
-		Kind:                  layoutStepRepeatedElement,
-		Field:                 "items",
-		ElementLayoutRuleID:  "R-ALPHA-ITEM-LAYOUT",
-		Termination:           layoutTerminationContainerEnd,
+		Kind:                 layoutStepRepeatedElement,
+		Field:                "items",
+		ElementLayoutRuleID: "R-ALPHA-ITEM-LAYOUT",
+		Termination:          layoutTerminationContainerEnd,
 	}
-	if err := schema.decodeRepeatedElement(step, md, msg, dec, ctx, false); err == nil {
-		t.Fatal("container-end list was allowed to consume a following Placement block")
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+
+	encoded := dynamicpb.NewMessage(md)
+	itemsField := md.Fields().ByName("items")
+	item := dynamicpb.NewMessage(itemsField.Message())
+	item.Set(itemsField.Message().Fields().ByName("item_type"), protoreflect.ValueOfUint32(1))
+	item.Set(itemsField.Message().Fields().ByName("item_level"), protoreflect.ValueOfUint32(0x123))
+	encoded.Mutable(itemsField).List().Append(protoreflect.ValueOfMessage(item))
+	if err := schema.encodeRepeatedElement(step, md, encoded, &layoutEncoder{}, ctx, false); err == nil {
+		t.Fatal("encoder allowed a container-end list before a following Placement block")
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	dec := &layoutDecoder{data: []byte{0x11, 0x22}, limit: 2}
+	if err := schema.decodeRepeatedElement(step, md, decoded, dec, ctx, false); err == nil {
+		t.Fatal("decoder allowed a container-end list to consume a following Placement block")
 	}
 }
 
