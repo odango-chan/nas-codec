@@ -853,7 +853,7 @@ func TestPlacementQoSFullPDURealVector(t *testing.T) {
 	// Source: free5gc/nas@ff5ea67383b7b5841247aab712889890b4c67d55,
 	// message/pdu_session_establishment_accept_test.go,
 	// TestPDUSessEstAcceptUnmarshalBinary / "w/o optional IEs".
-	wire := mustHex(t, "2e0501c211000901000631310101ff09060600640600c8")
+	wire := mustHex(t, "2e0501c211000901000631310101ff09060600640600c82905010a3c0006")
 	decoded, err := schema.Decode(wire, DecodeOptions{})
 	if err != nil {
 		t.Fatalf("decode full PDU Session Establishment Accept: %v", err)
