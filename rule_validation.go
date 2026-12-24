@@ -2,8 +2,9 @@ package nascodec
 
 import (
 	"fmt"
-	"google.golang.org/protobuf/reflect/protoreflect"
 	"sort"
+
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // validateRuleRegistryReferences validates the structured references carried by
@@ -73,7 +74,6 @@ func (s *Schema) validateLayoutRuleCycle(id string, visiting, visited map[string
 	visited[id] = true
 	return nil
 }
-
 
 const placementKindTrailerAfterBlock int32 = 1
 
