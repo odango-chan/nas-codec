@@ -505,7 +505,12 @@ func (s *Schema) encodeValueFields(md protoreflect.MessageDescriptor, msg protor
 			if variable {
 				variableTail = true
 			}
-			if err := s.encodePlacementAfterAnchor(md, "", string(oneof.Name()), msg, ctx, e); err != nil {
+			selected := msg.WhichOneof(oneof)
+			fieldAnchor := ""
+			if selected != nil {
+				fieldAnchor = string(selected.Name())
+			}
+			if err := s.encodePlacementAfterAnchor(md, fieldAnchor, string(oneof.Name()), msg, ctx, e); err != nil {
 				return nil, err
 			}
 			continue
