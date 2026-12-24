@@ -343,7 +343,7 @@ func (s *Schema) validatePlacementLayoutAnchors(md protoreflect.MessageDescripto
 				Message: "Placement anchor is not present in the message Element Layout"}
 		}
 	}
-	return plan.octets, nil
+	return nil
 }
 
 func (s *Schema) hasPlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string) bool {
