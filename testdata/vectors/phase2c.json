@@ -298,16 +298,6 @@
       "note": "Original free5gc/nas fuzz seed is preserved byte-for-byte. Its PDU Session Establishment Accept Authorized QoS Rules LV-E declares 4 value octets (00 01 02 03); those bytes decode as QRI=0 and QoS Rule length=0x0102 (258), which exceeds the enclosing 4-octet value boundary before any Packet Filter Component discriminator is present. The first valid rejection is therefore INVALID_LENGTH, not the delegated unknown-component INCOMPLETE_RULE."
     },
     {
-      "id": "free5gc-pdu-session-establishment-accept-qos-placement-real-packet-001",
-      "source": "free5gc-nas",
-      "source_path": "message/pdu_session_establishment_accept_test.go#TestPDUSessEstAcceptUnmarshalBinary/Real packet 001",
-      "wire_hex": "2e0a00c211000f01000631310101ff09020003201709060103e80103e82905010a3c000622040101020379000c0920410101090920410101097b000d80000d0408080808001002054e250908696e7465726e6574",
-      "expect": "accept",
-      "message": "ca.protocol.nas.v1.PduSessionEstablishmentAccept",
-      "context": {},
-      "strict_round_trip": true
-    },
-    {
       "id": "free5gc-pdu-session-authentication-command-length-width",
       "source": "free5gc-nas",
       "source_path": "testdata/fuzz/FuzzGsmMessageDecode/msgPDUSessionAuthenticationCommand",
