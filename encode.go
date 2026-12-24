@@ -781,6 +781,7 @@ func (s *Schema) deriveValueOctets(md protoreflect.MessageDescriptor, fieldOctet
 type layoutEncoder struct {
 	data                       []byte
 	cursor                     int
+	baseOctet                  int
 	maxEnd                     int
 	pendingLengths             []*pendingLayoutLength
 	capturedLengths            map[string][]int
@@ -813,12 +814,14 @@ func (e *layoutEncoder) maxOctet() int {
 }
 
 func (e *layoutEncoder) writeBits(octet, msb, width int, v uint64) {
+	octet += e.baseOctet
 	e.ensureOctets((bitOffset(octet, msb) + width + 7) / 8)
 	writeBits(e.data, octet, msb, width, v)
 	e.noteOctetEnd((bitOffset(octet, msb) + width + 7) / 8)
 }
 
 func (e *layoutEncoder) writeBytesAt(octet int, raw []byte) {
+	octet += e.baseOctet
 	e.ensureOctets(octet - 1 + len(raw))
 	copy(e.data[octet-1:], raw)
 	e.noteOctetEnd(octet - 1 + len(raw))
