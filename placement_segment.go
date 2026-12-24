@@ -22,6 +22,8 @@ type placementSegmentFieldPlan struct {
 type placementSegmentWirePlan struct {
 	fields []*placementSegmentFieldPlan
 	octets int
+	steps  []LayoutStep
+	fixed  bool
 }
 
 func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
@@ -29,7 +31,18 @@ func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWir
 		return nil, newError(ErrUnsupportedRule, "Placement segment %d shares an octet with the previous segment; cross-segment bit composition is not implemented",
 			segment.number)
 	}
-	plan := &placementSegmentWirePlan{}
+	plan, err := compileFixedPlacementSegment(segment)
+	if err == nil {
+		return plan, nil
+	}
+	if IsCode(err, ErrInvalidDescriptor) {
+		return nil, err
+	}
+	return compileSequentialPlacementSegment(segment)
+}
+
+func compileFixedPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
+	plan := &placementSegmentWirePlan{fixed: true}
 	occupied := make(map[int]bool)
 	maxEnd := 0
 
@@ -120,9 +133,101 @@ func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWir
 	return plan, nil
 }
 
+func compileSequentialPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
+	plan := &placementSegmentWirePlan{}
+	for _, field := range segment.fields {
+		if field == nil {
+			return nil, newError(ErrInvalidDescriptor, "placement segment %d contains a nil field", segment.number)
+		}
+		if field.Meta.DecoderOnly || field.Delegation != nil {
+			return nil, newError(ErrUnsupportedRule, "placement segment %d field %s requires a delegated or decoder-only codec",
+				segment.number, field.Desc.FullName())
+		}
+		if field.Meta.Presence != presenceMandatory && (field.Condition == nil || field.Condition.Condition == nil) {
+			return nil, newError(ErrUnsupportedRule, "placement segment %d optional field %s has no machine-readable presence condition",
+				segment.number, field.Desc.FullName())
+		}
+		step := LayoutStep{Field: string(field.Desc.Name())}
+		switch {
+		case field.LengthDeriv != nil:
+			step.Kind = layoutStepLengthField
+			step.LengthDerivationRuleID = field.LengthDeriv.ID
+			step.LengthWidth = field.Meta.LengthIndicator
+			if step.LengthWidth == lengthIndicatorNone && field.Meta.BitWidth != nil && *field.Meta.BitWidth%8 == 0 {
+				step.LengthWidth = int32(*field.Meta.BitWidth / 8)
+			}
+		case field.Desc.IsList():
+			layout, err := s.valueMessageFieldLayoutRule(field)
+			if err != nil {
+				return nil, err
+			}
+			if layout == nil {
+				return nil, newError(ErrUnsupportedRule, "placement segment %d repeated field %s has no element layout",
+					segment.number, field.Desc.FullName())
+			}
+			step.Kind = layoutStepRepeatedElement
+			step.ElementLayoutRuleID = layout.ID
+			if field.Count != nil {
+				step.CountRuleID = field.Count.ID
+				step.Termination = layoutTerminationElementCount
+			} else {
+				step.Termination = layoutTerminationContainerEnd
+			}
+		case field.Desc.Kind() == protoreflect.MessageKind:
+			layout, err := s.valueMessageFieldLayoutRule(field)
+			if err != nil {
+				return nil, err
+			}
+			if layout == nil {
+				return nil, newError(ErrUnsupportedRule, "placement segment %d message field %s has no executable value layout",
+					segment.number, field.Desc.FullName())
+			}
+			step.Kind = layoutStepField
+		case field.Desc.Kind() == protoreflect.BytesKind:
+			step.Kind = layoutStepField
+		case field.Meta.BitOctet != nil && field.Meta.BitWidth != nil:
+			step.Kind = layoutStepField
+		default:
+			return nil, newError(ErrUnsupportedRule, "placement segment %d scalar field %s has no declared wire width",
+				segment.number, field.Desc.FullName())
+		}
+		plan.steps = append(plan.steps, step)
+	}
+	if len(plan.steps) == 0 {
+		return nil, newError(ErrInvalidDescriptor, "placement segment %d has no executable fields", segment.number)
+	}
+	plan.steps = append(plan.steps, LayoutStep{Kind: layoutStepEnd})
+	return plan, nil
+}
+
 func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) ([]byte, error) {
-	if plan == nil || plan.octets == 0 {
+	if plan == nil {
 		return nil, newError(ErrInvalidDescriptor, "placement segment has no compiled wire plan")
+	}
+	if !plan.fixed {
+		if ctx.layoutDepth >= maxLayoutRecursionDepth {
+			return nil, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
+				Message: fmt.Sprintf("nested element layout depth exceeds the supported limit of %d", maxLayoutRecursionDepth)}
+		}
+		ctx.pushScope(msg)
+		defer ctx.popScope()
+		ctx.layoutDepth++
+		defer func() { ctx.layoutDepth-- }()
+		e := &layoutEncoder{}
+		ended, err := s.encodeLayoutStepsMode(plan.steps, md, msg, e, ctx, false, true)
+		if err != nil {
+			return nil, err
+		}
+		if !ended {
+			return nil, newError(ErrInvalidDescriptor, "Placement segment layout has no end step")
+		}
+		if err := s.finalizeLayoutLengths(e, md); err != nil {
+			return nil, err
+		}
+		return e.finish(e.maxOctet(), md)
+	}
+	if plan.octets == 0 {
+		return nil, newError(ErrInvalidDescriptor, "placement segment has no fixed wire width")
 	}
 	e := &layoutEncoder{}
 	for _, item := range plan.fields {
@@ -238,7 +343,7 @@ func (s *Schema) validatePlacementLayoutAnchors(md protoreflect.MessageDescripto
 				Message: "Placement anchor is not present in the message Element Layout"}
 		}
 	}
-	return nil
+	return plan.octets, nil
 }
 
 func (s *Schema) hasPlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string) bool {
@@ -425,12 +530,48 @@ func (s *Schema) placementSegmentPresentForDecode(segment placementSegmentPlan, 
 	return present, nil
 }
 
-func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, data []byte, ctx *evalContext) error {
-	if plan == nil || plan.octets == 0 {
-		return newError(ErrInvalidDescriptor, "placement segment has no compiled wire plan")
+func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, data []byte, ctx *evalContext) (int, error) {
+	if plan == nil {
+		return 0, newError(ErrInvalidDescriptor, "placement segment has no compiled wire plan")
+	}
+	if !plan.fixed {
+		if ctx.layoutDepth >= maxLayoutRecursionDepth {
+			return 0, &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()),
+				Message: fmt.Sprintf("nested element layout depth exceeds the supported limit of %d", maxLayoutRecursionDepth)}
+		}
+		ctx.pushScope(msg)
+		defer ctx.popScope()
+		ctx.layoutDepth++
+		defer func() { ctx.layoutDepth-- }()
+		d := &layoutDecoder{data: data, limit: len(data), pendingOneofDiscriminators: map[string]uint64{}}
+		if err := s.decodeLayoutStepsMode(plan.steps, md, msg, d, ctx, false, true); err != nil {
+			return 0, err
+		}
+		consumed := d.consumed()
+		if consumed > len(data) || consumed > d.limit {
+			return 0, &Error{Code: ErrInvalidLength, Offset: consumed, MessageTy: string(md.FullName()),
+				Message: "Placement segment consumed beyond its available boundary"}
+		}
+		for _, end := range d.declaredEnds {
+			if end != consumed {
+				return 0, &Error{Code: ErrInvalidLength, Offset: consumed, MessageTy: string(md.FullName()),
+					Message: fmt.Sprintf("Placement segment length requires end at octet %d, decoded %d", end, consumed)}
+			}
+		}
+		for field := range d.namedLengths {
+			return 0, &Error{Code: ErrInvalidLength, Offset: consumed, MessageTy: string(md.FullName()), Field: field,
+				Message: "Placement segment length measures a field that was not decoded"}
+		}
+		if err := s.validateLayoutCounts(d, md, msg, ctx); err != nil {
+			return 0, err
+		}
+		return consumed, nil
+	}
+	if plan.octets == 0 {
+		return 0, newError(ErrInvalidDescriptor, "placement segment has no fixed wire width")
 	}
 	if len(data) < plan.octets {
-		return &Error{Code: ErrTruncated, MessageTy: string(md.FullName()), Offset: len(data),
+		return 0, &Error{Code: ErrTruncated, MessageTy: string(md.FullName()), Offset: len(data),
 			Message: fmt.Sprintf("Placement segment needs %d octets but only %d are available", plan.octets, len(data))}
 	}
 	for _, item := range plan.fields {
