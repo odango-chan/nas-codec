@@ -26,9 +26,10 @@ type placementSegmentPlan struct {
 	fields                  []*Field
 }
 
-// buildPlacementPlans resolves the descriptor-authored Placement metadata into
-// immutable, message-local plans. It does not make Placement executable: the
-// rule-kind gate remains closed until the corresponding runtime stages land.
+// buildPlacementPlans resolves descriptor-authored Placement metadata into
+// immutable, message-local plans. Runtime execution is deliberately limited to
+// the fixed-width scalar and bytes segment shapes compiled by placement_segment.go;
+// unsupported shapes fail closed at schema or operation time.
 func (s *Schema) buildPlacementPlans() error {
 	messageNames := make([]protoreflect.FullName, 0, len(s.fieldsByMessage))
 	for name := range s.fieldsByMessage {
