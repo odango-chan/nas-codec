@@ -39,7 +39,7 @@ The inventory demonstrates that Placement is not a QoS-only feature. The common 
 
 1. Build one immutable Placement execution plan during schema loading. Do not interpret free-form notes.
 2. Validate the rule kind, anchor, ordered segment indices, field references, duplicate references, field-to-rule ownership, and segment-relative coordinates. Keep intentionally empty unsupported placeholder rules loadable; reject them when an operation attempts to execute them.
-3. Treat each segment as a relative coordinate scope. Fields sharing a segment must be composed into the same segment buffer; they must not overwrite each other.
+3. Treat each segment as a relative coordinate scope. Fields sharing a segment must be composed into the same segment buffer; they must not overwrite each other. The first fixed-width segment primitives are implemented, but are not yet activated by the message value path.
 4. Encode the anchor first, then encode applicable segments in declared segment order using the same field codecs and length/count derivation already used by ordinary value fields.
 5. Decode must use the same plan and preserve the parent element boundary. A variable-length anchor/container must be bounded so it cannot consume bytes assigned to Placement segments.
 6. A count rule validates element count; it is not a substitute for a declared wire boundary.
@@ -53,7 +53,8 @@ The inventory demonstrates that Placement is not a QoS-only feature. The common 
 ## 5. Implementation sequence
 
 - **P0 — Plan construction and validation: IMPLEMENTED in PR #28.** Build immutable message-local plans during schema loading; resolve field and oneof anchors; verify that every segment field belongs to the same message, is marked `variable_position`, references the same Placement rule, and is listed exactly once. Keep intentionally empty unsupported placeholders loadable without producing a plan. Placement remains non-executable at this stage.
-- **P1 — Fixed-size segments: NEXT.** Implement relative bit/scalar/bytes fields and shared-octet composition, with synthetic descriptor tests.
+- **P1 — Fixed-size segment primitives: PARTIAL.** `placement_segment.go` now compiles segment-relative scalar/bytes bit ranges, rejects overlaps, composes multiple fields in one octet, and provides symmetric encode/decode helpers. Synthetic tests cover shared-octet scalar fields, fixed bytes, and overlap rejection. These helpers are not yet wired into the public value Encode/Decode path; anchor orchestration and segment reservation remain the next P1 substage.
+- **P1b — Anchor integration:** emit/decode compiled fixed-width segments immediately after their field or oneof anchor, and reserve their bytes from the parent value boundary.
 - **P2 — Length-delimited segments:** reuse existing length derivation, nested-message and delegated-value codecs.
 - **P3 — Repeated/list segments and anchor bounding:** implement parent-end-aware trailer reservation so container-end lists cannot consume trailer bytes.
 - **P4 — Optional/conditional segments and oneof anchors:** use existing message-local condition evaluation; block unresolved external/semantic-only conditions.
