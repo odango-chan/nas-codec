@@ -220,8 +220,9 @@ func TestValueFieldsEncodeDecodePlacementAfterOneofAnchor(t *testing.T) {
 	}
 
 	numberField := md.Fields().ByName("number_payload")
+	numberMeta := placementSegmentField(t, fields, "number_payload")
 	blobField := placementSegmentField(t, fields, "blob_payload")
-	blobField.Meta.EncodingOrder = numberField.Meta.EncodingOrder
+	blobField.Meta.EncodingOrder = numberMeta.Meta.EncodingOrder
 
 	source := dynamicpb.NewMessage(md)
 	source.Set(md.Fields().ByName("variant_kind"), protoreflect.ValueOfUint32(1))
