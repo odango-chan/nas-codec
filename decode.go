@@ -1049,6 +1049,7 @@ func (s *Schema) decodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 type layoutDecoder struct {
 	data                       []byte
 	cursor                     int
+	baseOctet                  int
 	maxEnd                     int
 	limit                      int
 	declaredEnds               []int
