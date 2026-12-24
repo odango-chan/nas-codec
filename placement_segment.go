@@ -324,7 +324,9 @@ func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md proto
 			}
 			required = true
 		}
-		if !fieldIsPresent(msg, field.Desc) {
+		// Segment presence is already resolved. A required implicit scalar
+		// has a value even when proto3 omits its default from reflection.
+		if !fieldIsPresent(msg, field.Desc) && !(required && implicitScalarValueAvailable(field.Desc)) {
 			if required {
 				return nil, &Error{Code: ErrMissingMandatory, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: -1,
 					Message: "required Placement segment field is absent"}

@@ -686,6 +686,19 @@ func TestPlacementQoSRuleMinimalReproduction(t *testing.T) {
 			t.Fatalf("unresolved condition for %s", field.Desc.Name())
 		}
 	}
+	deleted := dynamicpb.NewMessage(md)
+	deleted.Set(md.Fields().ByName("rule_operation_code"), protoreflect.ValueOfEnum(2))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	ctx.pushScope(deleted)
+	for _, segment := range plan.segments {
+		if present, err := schema.placementSegmentPresentForEncode(segment, md, deleted, ctx); err != nil || present {
+			t.Fatalf("delete encode segment %d present=%v err=%v", segment.number, present, err)
+		}
+		if present, err := schema.placementSegmentPresentForDecode(segment, md, deleted, ctx); err != nil || present {
+			t.Fatalf("delete decode segment %d present=%v err=%v", segment.number, present, err)
+		}
+	}
+	ctx.popScope()
 	for _, tc := range []struct {
 		priority uint32
 		seg      bool
@@ -707,6 +720,9 @@ func TestPlacementQoSRuleMinimalReproduction(t *testing.T) {
 			wp, err := schema.compilePlacementSegment(segment)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if _, err := schema.decodePlacementSegment(wp, md, dest, nil, dec); !IsCode(err, ErrTruncated) {
+				t.Fatalf("segment %d missing octet: %v", i+1, err)
 			}
 			want := []byte{byte(tc.priority), tc.want}[i]
 			got, err := schema.encodePlacementSegment(wp, md, source, enc)
