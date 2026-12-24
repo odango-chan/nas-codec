@@ -35,12 +35,15 @@ func placementSegmentField(t *testing.T, fields []*Field, name protoreflect.Name
 
 func TestPlacementSegmentRoundTripSharedOctetFields(t *testing.T) {
 	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	level := placementSegmentField(t, fields, "level")
+	threeBits := uint32(3)
+	level.Meta.BitWidth = &threeBits
 	segment, err := compilePlacementSegment(placementSegmentPlan{
 		number: 1,
 		fields: []*Field{
 			placementSegmentField(t, fields, "mode"),
 			placementSegmentField(t, fields, "flag"),
-			placementSegmentField(t, fields, "level"),
+			level,
 		},
 	})
 	if err != nil {
