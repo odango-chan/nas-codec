@@ -422,7 +422,7 @@ func (s *Schema) encodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 			continue
 		}
 		for _, segment := range plan.segments {
-			wirePlan, err := compilePlacementSegment(segment)
+			wirePlan, err := s.compilePlacementSegment(segment)
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
