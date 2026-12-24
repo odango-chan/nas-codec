@@ -873,6 +873,9 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 		return nil, &Error{Code: ErrInvalidDescriptor, RuleID: rule.ID, Offset: -1,
 			Message: "element layout declares a different element message"}
 	}
+	if err := s.validatePlacementLayoutAnchors(md, rule.ElementLayout.Steps); err != nil {
+		return nil, err
+	}
 	e := &layoutEncoder{}
 	ended, err := s.encodeLayoutSteps(rule.ElementLayout.Steps, md, msg, e, ctx, true)
 	if err != nil {
