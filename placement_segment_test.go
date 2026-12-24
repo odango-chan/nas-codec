@@ -2,6 +2,7 @@ package nascodec
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -672,53 +673,22 @@ func TestPlacementQoSRuleMinimalReproduction(t *testing.T) {
 		precedence.Condition == nil || precedence.Condition.Condition == nil {
 		t.Fatal("QoS precedence presence condition was not resolved from the structured Registry rule")
 	}
-	md := plan.message
-	for _, field := range plan.segments[1].fields {
+	if _, err := schema.compilePlacementSegment(plan.segments[0]); err == nil ||
+		!strings.Contains(err.Error(), "no declared wire width") {
+		t.Fatalf("QoS precedence segment error = %v, want missing explicit wire width", err)
+	}
+
+	segregation := plan.segments[1].fields[0]
+	qfi := plan.segments[1].fields[1]
+	for _, field := range []*Field{segregation, qfi} {
 		if field.Meta.ConditionRuleID != "R-QOSRULE-QFI-OCTET" ||
 			field.Condition == nil || field.Condition.Condition == nil {
-			t.Fatalf("unresolved condition for %s", field.Desc.Name())
+			t.Fatalf("QoS field %s condition was not resolved from the structured Registry rule", field.Desc.Name())
 		}
 	}
-	for _, tc := range []struct {
-		priority uint32
-		seg      bool
-		qfi      uint32
-		want     byte
-	}{{0, false, 1, 0x01}, {255, true, 63, 0x7f}, {42, true, 9, 0x49}} {
-		source, dest := dynamicpb.NewMessage(md), dynamicpb.NewMessage(md)
-		op := md.Fields().ByName("rule_operation_code")
-		source.Set(op, protoreflect.ValueOfEnum(1))
-		dest.Set(op, protoreflect.ValueOfEnum(1))
-		source.Set(precedence.Desc, protoreflect.ValueOfUint32(tc.priority))
-		source.Set(md.Fields().ByName("segregation"), protoreflect.ValueOfBool(tc.seg))
-		source.Set(md.Fields().ByName("qos_flow_identifier"), protoreflect.ValueOfUint32(tc.qfi))
-		enc := &evalContext{schema: schema, context: map[string]bool{}}
-		dec := &evalContext{schema: schema, context: map[string]bool{}}
-		enc.pushScope(source)
-		dec.pushScope(dest)
-		for i, segment := range plan.segments {
-			wp, err := schema.compilePlacementSegment(segment)
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := []byte{byte(tc.priority), tc.want}[i]
-			got, err := schema.encodePlacementSegment(wp, md, source, enc)
-			if err != nil || !bytes.Equal(got, []byte{want}) {
-				t.Fatalf("segment %d encoded %x, want %02x: %v", i+1, got, want, err)
-			}
-			n, err := schema.decodePlacementSegment(wp, md, dest, got, dec)
-			if err != nil || n != 1 {
-				t.Fatalf("segment %d consumed %d: %v", i+1, n, err)
-			}
-			for _, field := range segment.fields {
-				if dest.Get(field.Desc).Interface() != source.Get(field.Desc).Interface() ||
-					(field.Desc.HasPresence() && !dest.Has(field.Desc)) {
-					t.Fatalf("segment %d did not preserve %s", i+1, field.Desc.Name())
-				}
-			}
-		}
-		dec.popScope()
-		enc.popScope()
+	if _, err := schema.compilePlacementSegment(plan.segments[1]); err == nil ||
+		!strings.Contains(err.Error(), "leaves relative bit") {
+		t.Fatalf("QoS shared-octet segment error = %v, want undeclared spare-bit gap", err)
 	}
 }
 

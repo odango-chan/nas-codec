@@ -35,6 +35,8 @@ The current NAS Registry contains ten `TRAILER_AFTER_BLOCK` rules:
 
 The inventory demonstrates that Placement is not a QoS-only feature. The common interpreter must cover scalar fields, segment-relative bit fields, length fields, bytes, nested messages, repeated lists, optional fields, and oneof anchors.
 
+See [the clause-by-clause review](placement-spec-review.md) for corrected attribution and the separate Registry v8 integration.
+
 ## 3. Formal descriptor inventory result (2026-12-24)
 
 The required CI inventory test loads the pinned full NAS descriptor from ca-schemas and resolves all ten Placement plans. All ten anchors now resolve to the message Element Layout where one exists. In particular, R-QOSRULE-TRAILER-OCTETS anchors to the packet_filter_list oneof; the formal QoS layout represents its alternatives as ordinary field steps (packet_filter_identifiers and packet_filters), not a ONE_OF_VARIANT step. The runtime now recognizes the selected oneof member field as the oneof anchor, and a synthetic round-trip test covers selected versus unselected branches.
