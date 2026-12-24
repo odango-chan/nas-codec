@@ -19,6 +19,7 @@ var supportedRuleKinds = map[int32]bool{
 	ruleKindDelegatedStructure: true,
 	ruleKindConsistency:        true,
 	ruleKindAlternateIEI:       true,
+	ruleKindPlacement:           true,
 }
 
 func (s *Schema) buildMessageType(md protoreflect.MessageDescriptor, mm MessageMeta) (*MessageType, error) {
@@ -683,6 +684,10 @@ func (s *Schema) checkRuleExecutable(r *Rule) error {
 	if r.Readiness == readinessIncomplete {
 		return &Error{Code: ErrIncompleteRule, RuleID: r.ID, RuleKind: describeRuleKind(r.Kind), Offset: -1,
 			Message: "schema records this rule as INCOMPLETE; the engine must not guess the wire boundary"}
+	}
+	if r.Kind == ruleKindPlacement && (r.Placement == nil || len(r.Placement.Segments) == 0) {
+		return &Error{Code: ErrUnsupportedRule, RuleID: r.ID, RuleKind: describeRuleKind(r.Kind), Offset: -1,
+			Message: "Placement rule has no executable segment plan"}
 	}
 	if !supportedRuleKinds[r.Kind] {
 		return &Error{Code: ErrUnsupportedRule, RuleID: r.ID, RuleKind: describeRuleKind(r.Kind), Offset: -1,
