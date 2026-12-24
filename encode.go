@@ -903,6 +903,7 @@ func (s *Schema) encodeLayout(rule *Rule, md protoreflect.MessageDescriptor, msg
 // context, so the cursor, bit coordinates, computed lengths and live message
 // scopes keep their existing semantics across block boundaries.
 func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext, tail bool) (bool, error) {
+	placementFields := placementFieldSet(s.placementPlansForMessage(md))
 	for i := 0; i < len(steps); i++ {
 		step := steps[i]
 		switch step.Kind {
@@ -932,7 +933,11 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 						MessageTy: string(md.FullName()), Message: "oneof member layout field is absent although its condition is true"}
 				}
 			}
-			terminal := tail && layoutSequenceEndsAtStep(steps, i)
+			if placementFields[f.Desc.Name()] {
+				continue
+			}
+			hasPlacement := s.hasPlacementAfterAnchor(md, step.Field, "")
+			terminal := tail && layoutSequenceEndsAtStep(steps, i) && !hasPlacement
 			if f.Desc.IsList() {
 				if err := s.encodeLayoutRepeatedField(step, f, md, msg, e, ctx, terminal); err != nil {
 					return false, err
@@ -949,6 +954,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				if err := s.encodeLayoutDerivedLengthField(step, f, md, msg, e, ctx); err != nil {
 					return false, err
 				}
+				if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+					return false, err
+				}
 				continue
 			}
 			if f.Desc.Kind() == protoreflect.BytesKind && f.Delegation != nil {
@@ -959,6 +967,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			if f.Desc.Kind() == protoreflect.BytesKind {
 				if f.Meta.BitWidth != nil {
 					if err := s.encodeLayoutFixedBytesField(step, f, md, msg, e, ctx); err != nil {
+						return false, err
+					}
+					if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
 						return false, err
 					}
 					continue
@@ -973,6 +984,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				}
 				e.appendBytes(raw)
 				e.captureLayoutField(step.Field, len(raw))
+				if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+					return false, err
+				}
 				continue
 			}
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
@@ -1011,6 +1025,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					}
 					e.writeUintCursor(uint64(derived), n)
 					e.captureLayoutField(step.Field, n)
+					if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+						return false, err
+					}
 					continue
 				}
 				return false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
@@ -1031,6 +1048,9 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			e.writeBits(octet, msb, int(*f.Meta.BitWidth), v)
 			if n, err := layoutScalarEncodedOctets(f); err == nil {
 				e.captureLayoutField(step.Field, n)
+			}
+			if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+				return false, err
 			}
 
 		case layoutStepLengthField:
@@ -1132,9 +1152,15 @@ func (s *Schema) encodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 					Message: "length measure is not implemented by this engine build"}
 			}
 			e.registerLayoutPendingLength(pending)
+			if err := s.encodePlacementAfterAnchor(md, step.Field, "", msg, ctx, e); err != nil {
+				return false, err
+			}
 
 		case layoutStepOneofVariant:
-			if err := s.encodeOneofVariant(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i)); err != nil {
+			if err := s.encodeOneofVariant(step, md, msg, e, ctx, tail && layoutSequenceEndsAtStep(steps, i) && !s.hasPlacementAfterAnchor(md, "", step.Field)); err != nil {
+				return false, err
+			}
+			if err := s.encodePlacementAfterAnchor(md, "", step.Field, msg, ctx, e); err != nil {
 				return false, err
 			}
 
