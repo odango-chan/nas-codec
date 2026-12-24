@@ -22,7 +22,7 @@ const (
 // by the round-1 acceptance run. The descriptor itself is not committed to this
 // repository; TestFullDescriptorLoadFromEnvironment runs only when a caller
 // provides its path.
-const fullDescriptorSHA256 = "2706547453a3bd5c7bf713b42b7770cf22fdaa25c8353b35f9f6bbd8f85048f0"
+const fullDescriptorSHA256 = "9cd48e67cc3eeab6c0049aefefcec541a83a530bce424ea1174ead888c676ff5"
 
 func framingBytes(t *testing.T) []byte {
 	t.Helper()
