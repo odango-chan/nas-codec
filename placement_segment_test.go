@@ -393,6 +393,19 @@ func TestPlacementSequentialSegmentRoundTripCountedRepeatedField(t *testing.T) {
 	if wirePlan.fixed || len(wirePlan.steps) != 2 || wirePlan.steps[0].Kind != layoutStepRepeatedElement {
 		t.Fatalf("repeated Placement segment did not compile to a sequential repeated-element layout: %+v", wirePlan)
 	}
+	layout := &Rule{
+		ID:        "R-TEST-SEQUENTIAL-PARENT-LAYOUT",
+		Kind:      ruleKindElementLayout,
+		Readiness: readinessExecutable,
+		ElementLayout: &ElementLayoutRule{
+			ElementMessage: string(md.FullName()),
+			Steps: []LayoutStep{
+				{Kind: layoutStepField, Field: "count"},
+				{Kind: layoutStepEnd},
+			},
+		},
+	}
+	schema.rules[layout.ID] = layout
 
 	countField := md.Fields().ByName("count")
 	itemsField := md.Fields().ByName("items")
@@ -403,22 +416,24 @@ func TestPlacementSequentialSegmentRoundTripCountedRepeatedField(t *testing.T) {
 	item.Set(itemsField.Message().Fields().ByName("item_level"), protoreflect.ValueOfUint32(0x123))
 	source.Mutable(itemsField).List().Append(protoreflect.ValueOfMessage(item))
 	ctx := &evalContext{schema: schema, context: map[string]bool{}}
-	enc := &layoutEncoder{}
-	if err := schema.encodePlacementAfterAnchor(md, "count", "", source, ctx, enc); err != nil {
-		t.Fatalf("encode sequential Placement segment: %v", err)
+	wire, err := schema.encodeLayout(layout, md, source, ctx)
+	if err != nil {
+		t.Fatalf("encode sequential Placement layout: %v", err)
 	}
-	if !bytes.Equal(enc.data, []byte{0x11, 0x23}) {
-		t.Fatalf("encoded sequential Placement segment = % X, want 11 23", enc.data)
+	if !bytes.Equal(wire, []byte{0x01, 0x11, 0x23}) {
+		t.Fatalf("encoded sequential Placement layout = % X, want 01 11 23", wire)
 	}
 
 	decoded := dynamicpb.NewMessage(md)
-	decoded.Set(countField, protoreflect.ValueOfUint32(1))
-	dec := &valueDecoder{}
-	if err := schema.decodePlacementAfterAnchor(md, "count", "", decoded, enc.data, dec, ctx); err != nil {
-		t.Fatalf("decode sequential Placement segment: %v", err)
+	consumed, err := schema.decodeLayout(layout, md, decoded, wire, ctx)
+	if err != nil {
+		t.Fatalf("decode sequential Placement layout: %v", err)
 	}
-	if dec.cursor != 2 {
-		t.Fatalf("decoded sequential Placement cursor = %d, want 2", dec.cursor)
+	if consumed != 3 {
+		t.Fatalf("decoded sequential Placement layout consumed %d octets, want 3", consumed)
+	}
+	if got := decoded.Get(countField).Uint(); got != 1 {
+		t.Fatalf("decoded count = %d, want 1", got)
 	}
 	got := decoded.Get(itemsField).List()
 	if got.Len() != 1 {
