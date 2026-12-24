@@ -197,11 +197,25 @@ func placementFieldSet(plans []*placementPlan) map[protoreflect.Name]bool {
 	return fields
 }
 
-func layoutStepsContainPlacementAnchor(steps []LayoutStep, plan *placementPlan) bool {
+func placementPlanMatchesFieldAnchor(md protoreflect.MessageDescriptor, plan *placementPlan, fieldName string) bool {
+	if fieldName == "" {
+		return false
+	}
+	if plan.anchorField != nil && fieldName == string(plan.anchorField.Desc.Name()) {
+		return true
+	}
+	if plan.anchorOneof == nil {
+		return false
+	}
+	field := md.Fields().ByName(protoreflect.Name(fieldName))
+	return field != nil && field.ContainingOneof() == plan.anchorOneof
+}
+
+func layoutStepsContainPlacementAnchor(md protoreflect.MessageDescriptor, steps []LayoutStep, plan *placementPlan) bool {
 	for _, step := range steps {
 		switch step.Kind {
 		case layoutStepField, layoutStepRepeatedElement:
-			if plan.anchorField != nil && step.Field == string(plan.anchorField.Desc.Name()) {
+			if placementPlanMatchesFieldAnchor(md, plan, step.Field) {
 				return true
 			}
 		case layoutStepOneofVariant:
@@ -209,7 +223,7 @@ func layoutStepsContainPlacementAnchor(steps []LayoutStep, plan *placementPlan) 
 				return true
 			}
 		case layoutStepConditionalBlock:
-			if layoutStepsContainPlacementAnchor(step.Steps, plan) {
+			if layoutStepsContainPlacementAnchor(md, step.Steps, plan) {
 				return true
 			}
 		}
@@ -219,7 +233,7 @@ func layoutStepsContainPlacementAnchor(steps []LayoutStep, plan *placementPlan) 
 
 func (s *Schema) validatePlacementLayoutAnchors(md protoreflect.MessageDescriptor, steps []LayoutStep) error {
 	for _, plan := range s.placementPlansForMessage(md) {
-		if !layoutStepsContainPlacementAnchor(steps, plan) {
+		if !layoutStepsContainPlacementAnchor(md, steps, plan) {
 			return &Error{Code: ErrInvalidDescriptor, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: -1,
 				Message: "Placement anchor is not present in the message Element Layout"}
 		}
@@ -229,7 +243,7 @@ func (s *Schema) validatePlacementLayoutAnchors(md protoreflect.MessageDescripto
 
 func (s *Schema) hasPlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string) bool {
 	for _, plan := range s.placementPlansForMessage(md) {
-		if (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
+		if placementPlanMatchesFieldAnchor(md, plan, fieldAnchor) ||
 			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor) {
 			return true
 		}
@@ -239,8 +253,12 @@ func (s *Schema) hasPlacementAfterAnchor(md protoreflect.MessageDescriptor, fiel
 
 func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext) error {
 	for _, plan := range s.placementPlansForMessage(md) {
-		matches := (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
+		matches := placementPlanMatchesFieldAnchor(md, plan, fieldAnchor) ||
 			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor)
+		if matches && plan.anchorOneof != nil && fieldAnchor != "" {
+			field := md.Fields().ByName(protoreflect.Name(fieldAnchor))
+			matches = field != nil && msg.WhichOneof(plan.anchorOneof) == field
+		}
 		if !matches {
 			continue
 		}
@@ -274,8 +292,12 @@ func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescrip
 
 func (s *Schema) encodePlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, ctx *evalContext, e *layoutEncoder) error {
 	for _, plan := range s.placementPlansForMessage(md) {
-		matches := (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
+		matches := placementPlanMatchesFieldAnchor(md, plan, fieldAnchor) ||
 			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor)
+		if matches && plan.anchorOneof != nil && fieldAnchor != "" {
+			field := md.Fields().ByName(protoreflect.Name(fieldAnchor))
+			matches = field != nil && msg.WhichOneof(plan.anchorOneof) == field
+		}
 		if !matches {
 			continue
 		}
