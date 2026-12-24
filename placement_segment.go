@@ -393,14 +393,15 @@ func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescrip
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			if d.cursor+wirePlan.octets > d.limit {
-				return &Error{Code: ErrTruncated, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: d.cursor,
-					Message: fmt.Sprintf("Placement segment %d needs %d octets but only %d remain in the element boundary", segment.number, wirePlan.octets, d.limit-d.cursor)}
-			}
-			if err := s.decodePlacementSegment(wirePlan, md, msg, d.data[d.cursor:d.cursor+wirePlan.octets], ctx); err != nil {
+			consumed, err := s.decodePlacementSegment(wirePlan, md, msg, d.data[d.cursor:d.limit], ctx)
+			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			d.cursor += wirePlan.octets
+			if consumed < 0 || d.cursor+consumed > d.limit {
+				return &Error{Code: ErrInvalidLength, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: d.cursor,
+					Message: fmt.Sprintf("Placement segment %d consumed %d octets beyond the element boundary", segment.number, consumed)}
+			}
+			d.cursor += consumed
 			if d.cursor > d.maxEnd {
 				d.maxEnd = d.cursor
 			}
@@ -468,8 +469,12 @@ func (s *Schema) placementSegmentPresentForEncode(segment placementSegmentPlan, 
 
 func (s *Schema) decodePlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, data []byte, dec *valueDecoder, ctx *evalContext) error {
 	for _, plan := range s.placementPlansForMessage(md) {
-		matches := (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
+		matches := placementPlanMatchesFieldAnchor(md, plan, fieldAnchor) ||
 			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor)
+		if matches && plan.anchorOneof != nil && fieldAnchor != "" {
+			field := md.Fields().ByName(protoreflect.Name(fieldAnchor))
+			matches = field != nil && msg.WhichOneof(plan.anchorOneof) == field
+		}
 		if !matches {
 			continue
 		}
@@ -485,14 +490,15 @@ func (s *Schema) decodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			if dec.cursor+wirePlan.octets > len(data) {
-				return &Error{Code: ErrTruncated, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: dec.cursor,
-					Message: fmt.Sprintf("Placement segment %d needs %d octets but only %d remain", segment.number, wirePlan.octets, len(data)-dec.cursor)}
-			}
-			if err := s.decodePlacementSegment(wirePlan, md, msg, data[dec.cursor:dec.cursor+wirePlan.octets], ctx); err != nil {
+			consumed, err := s.decodePlacementSegment(wirePlan, md, msg, data[dec.cursor:], ctx)
+			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			dec.cursor += wirePlan.octets
+			if consumed < 0 || dec.cursor+consumed > len(data) {
+				return &Error{Code: ErrInvalidLength, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: dec.cursor,
+					Message: fmt.Sprintf("Placement segment %d consumed %d octets beyond the available value", segment.number, consumed)}
+			}
+			dec.cursor += consumed
 			dec.noteBitEnd(dec.cursor * 8)
 		}
 	}
