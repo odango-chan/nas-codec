@@ -193,6 +193,51 @@ func placementFieldSet(plans []*placementPlan) map[protoreflect.Name]bool {
 	return fields
 }
 
+func (s *Schema) hasPlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string) bool {
+	for _, plan := range s.placementPlansForMessage(md) {
+		if (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
+			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext) error {
+	for _, plan := range s.placementPlansForMessage(md) {
+		matches := (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
+			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor)
+		if !matches {
+			continue
+		}
+		for _, segment := range plan.segments {
+			read, err := s.placementSegmentPresentForDecode(segment, md, msg, ctx)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if !read {
+				continue
+			}
+			wirePlan, err := compilePlacementSegment(segment)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if d.cursor+wirePlan.octets > d.limit {
+				return &Error{Code: ErrTruncated, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: d.cursor,
+					Message: fmt.Sprintf("Placement segment %d needs %d octets but only %d remain in the element boundary", segment.number, wirePlan.octets, d.limit-d.cursor)}
+			}
+			if err := s.decodePlacementSegment(wirePlan, md, msg, d.data[d.cursor:d.cursor+wirePlan.octets], ctx); err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			d.cursor += wirePlan.octets
+			if d.cursor > d.maxEnd {
+				d.maxEnd = d.cursor
+			}
+		}
+	}
+	return nil
+}
+
 func (s *Schema) encodePlacementAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, ctx *evalContext, e *layoutEncoder) error {
 	for _, plan := range s.placementPlansForMessage(md) {
 		matches := (plan.anchorField != nil && fieldAnchor != "" && string(plan.anchorField.Desc.Name()) == fieldAnchor) ||
