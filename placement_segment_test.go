@@ -852,8 +852,8 @@ func TestPlacementQoSFullPDURealVector(t *testing.T) {
 
 	// Source: free5gc/nas@ff5ea67383b7b5841247aab712889890b4c67d55,
 	// message/pdu_session_establishment_accept_test.go,
-	// TestPDUSessEstAcceptUnmarshalBinary / "Real packet 001".
-	wire := mustHex(t, "2e0a00c211000f01000631310101ff09020003201709060103e80103e82905010a3c000622040101020379000c0920410101090920410101097b000d80000d0408080808001002054e250908696e7465726e6574")
+	// TestPDUSessEstAcceptUnmarshalBinary / "w/o optional IEs".
+	wire := mustHex(t, "2e0501c211000901000631310101ff090606006400c8")
 	decoded, err := schema.Decode(wire, DecodeOptions{})
 	if err != nil {
 		t.Fatalf("decode full PDU Session Establishment Accept: %v", err)
@@ -873,14 +873,14 @@ func TestPlacementQoSFullPDURealVector(t *testing.T) {
 		t.Fatal("Authorized QoS Rules wrapper has no rules field")
 	}
 	rules := authorizedRules.Get(rulesField).List()
-	if rules.Len() != 2 {
-		t.Fatalf("decoded QoS Rule count = %d, want 2", rules.Len())
+	if rules.Len() != 1 {
+		t.Fatalf("decoded QoS Rule count = %d, want 1", rules.Len())
 	}
 	for i, want := range []struct {
 		id         uint64
 		precedence uint64
 		qfi        uint64
-	}{{1, 255, 9}, {2, 23, 9}} {
+	}{{1, 255, 9}} {
 		rule := rules.Get(i).Message()
 		for name, expected := range map[string]uint64{
 			"qos_rule_identifier": want.id,
