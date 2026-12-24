@@ -35,7 +35,26 @@ The current NAS Registry contains ten `TRAILER_AFTER_BLOCK` rules:
 
 The inventory demonstrates that Placement is not a QoS-only feature. The common interpreter must cover scalar fields, segment-relative bit fields, length fields, bytes, nested messages, repeated lists, optional fields, and oneof anchors.
 
-## 3. Runtime design constraints
+## 3. Formal descriptor inventory result (2026-12-24)
+
+The required CI inventory test loads the pinned full NAS descriptor from ca-schemas and resolves all ten Placement plans. All ten anchors now resolve to the message Element Layout where one exists. In particular, R-QOSRULE-TRAILER-OCTETS anchors to the packet_filter_list oneof; the formal QoS layout represents its alternatives as ordinary field steps (packet_filter_identifiers and packet_filters), not a ONE_OF_VARIANT step. The runtime now recognizes the selected oneof member field as the oneof anchor, and a synthetic round-trip test covers selected versus unselected branches.
+
+The same inventory currently finds **24 Placement segments, 0 executable with the fixed-width segment codec, and 24 fail-closed**. This is an explicit capability result, not a passing claim that the ten rules are implemented:
+
+| Blocking metadata / shape | Segments | Meaning |
+|---|---:|---|
+| No fixed bit coordinates | 18 | The segment field needs a generic sequential/framed field codec or explicit segment-relative wire coordinates. |
+| Optional field has no machine-readable presence condition | 3 | Encode/Decode cannot determine whether the field is present without guessing. |
+| Derived/delegated field shape | 2 | Existing length/delegation semantics are not yet integrated into Placement segment execution. |
+| Undeclared bit gap | 1 | The QoS segregation/QFI octet leaves a bit not represented by a field or declared fixed region. |
+
+For QoS specifically:
+- Segment 1 (qos_rule_precedence) has no segment-relative bit coordinates. Its numeric range is not a substitute for a declared wire width.
+- Segment 2 (segregation + qos_flow_identifier) has declared bit positions but leaves the remaining high bit undeclared. The codec must not silently treat that bit as spare or force it to zero without a schema declaration.
+
+No ca-schemas files were changed. Do not infer widths, spare bits, list boundaries, or optional presence from notes, comments, field names, or numeric ranges. The current code therefore validates the generic anchor integration and fails closed on all 24 formal segments. The next engineering stage is a schema-driven sequential segment interpreter that reuses existing scalar, length, nested-message, repeated-list, and condition codecs; any missing protocol metadata must be raised separately for schema-owner resolution rather than patched by codec heuristics.
+
+## 4. Runtime design constraints
 
 1. Build one immutable Placement execution plan during schema loading. Do not interpret free-form notes.
 2. Validate the rule kind, anchor, ordered segment indices, field references, duplicate references, field-to-rule ownership, and segment-relative coordinates. Keep intentionally empty unsupported placeholder rules loadable; reject them when an operation attempts to execute them.
@@ -46,11 +65,11 @@ The inventory demonstrates that Placement is not a QoS-only feature. The common 
 7. Unknown Placement kinds, unknown field layouts, ambiguous segment sizes, and unresolved presence must fail closed with the Placement Rule ID and affected field. An intentionally empty unsupported placeholder must remain loadable for registry-level compatibility, but must fail closed if an operation references it.
 8. Keep the public API unchanged. Do not add Parse, Validate, Validator, or Serialize APIs. Do not add message-name or field-name special cases.
 
-## 4. Known Schema gap
+## 5. Known Schema gap
 
 `R-ON-DEMAND-NSSAI-INFORMATION-TRAILER` references `slice_deregistration_inactivity_timer`, which is optional and variable-position but has no machine-readable presence condition. Its notes describe the “three octets remaining” condition. Runtime must not parse notes or infer this condition. Until the Schema supplies a machine-readable boundary/presence expression or marks the rule incomplete, this case must fail closed.
 
-## 5. Implementation sequence
+## 6. Implementation sequence
 
 - **P0 — Plan construction and validation: IMPLEMENTED in PR #28.** Build immutable message-local plans during schema loading; resolve field and oneof anchors; verify that every segment field belongs to the same message, is marked `variable_position`, references the same Placement rule, and is listed exactly once. Keep intentionally empty unsupported placeholders loadable without producing a plan. Executable fixed-width Placement plans are now invoked by both value and Element Layout paths.
 - **P1 — Fixed-size segments and anchor integration: IMPLEMENTED as the first runtime slice.** `placement_segment.go` compiles segment-relative scalar/bytes bit ranges, rejects overlaps and undeclared bit gaps, composes multiple fields in one octet, and provides symmetric Encode/Decode helpers. `encodeValueFields` / `decodeValueFields` now skip Placement-owned fields and emit/decode fixed segments after the declared field or oneof anchor. Synthetic tests cover shared-octet scalar fields, fixed bytes, overlap/gap rejection, ordinary value field-anchor round trips, and an Element Layout field-anchor round trip. Cross-segment shared-octet composition remains fail-closed.
@@ -60,7 +79,7 @@ The inventory demonstrates that Placement is not a QoS-only feature. The common 
 - **P4 — Optional/conditional segments and oneof anchors:** use existing message-local condition evaluation; block unresolved external/semantic-only conditions.
 - **P5 — Formal regression:** all ten registry rules, full descriptor tests, full suite, race, and the original 408-sample replay with before/after per-sample comparison.
 
-## 6. Required regression coverage
+## 7. Required regression coverage
 
 - zero, one, and multiple list elements;
 - fixed and variable-length anchors;
@@ -70,7 +89,7 @@ The inventory demonstrates that Placement is not a QoS-only feature. The common 
 - length/count mismatch, truncation, extra trailing octets, invalid segment ordering, duplicate field references, unknown Placement kind, and missing placement metadata;
 - QoS full/delete/modify branches, including the expected `INCOMPLETE_RULE` for the genuinely unknown packet-filter component. Placement support must not turn that sample into success or mask the delegated-rule error.
 
-## 7. Explicit non-goals
+## 8. Explicit non-goals
 
 - No change to PR #26 or its R1 API work.
 - No schema/protocol reinterpretation to accommodate the current runtime.
