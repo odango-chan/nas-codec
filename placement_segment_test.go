@@ -2,6 +2,7 @@ package nascodec
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
