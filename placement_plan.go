@@ -62,6 +62,7 @@ func (s *Schema) buildPlacementPlans() error {
 			ruleIDs = append(ruleIDs, id)
 		}
 		sort.Strings(ruleIDs)
+		anchors := make(map[string]string)
 
 		for _, ruleID := range ruleIDs {
 			rule := rulesByID[ruleID]
@@ -78,6 +79,17 @@ func (s *Schema) buildPlacementPlans() error {
 			if _, exists := plans[key]; exists {
 				return newError(ErrInvalidDescriptor, "placement rule %s has duplicate plans for message %s", rule.ID, md.FullName())
 			}
+			anchorKey := "field:"
+			if plan.anchorField != nil {
+				anchorKey += string(plan.anchorField.Desc.Name())
+			} else {
+				anchorKey = "oneof:" + string(plan.anchorOneof.Name())
+			}
+			if previous, exists := anchors[anchorKey]; exists {
+				return newError(ErrInvalidDescriptor, "placement rules %s and %s share the same anchor %s in message %s",
+					previous, rule.ID, anchorKey, md.FullName())
+			}
+			anchors[anchorKey] = rule.ID
 			plans[key] = plan
 		}
 	}
