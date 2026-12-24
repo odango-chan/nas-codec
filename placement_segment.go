@@ -26,7 +26,7 @@ type placementSegmentWirePlan struct {
 	fixed  bool
 }
 
-func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
+func (s *Schema) compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
 	if segment.sharesOctetWithPrevious {
 		return nil, newError(ErrUnsupportedRule, "Placement segment %d shares an octet with the previous segment; cross-segment bit composition is not implemented",
 			segment.number)
@@ -389,7 +389,7 @@ func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescrip
 			if !read {
 				continue
 			}
-			wirePlan, err := compilePlacementSegment(segment)
+			wirePlan, err := s.compilePlacementSegment(segment)
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
