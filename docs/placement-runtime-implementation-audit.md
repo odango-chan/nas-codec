@@ -14,7 +14,7 @@ The descriptor loader already:
 - converts `NasPlacementRule` and its segments;
 - validates that Placement field references resolve.
 
-The runtime does not execute Placement rules. `ruleKindPlacement` is absent from `supportedRuleKinds`. The ordinary IE value path is `encodeValueFields` / `decodeValueFields`; it currently interprets fixed bit coordinates relative to the entire value part. Therefore, merely adding Placement to the supported-kind set would be incorrect: segment-relative fields could be written or read at the wrong offset, and variable-length list decoders could consume trailer bytes.
+The runtime does not execute Placement rules. PR #28 now builds validated message-local `placementPlan` objects during schema loading, but `ruleKindPlacement` remains absent from `supportedRuleKinds`. The ordinary IE value path is `encodeValueFields` / `decodeValueFields`; it currently interprets fixed bit coordinates relative to the entire value part. Therefore, merely adding Placement to the supported-kind set would be incorrect: segment-relative fields could be written or read at the wrong offset, and variable-length list decoders could consume trailer bytes.
 
 ## 2. Registry inventory
 
@@ -52,8 +52,8 @@ The inventory demonstrates that Placement is not a QoS-only feature. The common 
 
 ## 5. Implementation sequence
 
-- **P0 — Plan construction and validation:** create and validate Placement plans; keep unsupported execution fail-closed.
-- **P1 — Fixed-size segments:** implement relative bit/scalar/bytes fields and shared-octet composition, with synthetic descriptor tests.
+- **P0 — Plan construction and validation: IMPLEMENTED in PR #28.** Build immutable message-local plans during schema loading; resolve field and oneof anchors; verify that every segment field belongs to the same message, is marked `variable_position`, references the same Placement rule, and is listed exactly once. Keep intentionally empty unsupported placeholders loadable without producing a plan. Placement remains non-executable at this stage.
+- **P1 — Fixed-size segments: NEXT.** Implement relative bit/scalar/bytes fields and shared-octet composition, with synthetic descriptor tests.
 - **P2 — Length-delimited segments:** reuse existing length derivation, nested-message and delegated-value codecs.
 - **P3 — Repeated/list segments and anchor bounding:** implement parent-end-aware trailer reservation so container-end lists cannot consume trailer bytes.
 - **P4 — Optional/conditional segments and oneof anchors:** use existing message-local condition evaluation; block unresolved external/semantic-only conditions.
