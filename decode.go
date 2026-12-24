@@ -1078,7 +1078,14 @@ func (d *layoutDecoder) consumed() int {
 }
 
 func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, tail bool) error {
-	placementFields := placementFieldSet(s.placementPlansForMessage(md))
+	return s.decodeLayoutStepsMode(steps, md, msg, d, ctx, tail, false)
+}
+
+func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, tail, placementSegmentMode bool) error {
+	placementFields := map[protoreflect.Name]bool{}
+	if !placementSegmentMode {
+		placementFields = placementFieldSet(s.placementPlansForMessage(md))
+	}
 	for i, step := range steps {
 		switch step.Kind {
 		case layoutStepEnd:
@@ -1457,7 +1464,7 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 			}
 			terminalBlock := tail && layoutSequenceEndsAtStep(steps, i)
 			if ok {
-				if err := s.decodeLayoutSteps(step.Steps, md, msg, d, ctx, terminalBlock); err != nil {
+				if err := s.decodeLayoutStepsMode(step.Steps, md, msg, d, ctx, terminalBlock, placementSegmentMode); err != nil {
 					return err
 				}
 			} else if terminalBlock && d.cursor < d.limit && conditionRuleReferencesBlockTargets(rule, step, md, true) {
@@ -1465,7 +1472,7 @@ func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDe
 				// block body produces. For a terminal block, any remaining
 				// octets belong to that body: decode it, then require the
 				// condition to hold with the decoded fields in place.
-				if err := s.decodeLayoutSteps(step.Steps, md, msg, d, ctx, true); err != nil {
+				if err := s.decodeLayoutStepsMode(step.Steps, md, msg, d, ctx, true, placementSegmentMode); err != nil {
 					return err
 				}
 				ok, err = s.evaluateRuleForBlock(rule, step, msg, ctx, true)
