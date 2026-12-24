@@ -360,7 +360,7 @@ func (s *Schema) encodePlacementAfterAnchorMode(md protoreflect.MessageDescripto
 	if placementSegmentMode {
 		return nil
 	}
-	return s.encodePlacementAfterAnchor(md, fieldAnchor, oneofAnchor, msg, ctx, e)
+	return s.encodePlacementAfterLayoutAnchor(md, fieldAnchor, oneofAnchor, msg, ctx, e)
 }
 
 func (s *Schema) decodePlacementAfterLayoutAnchorMode(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, placementSegmentMode bool) error {
@@ -393,17 +393,74 @@ func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescrip
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			consumed, err := s.decodePlacementSegment(wirePlan, md, msg, d.data[d.cursor:d.limit], ctx)
+			if wirePlan.fixed {
+				consumed, err := s.decodePlacementSegment(wirePlan, md, msg, d.data[d.cursor:d.limit], ctx)
+				if err != nil {
+					return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy string(md.FullName()) })
+				}
+				if consumed < 0 || d.cursor+consumed > d.limit {
+					return &Error{Code: ErrInvalidLength, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: d.cursor,
+						Message: fmt.Sprintf("Placement segment %d consumed %d octets beyond the element boundary", segment.number, consumed)}
+				}
+				d.cursor += consumed
+				if d.cursor > d.maxEnd {
+					d.maxEnd = d.cursor
+				}
+				continue
+			}
+			base := d.baseOctet
+			d.baseOctet = d.cursor
+			err = s.decodeLayoutStepsMode(wirePlan.steps, md, msg, d, ctx, false, true)
+			d.baseOctet = base
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			if consumed < 0 || d.cursor+consumed > d.limit {
-				return &Error{Code: ErrInvalidLength, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: d.cursor,
-					Message: fmt.Sprintf("Placement segment %d consumed %d octets beyond the element boundary", segment.number, consumed)}
+		}
+	}
+	return nil
+}
+
+func (s *Schema) encodePlacementAfterLayoutAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, ctx *evalContext, e *layoutEncoder) error {
+	for _, plan := range s.placementPlansForMessage(md) {
+		matches := placementPlanMatchesFieldAnchor(md, plan, fieldAnchor) ||
+			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor)
+		if matches && plan.anchorOneof != nil && fieldAnchor != "" {
+			field := md.Fields().ByName(protoreflect.Name(fieldAnchor))
+			matches = field != nil && msg.WhichOneof(plan.anchorOneof) == field
+		}
+		if !matches {
+			continue
+		}
+		for _, segment := range plan.segments {
+			emit, err := s.placementSegmentPresentForEncode(segment, md, msg, ctx)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			d.cursor += consumed
-			if d.cursor > d.maxEnd {
-				d.maxEnd = d.cursor
+			if !emit {
+				continue
+			}
+			wirePlan, err := s.compilePlacementSegment(segment)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if wirePlan.fixed {
+				wire, err := s.encodePlacementSegment(wirePlan, md, msg, ctx)
+				if err != nil {
+					return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+				}
+				e.appendBytes(wire)
+				continue
+			}
+			base := e.baseOctet
+			e.baseOctet = e.cursor
+			ended, err := s.encodeLayoutStepsMode(wirePlan.steps, md, msg, e, ctx, false, true)
+			e.baseOctet = base
+			if err != nil {
+				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if !ended {
+				return &Error{Code: ErrInvalidDescriptor, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: e.cursor,
+					Message: fmt.Sprintf("Placement segment %d layout has no end step", segment.number)}
 			}
 		}
 	}
@@ -489,6 +546,10 @@ func (s *Schema) decodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 			wirePlan, err := s.compilePlacementSegment(segment)
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if !wirePlan.fixed {
+				return &Error{Code: ErrUnsupportedRule, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: dec.cursor,
+					Message: "sequential Placement segments require the Element Layout parent decoder"}
 			}
 			consumed, err := s.decodePlacementSegment(wirePlan, md, msg, data[dec.cursor:], ctx)
 			if err != nil {
