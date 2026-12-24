@@ -45,6 +45,10 @@ func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWir
 			return nil, newError(ErrUnsupportedRule, "placement segment %d field %s is not a fixed scalar or bytes field",
 				segment.number, field.Desc.FullName())
 		}
+		if field.Meta.DecoderOnly || field.LengthDeriv != nil || field.Delegation != nil || field.ElementLayout != nil {
+			return nil, newError(ErrUnsupportedRule, "placement segment %d field %s requires a derived, delegated, or decoder-only codec",
+				segment.number, field.Desc.FullName())
+		}
 		if *field.Meta.BitOctet == 0 || *field.Meta.BitWidth == 0 {
 			return nil, newError(ErrInvalidDescriptor, "placement segment %d field %s has a zero bit coordinate or width",
 				segment.number, field.Desc.FullName())
@@ -145,6 +149,9 @@ func (s *Schema) encodePlacementSegment(plan *placementSegmentWirePlan, md proto
 			if len(raw)*8 != item.width {
 				return nil, &Error{Code: ErrInvalidLength, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: -1,
 					Message: fmt.Sprintf("Placement segment bytes field has %d bits; expected %d", len(raw)*8, item.width)}
+			}
+			if err := validateValueOctets(field, len(raw)); err != nil {
+				return nil, annotate(err, func(e *Error) { e.Field = string(field.Desc.Name()); e.MessageTy = string(md.FullName()) })
 			}
 			e.writeBytesAt(item.octet, raw)
 			continue
@@ -332,7 +339,11 @@ func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md proto
 				return &Error{Code: ErrTruncated, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: start,
 					Message: "Placement segment bytes field exceeds the segment boundary"}
 			}
-			msg.Set(field.Desc, protoreflect.ValueOfBytes(append([]byte(nil), data[start:end]...)))
+			raw := append([]byte(nil), data[start:end]...)
+			if err := validateValueOctets(field, len(raw)); err != nil {
+				return annotate(err, func(e *Error) { e.Field = string(field.Desc.Name()); e.MessageTy = string(md.FullName()) })
+			}
+			msg.Set(field.Desc, protoreflect.ValueOfBytes(raw))
 			continue
 		}
 		value, err := readBits(data, item.octet, item.msb, item.width)
