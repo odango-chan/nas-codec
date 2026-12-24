@@ -745,6 +745,99 @@ func TestPlacementQoSRuleMinimalReproduction(t *testing.T) {
 	}
 }
 
+func TestPlacementQoSRuleElementLayoutRoundTrip(t *testing.T) {
+	path := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
+	if path == "" {
+		t.Skip("NAS_PLACEMENT_DESCRIPTOR is not set")
+	}
+	t.Setenv("NAS_CODEC_FULL_DESCRIPTOR", path)
+	t.Setenv("CA_NAS_DESCRIPTOR", path)
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; formal QoS schema is external")
+	}
+	md, err := schema.resolveMessage("ca.protocol.nas.v1.QosRule")
+	if err != nil {
+		t.Fatal(err)
+	}
+	layout := schema.rules["R-QOSRULE-LAYOUT"]
+	if layout == nil {
+		t.Fatal("formal QoS Rule Element Layout is missing")
+	}
+
+	source := dynamicpb.NewMessage(md)
+	setUint := func(name string, value uint32) {
+		t.Helper()
+		field := md.Fields().ByName(protoreflect.Name(name))
+		if field == nil {
+			t.Fatalf("QoS Rule field %q is missing", name)
+		}
+		source.Set(field, protoreflect.ValueOfUint32(value))
+	}
+	setUint("qos_rule_identifier", 1)
+	source.Set(md.Fields().ByName("rule_operation_code"), protoreflect.ValueOfEnum(1))
+	source.Set(md.Fields().ByName("qos_rule_precedence"), protoreflect.ValueOfUint32(42))
+	source.Set(md.Fields().ByName("segregation"), protoreflect.ValueOfBool(true))
+	source.Set(md.Fields().ByName("qos_flow_identifier"), protoreflect.ValueOfUint32(9))
+
+	packetFiltersField := md.Fields().ByName("packet_filters")
+	packetFilterList := dynamicpb.NewMessage(packetFiltersField.Message())
+	packetFilters := packetFilterList.Descriptor().Fields().ByName("packet_filters")
+	packetFilter := dynamicpb.NewMessage(packetFilters.Message())
+	packetFilter.Set(packetFilter.Descriptor().Fields().ByName("direction"), protoreflect.ValueOfEnum(1))
+	packetFilter.Set(packetFilter.Descriptor().Fields().ByName("identifier"), protoreflect.ValueOfUint32(0))
+	componentsField := packetFilter.Descriptor().Fields().ByName("components")
+	component := dynamicpb.NewMessage(componentsField.Message())
+	matchAll := component.Descriptor().Fields().ByName("match_all")
+	component.Set(matchAll, protoreflect.ValueOfMessage(dynamicpb.NewMessage(matchAll.Message())))
+	packetFilter.Mutable(componentsField).List().Append(protoreflect.ValueOfMessage(component))
+	packetFilterList.Mutable(packetFilters).List().Append(protoreflect.ValueOfMessage(packetFilter))
+	source.Set(packetFiltersField, protoreflect.ValueOfMessage(packetFilterList))
+
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	wire, err := schema.encodeLayout(layout, md, source, ctx)
+	if err != nil {
+		t.Fatalf("encode complete QoS Rule: %v", err)
+	}
+	want := []byte{0x01, 0x00, 0x06, 0x21, 0x08, 0x01, 0x01, 0x2a, 0x49}
+	if !bytes.Equal(wire, want) {
+		t.Fatalf("encoded QoS Rule = % X, want % X", wire, want)
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	consumed, err := schema.decodeLayout(layout, md, decoded, wire, ctx)
+	if err != nil {
+		t.Fatalf("decode complete QoS Rule: %v", err)
+	}
+	if consumed != len(wire) {
+		t.Fatalf("decoded QoS Rule consumed %d octets, want %d", consumed, len(wire))
+	}
+	if got := decoded.Get(md.Fields().ByName("qos_rule_precedence")).Uint(); got != 42 {
+		t.Fatalf("decoded QoS precedence = %d, want 42", got)
+	}
+	if got := decoded.Get(md.Fields().ByName("qos_flow_identifier")).Uint(); got != 9 {
+		t.Fatalf("decoded QoS flow identifier = %d, want 9", got)
+	}
+	decodedList := decoded.Get(packetFiltersField).Message().Get(packetFilters).List()
+	if decodedList.Len() != 1 {
+		t.Fatalf("decoded packet filter count = %d, want 1", decodedList.Len())
+	}
+	decodedComponents := decodedList.Get(0).Message().Get(componentsField).List()
+	if decodedComponents.Len() != 1 {
+		t.Fatalf("decoded packet filter component count = %d, want 1", decodedComponents.Len())
+	}
+	if selected := decodedComponents.Get(0).Message().WhichOneof(component.Descriptor().Oneofs().ByName("component")); selected == nil || selected.Name() != "match_all" {
+		t.Fatalf("decoded packet filter component variant = %v, want match_all", selected)
+	}
+	reencoded, err := schema.encodeLayout(layout, md, decoded, ctx)
+	if err != nil {
+		t.Fatalf("re-encode decoded QoS Rule: %v", err)
+	}
+	if !bytes.Equal(reencoded, wire) {
+		t.Fatalf("re-encoded QoS Rule = % X, want % X", reencoded, wire)
+	}
+}
+
 func TestPlacementFormalRegistryInventory(t *testing.T) {
 	path := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
 	if path == "" {

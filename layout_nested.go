@@ -325,7 +325,8 @@ func (s *Schema) encodeLayoutMessageFieldBytes(step LayoutStep, f *Field, parent
 			e.Field = step.Field
 		})
 	}
-	if rule != nil && !terminal && !bounded && s.layoutRuleMayConsumeRemaining(rule, map[string]bool{}) {
+	hasPlacement := s.hasPlacementAfterAnchor(parentMD, step.Field, "")
+	if rule != nil && !terminal && !bounded && !hasPlacement && s.layoutRuleMayConsumeRemaining(rule, map[string]bool{}) {
 		return nil, false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(parentMD.FullName()),
 			Message: "nested message layout may consume the remaining parent octets and is followed by more layout steps"}
 	}
@@ -417,12 +418,30 @@ func (s *Schema) decodeLayoutMessageField(step LayoutStep, f *Field, md protoref
 		})
 	}
 	if rule != nil {
+		hasPlacement := s.hasPlacementAfterAnchor(md, step.Field, "")
+		placementOctets := 0
 		if !terminal && s.layoutRuleMayConsumeRemaining(rule, map[string]bool{}) {
-			return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
-				Message: "nested message layout may consume the remaining parent octets and is followed by more layout steps"}
+			if !hasPlacement {
+				return &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+					Message: "nested message layout may consume the remaining parent octets and is followed by more layout steps"}
+			}
+			var err error
+			placementOctets, err = s.placementTrailerOctetsForDecodeAfterAnchor(md, step.Field, "", msg, ctx)
+			if err != nil {
+				return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+			}
+			if placementOctets > d.limit-d.cursor {
+				return &Error{Code: ErrInvalidLength, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+					Message: fmt.Sprintf("Placement trailer needs %d octets but only %d remain in the parent element", placementOctets, d.limit-d.cursor)}
+			}
 		}
 		child := dynamicpb.NewMessage(childMD)
+		oldLimit := d.limit
+		if placementOctets > 0 {
+			d.limit -= placementOctets
+		}
 		consumed, err := s.decodeLayout(rule, childMD, child, d.data[d.cursor:d.limit], ctx)
+		d.limit = oldLimit
 		if err != nil {
 			return annotate(err, func(e *Error) {
 				e.MessageTy = string(md.FullName())

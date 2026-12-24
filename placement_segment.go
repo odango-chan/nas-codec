@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
@@ -656,6 +657,50 @@ func (s *Schema) placementSegmentPresentForDecode(segment placementSegmentPlan, 
 			Message: fmt.Sprintf("Placement segment %d has optional fields without machine-readable presence conditions", segment.number)}
 	}
 	return present, nil
+}
+
+// placementTrailerOctetsForDecodeAfterAnchor predicts the fixed-width Placement
+// tail that follows an anchor. It evaluates segment presence in order on a
+// shadow message, making fields from an earlier present segment visible to
+// later segment conditions without mutating the destination message.
+func (s *Schema) placementTrailerOctetsForDecodeAfterAnchor(md protoreflect.MessageDescriptor, fieldAnchor, oneofAnchor string, msg protoreflect.Message, ctx *evalContext) (int, error) {
+	total := 0
+	for _, plan := range s.placementPlansForMessage(md) {
+		matches := placementPlanMatchesFieldAnchor(md, plan, fieldAnchor) ||
+			(plan.anchorOneof != nil && oneofAnchor != "" && string(plan.anchorOneof.Name()) == oneofAnchor)
+		if !matches {
+			continue
+		}
+		shadow := proto.Clone(msg.Interface()).ProtoReflect()
+		if plan.anchorOneof != nil && fieldAnchor != "" {
+			field := md.Fields().ByName(protoreflect.Name(fieldAnchor))
+			if field == nil || shadow.WhichOneof(plan.anchorOneof) != field {
+				continue
+			}
+		}
+		for _, segment := range plan.segments {
+			present, err := s.placementSegmentPresentForDecode(segment, md, shadow, ctx)
+			if err != nil {
+				return 0, annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if !present {
+				continue
+			}
+			wirePlan, err := s.compilePlacementSegment(segment)
+			if err != nil {
+				return 0, annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+			}
+			if !wirePlan.fixed {
+				return 0, &Error{Code: ErrUnsupportedRule, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: -1,
+					Message: fmt.Sprintf("Placement segment %d has no fixed decode boundary before its anchor's container-end child", segment.number)}
+			}
+			total += wirePlan.octets
+			for _, field := range segment.fields {
+				shadow.Set(field.Desc, field.Desc.Default())
+			}
+		}
+	}
+	return total, nil
 }
 
 func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, data []byte, ctx *evalContext) (int, error) {
