@@ -458,7 +458,7 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 			}
 			layoutFound = true
 			if err := schema.validatePlacementLayoutAnchors(plan.message, rule.ElementLayout.Steps); err != nil {
-				t.Logf("Placement %s Element Layout %s anchor not yet executable: %v", plan.rule.ID, rule.ID, err)
+				t.Errorf("Placement %s Element Layout %s anchor is not executable: %v", plan.rule.ID, rule.ID, err)
 			}
 			break
 		}
