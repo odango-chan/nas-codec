@@ -45,7 +45,7 @@ func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWir
 			return nil, newError(ErrUnsupportedRule, "placement segment %d field %s is not a fixed scalar or bytes field",
 				segment.number, field.Desc.FullName())
 		}
-		if field.Meta.DecoderOnly || field.LengthDeriv != nil || field.Delegation != nil || field.ElementLayout != nil {
+		if field.Meta.DecoderOnly || field.LengthDeriv != nil || field.Count != nil || field.Delegation != nil || field.ElementLayout != nil {
 			return nil, newError(ErrUnsupportedRule, "placement segment %d field %s requires a derived, delegated, or decoder-only codec",
 				segment.number, field.Desc.FullName())
 		}
