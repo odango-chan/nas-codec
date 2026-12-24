@@ -318,6 +318,75 @@ func TestElementLayoutRejectsMissingPlacementAnchor(t *testing.T) {
 	}
 }
 
+func TestPlacementSequentialSegmentRoundTripCountedRepeatedField(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaItemsValue")
+	items := placementSegmentField(t, fields, "items")
+	items.Meta.Presence = presenceMandatory
+	items.Meta.VariablePosition = true
+	items.Meta.PlacementRuleID = "R-TEST-SEQUENTIAL-PLACEMENT"
+	rule := &Rule{
+		ID:   "R-TEST-SEQUENTIAL-PLACEMENT",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "count",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: string(md.FullName()), Field: "items"}},
+			}},
+		},
+	}
+	items.Placement = rule
+	plan, err := schema.buildPlacementPlan(md, fields, rule)
+	if err != nil {
+		t.Fatalf("build sequential Placement plan: %v", err)
+	}
+	schema.placementPlans = map[placementPlanKey]*placementPlan{
+		{message: md.FullName(), ruleID: rule.ID}: plan,
+	}
+	wirePlan, err := schema.compilePlacementSegment(plan.segments[0])
+	if err != nil {
+		t.Fatalf("compile repeated Placement segment: %v", err)
+	}
+	if wirePlan.fixed || len(wirePlan.steps) != 2 || wirePlan.steps[0].Kind != layoutStepRepeatedElement {
+		t.Fatalf("repeated Placement segment did not compile to a sequential repeated-element layout: %+v", wirePlan)
+	}
+
+	countField := md.Fields().ByName("count")
+	itemsField := md.Fields().ByName("items")
+	source := dynamicpb.NewMessage(md)
+	source.Set(countField, protoreflect.ValueOfUint32(1))
+	item := dynamicpb.NewMessage(itemsField.Message())
+	item.Set(itemsField.Message().Fields().ByName("item_type"), protoreflect.ValueOfUint32(1))
+	item.Set(itemsField.Message().Fields().ByName("item_level"), protoreflect.ValueOfUint32(0x123))
+	source.Mutable(itemsField).List().Append(protoreflect.ValueOfMessage(item))
+	ctx := &evalContext{schema: schema, context: map[string]bool{}}
+	enc := &layoutEncoder{}
+	if err := schema.encodePlacementAfterAnchor(md, "count", "", source, ctx, enc); err != nil {
+		t.Fatalf("encode sequential Placement segment: %v", err)
+	}
+	if !bytes.Equal(enc.data, []byte{0x11, 0x23}) {
+		t.Fatalf("encoded sequential Placement segment = % X, want 11 23", enc.data)
+	}
+
+	decoded := dynamicpb.NewMessage(md)
+	decoded.Set(countField, protoreflect.ValueOfUint32(1))
+	dec := &valueDecoder{}
+	if err := schema.decodePlacementAfterAnchor(md, "count", "", decoded, enc.data, dec, ctx); err != nil {
+		t.Fatalf("decode sequential Placement segment: %v", err)
+	}
+	if dec.cursor != 2 {
+		t.Fatalf("decoded sequential Placement cursor = %d, want 2", dec.cursor)
+	}
+	got := decoded.Get(itemsField).List()
+	if got.Len() != 1 {
+		t.Fatalf("decoded repeated Placement items = %d, want 1", got.Len())
+	}
+	if value := got.Get(0).Message().Get(itemsField.Message().Fields().ByName("item_level")).Uint(); value != 0x123 {
+		t.Fatalf("decoded repeated Placement item_level = 0x%X, want 0x123", value)
+	}
+}
+
 func TestPlacementOneofAnchorThroughSelectedFieldStep(t *testing.T) {
 	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaVariantValue")
 	trailer := placementSegmentField(t, fields, "variant_length")
