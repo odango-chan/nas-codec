@@ -130,6 +130,10 @@ func compileFixedPlacementSegment(segment placementSegmentPlan) (*placementSegme
 				segment.number, bit)
 		}
 	}
+	for _, field := range segment.fields {
+		plan.steps = append(plan.steps, LayoutStep{Kind: layoutStepField, Field: string(field.Desc.Name())})
+	}
+	plan.steps = append(plan.steps, LayoutStep{Kind: layoutStepEnd})
 	return plan, nil
 }
 
@@ -432,21 +436,6 @@ func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescrip
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			if wirePlan.fixed {
-				consumed, err := s.decodePlacementSegment(wirePlan, md, msg, d.data[d.cursor:d.limit], ctx)
-				if err != nil {
-					return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
-				}
-				if consumed < 0 || d.cursor+consumed > d.limit {
-					return &Error{Code: ErrInvalidLength, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: d.cursor,
-						Message: fmt.Sprintf("Placement segment %d consumed %d octets beyond the element boundary", segment.number, consumed)}
-				}
-				d.cursor += consumed
-				if d.cursor > d.maxEnd {
-					d.maxEnd = d.cursor
-				}
-				continue
-			}
 			base := d.baseOctet
 			d.baseOctet = d.cursor
 			err = s.decodeLayoutStepsMode(wirePlan.steps, md, msg, d, ctx, false, true)
@@ -481,14 +470,6 @@ func (s *Schema) encodePlacementAfterLayoutAnchor(md protoreflect.MessageDescrip
 			wirePlan, err := s.compilePlacementSegment(segment)
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
-			}
-			if wirePlan.fixed {
-				wire, err := s.encodePlacementSegment(wirePlan, md, msg, ctx)
-				if err != nil {
-					return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
-				}
-				e.appendBytes(wire)
-				continue
 			}
 			base := e.baseOctet
 			e.baseOctet = e.cursor
