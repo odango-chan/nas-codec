@@ -38,7 +38,7 @@ func compilePlacementSegment(segment placementSegmentPlan) (*placementSegmentWir
 	if IsCode(err, ErrInvalidDescriptor) {
 		return nil, err
 	}
-	return compileSequentialPlacementSegment(segment)
+	return s.compileSequentialPlacementSegment(segment)
 }
 
 func compileFixedPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
@@ -133,7 +133,7 @@ func compileFixedPlacementSegment(segment placementSegmentPlan) (*placementSegme
 	return plan, nil
 }
 
-func compileSequentialPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
+func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan) (*placementSegmentWirePlan, error) {
 	plan := &placementSegmentWirePlan{}
 	for _, field := range segment.fields {
 		if field == nil {
@@ -579,7 +579,7 @@ func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md proto
 		if field.Condition != nil && field.Condition.Condition != nil {
 			applies, satisfied, err := s.evaluateConditionForOperation(field, msg, ctx, true)
 			if err != nil {
-				return annotate(err, func(e *Error) {
+				return 0, annotate(err, func(e *Error) {
 					e.Field = string(field.Desc.Name())
 					e.MessageTy = string(md.FullName())
 				})
@@ -592,7 +592,7 @@ func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md proto
 			start := item.octet - 1
 			end := start + item.width/8
 			if end > len(data) {
-				return &Error{Code: ErrTruncated, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: start,
+				return 0, &Error{Code: ErrTruncated, Field: string(field.Desc.Name()), MessageTy: string(md.FullName()), Offset: start,
 					Message: "Placement segment bytes field exceeds the segment boundary"}
 			}
 			raw := append([]byte(nil), data[start:end]...)
@@ -619,5 +619,5 @@ func (s *Schema) decodePlacementSegment(plan *placementSegmentWirePlan, md proto
 			return annotate(err, func(e *Error) { e.Field = string(field.Desc.Name()) })
 		}
 	}
-	return nil
+	return plan.octets, nil
 }
