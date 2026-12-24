@@ -888,8 +888,11 @@ func TestPlacementQoSFullPDURealVector(t *testing.T) {
 			"qos_flow_identifier": want.qfi,
 		} {
 			field := rule.Descriptor().Fields().ByName(protoreflect.Name(name))
-			if field == nil || rule.Get(field).Uint() != expected {
-				t.Fatalf("QoS Rule %d field %s = %v, want %d", i+1, name, rule.Get(field).Interface(), expected)
+			if field == nil {
+				t.Fatalf("QoS Rule %d is missing field %s", i+1, name)
+			}
+			if got := rule.Get(field).Uint(); got != expected {
+				t.Fatalf("QoS Rule %d field %s = %d, want %d", i+1, name, got, expected)
 			}
 		}
 	}
