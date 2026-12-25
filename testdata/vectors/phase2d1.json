@@ -3,7 +3,6 @@
   "schema": {
     "schema_version": "2.4.0",
     "rules_registry_version": 8,
-    "descriptor_sha256": "9cd48e67cc3eeab6c0049aefefcec541a83a530bce424ea1174ead888c676ff5",
     "nas_messages": 58,
     "rules": 833
   },
