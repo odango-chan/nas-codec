@@ -11,7 +11,7 @@ package nascodec
 // Keep this mapping in the NAS implementation. It is not a generic protocol
 // coordinate system and is not exported as a shared wire API.
 
-func nasBitOffset(octet, msb int) int {
+func bitOffset(octet, msb int) int {
 	return (octet-1)*8 + (8 - msb)
 }
 
@@ -26,7 +26,7 @@ func readBits(data []byte, octet, msb, width int) (uint64, error) {
 	if width < 0 {
 		return 0, newError(ErrInvalidDescriptor, "negative bit width")
 	}
-	return readBitsAt(data, nasBitOffset(octet, msb), width)
+	return readBitsAt(data, bitOffset(octet, msb), width)
 }
 
 // writeBits writes width bits of v into buf at the NAS schema coordinates.
@@ -35,7 +35,7 @@ func writeBits(buf []byte, octet, msb, width int, v uint64) {
 	if width == 0 {
 		return
 	}
-	writeBitsAt(buf, nasBitOffset(octet, msb), width, v)
+	writeBitsAt(buf, bitOffset(octet, msb), width, v)
 }
 
 // ensureBits grows the buffer so that width bits at NAS schema coordinates fit.
@@ -43,6 +43,6 @@ func ensureBits(buf []byte, octet, msb, width int) []byte {
 	if width == 0 {
 		return buf
 	}
-	need := (nasBitOffset(octet, msb) + width + 7) / 8
+	need := (bitOffset(octet, msb) + width + 7) / 8
 	return ensureOctets(buf, need)
 }
