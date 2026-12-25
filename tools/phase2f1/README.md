@@ -13,8 +13,7 @@ Place the Phase 2-E corpus outside the repository:
 - `samples.csv` (408 rows, SHA-256 `4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb`)
 - `contexts.csv` (848 rows)
 - `nas_schema.descriptor.pb` from `odango-chan/ca-schemas@707d8132b5e28478589402410ceaae26f230e263`,
-  path `packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb`,
-  SHA-256 `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`
+  path `packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb`
 
 ## Run
 
