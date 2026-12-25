@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H, 4-B/4-C/4-D, 5-B/5-C/5-D, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I, 4-B/4-C/4-D, 5-B/5-C/5-D, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -293,6 +293,18 @@ Phase 3-H adds `LengthWidthNoneIffProof.lean`:
   exactly when a direction error occurs or two distinct candidate widths exist.
 
 This is a failure characterization for the abstract LENGTH_WIDTH selection
+model. It does not prove the actual Runtime length derivation/count parser,
+malformed-length policy, variable widths or Go source refinement.
+
+## Phase 3-I — exact length-width success characterization
+
+Phase 3-I adds `LengthWidthSomeIffProof.lean`:
+
+- `select_length_width_some_iff` characterizes `some w` exactly: no direction
+  error, every candidate width equals `w`, and `w` is either the default or a
+  candidate.
+
+This is a success characterization for the abstract LENGTH_WIDTH selection
 model. It does not prove the actual Runtime length derivation/count parser,
 malformed-length policy, variable widths or Go source refinement.
 
@@ -899,6 +911,8 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 - Phase 3-H characterizes length-width selection failure exactly (direction
   error or conflicting candidates); it is not the Runtime length derivation or
   Go source refinement.
+- Phase 3-I characterizes length-width selection success exactly; it is not the
+  Runtime length derivation or Go source refinement.
 - Phase 4-A models condition AST presence/unknown truth tables and the three
   presence relations, but not the real descriptor evaluator, reference/scope
   resolution, readiness classification, Decode/Encode evaluator equivalence or
@@ -1010,12 +1024,13 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
 lake env lean LengthWidthProof.lean
 lake env lean LengthWidthNoneIffProof.lean
+lake env lean LengthWidthSomeIffProof.lean
 lake env lean LengthCountProof.lean
 lake env lean LengthExactProof.lean
 lake env lean ConditionPresenceProof.lean
@@ -1058,7 +1073,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/4-B/4-C/4-D/5-B/5-C/5-D/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/4-B/4-C/4-D/5-B/5-C/5-D/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -1086,8 +1101,8 @@ lake env lean RegistryBuildDispatchProof.lean
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
-   refinement (the abstract selection failure characterization is now
-   Phase 3-H).
+   refinement (the abstract selection failure/success characterizations are now
+   Phases 3-H and 3-I).
 3. Connect F04/F05 to the actual descriptor condition/branch evaluator,
    actual Descriptor rule-list readiness walk, dynamic ProtoBuf graph
    construction, concrete repeated/nested traversal semantics, tree-path
