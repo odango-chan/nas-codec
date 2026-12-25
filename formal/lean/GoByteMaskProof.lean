@@ -1,4 +1,3 @@
-import Lean.Elab.Tactic.BVDecide
 import GoBitLoopProof
 
 namespace PlacementProof
@@ -27,7 +26,7 @@ theorem go_byte_mask_sets_selected_bit
     (octet : BitVec 8) (bitFromMSB : Fin 8) (value : Bool) :
     (goByteWriteBit octet bitFromMSB value).getLsbD
         (7 - bitFromMSB.val) = value := by
-  fin_cases bitFromMSB <;> simp [goByteWriteBit, goByteMask] <;> bv_decide
+  decide
 
 /--
 The Go byte mask update preserves every non-selected bit in the same octet.
@@ -40,8 +39,7 @@ theorem go_byte_mask_preserves_other_bits
     (goByteWriteBit octet bitFromMSB value).getLsbD
         (7 - otherFromMSB.val) =
       octet.getLsbD (7 - otherFromMSB.val) := by
-  fin_cases bitFromMSB <;> fin_cases otherFromMSB <;>
-    simp_all [goByteWriteBit, goByteMask] <;> bv_decide
+  decide
 
 #print axioms go_byte_mask_sets_selected_bit
 #print axioms go_byte_mask_preserves_other_bits
