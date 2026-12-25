@@ -41,7 +41,7 @@ jobs:
             checked_field_round_trip \
             segment_3_2_3_round_trip \
             segment_3_2_3_fits_octet \
-            segment_3_2_3_injective; do
+            segment_3_2_3_injective \\\n            segment_3_2_3_decode_bounds \\\n            segment_3_2_3_decode_encode; do
             if ! grep -q "'PlacementProof.${theorem}'" proof-audit.log; then
               echo "Missing axiom audit for ${theorem}"
               exit 1
