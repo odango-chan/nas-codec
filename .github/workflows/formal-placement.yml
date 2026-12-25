@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof RegistryValidationProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof RegistryValidationProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -39,6 +39,7 @@ jobs:
           lake env lean LengthBoundaryProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthMeasureProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthWidthProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthCountProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ConditionPresenceProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean BranchSelectionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ScopeResolutionProof.lean 2>&1 | tee -a proof-audit.log
@@ -268,6 +269,12 @@ jobs:
               "select_branch_some_mem",
               "select_branch_deterministic",
               "select_branch_none_of_all_false",
+              "count_from_bits_zero_width",
+              "count_from_bits_nonzero",
+              "count_times_element_le",
+              "count_derived_le_total",
+              "count_remainder_lt",
+              "count_zero_when_total_lt_header",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

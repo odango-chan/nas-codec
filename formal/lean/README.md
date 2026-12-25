@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D, 4-B, 5-B, 6-B/6-C/6-D)
+# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E, 4-B, 5-B, 6-B/6-C/6-D)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -233,6 +233,24 @@ This is a contiguous fixed-width validator model. It does not prove the actual
 Placement compiler, variable-length/conditional fields, zero-width overlap
 semantics beyond this validator, all 24 Placement segments or the Go source
 implementation.
+
+## Phase 3-E — length-derived element count arithmetic (F02)
+
+Phase 3-E adds `LengthCountProof.lean`:
+
+- `countFromBits` derives a repeated-element count from a total bit length, a
+  header bit length and an element bit width (zero width is treated as no
+  derivable count).
+- `count_from_bits_zero_width` and `count_from_bits_nonzero` cover the zero and
+  positive-width cases; `count_zero_when_total_lt_header` covers a total
+  shorter than the header.
+- `count_times_element_le` and `count_derived_le_total` show the derived count
+  times element width (and header + that product) fits within the total.
+- `count_remainder_lt` shows the leftover length is smaller than one element.
+
+This is abstract arithmetic for a count derivation. It does not prove the
+actual Runtime length derivation/count parser, malformed-length policy,
+variable element widths, conditional blocks or Go source refinement.
 
 ## Phase 4-A — Condition presence, branch and unknown handling (F04)
 
@@ -507,6 +525,9 @@ Go source refinement.
 - Phase 3-D proves soundness of a simple contiguous fixed-width field validator
   (acceptance implies coverage, disjointness and unique ownership); it is not
   the full Placement compiler or variable/conditional layout interpreter.
+- Phase 3-E proves arithmetic soundness of a count derived from total/header/
+  element bit widths, including remainder < element width; it is not the
+  Runtime length derivation or a malformed-length policy.
 - Phase 4-A models condition AST presence/unknown truth tables and the three
   presence relations, but not the real descriptor evaluator, reference/scope
   resolution, readiness classification, Decode/Encode evaluator equivalence or
@@ -561,11 +582,12 @@ Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof PlacementValidationProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
 lake env lean LengthWidthProof.lean
+lake env lean LengthCountProof.lean
 lake env lean ConditionPresenceProof.lean
 lake env lean BranchSelectionProof.lean
 lake env lean ScopeResolutionProof.lean
@@ -584,7 +606,7 @@ lake env lean RegistryValidationProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-C + 3-D/4-B/5-B/6-B/6-C/6-D) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/4-B/5-B/6-B/6-C/6-D) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -598,10 +620,11 @@ lake env lean RegistryValidationProof.lean
    invalid-input rejection, contiguous-layout validator soundness, and
    dynamic instance-stack resolution, fail-closed error propagation, and
    registry well-formedness/unambiguous dispatch, and conditional branch
-   selection/unknown-guard handling.
+   selection/unknown-guard handling, and length-derived count arithmetic.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
-   discriminator/direction extraction, model length derivations and counts,
-   conditional/overlapping boundaries, overflow and Go source refinement.
+   discriminator/direction extraction, actual Runtime length derivation/count
+   parser, conditional/overlapping boundaries, overflow and Go source
+   refinement.
 3. Connect F04/F05 to the actual descriptor condition/branch evaluator,
    dynamic ProtoBuf graph construction, repeated/nested traversal, readiness
    classification and Decode/Encode evaluator equivalence.
