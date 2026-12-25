@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E/3-F, 4-B, 5-B, 6-B/6-C/6-D)
+# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E/3-F, 4-B, 5-B, 6-B/6-C/6-D, 7-C)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -473,6 +473,24 @@ Together with Phase 7-A, the simple micro-message satisfies both
 `Encode(Decode(b)) = b` for valid bytes. This remains a generic micro-message,
 not the actual Descriptor-driven NAS codec.
 
+## Phase 7-C — two-field fixed-width message round trip
+
+Phase 7-C adds `TwoFieldRoundTripProof.lean`:
+
+- `TwoFieldMessage` has a header octet and two one-octet fields;
+  `encodeTwoField` uses one-octet big-endian field encoding and
+  `decodeTwoField` accepts exactly three octets.
+- `decode_encode_two_field` proves `Decode(Encode(x)) = x` for in-range field
+  values.
+- `encode_decode_two_field` proves canonical `Encode(Decode(b)) = b` for valid
+  octet bytes.
+- `encode_two_field_length` proves the encoded message has three octets.
+
+This extends the round-trip model from one header plus optional payload to
+three fixed one-octet fields. It still does not prove Descriptor-driven
+layouts, variable/conditional/repeated fields, Placement or Go source
+refinement.
+
 ## Phase 8-A — checked overflow and bounded slice errors (F08)
 
 Phase 8-A adds `ErrorBoundaryProof.lean` and starts the F08 error/boundary
@@ -584,6 +602,8 @@ Go source refinement.
 - Phase 7-B adds the reverse `Encode(Decode(b)) = b` for canonical valid bytes
   of the same micro-message; it still does not prove full message layouts,
   conditions/Placement, semantic normalization or Go source refinement.
+- Phase 7-C adds a two-field fixed-width message round trip; it is still not a
+  Descriptor-driven layout or variable/conditional/repeated field model.
 - Phase 8-A models checked UInt64 overflow rejection and bounded slice
   success/rejection, but not the Go `int` implementation, complete Runtime
   error propagation, termination/resource bounds or Go source refinement.
@@ -604,7 +624,7 @@ Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -617,6 +637,7 @@ lake env lean InstanceScopeProof.lean
 lake env lean MessageDispatchProof.lean
 lake env lean MessageRoundTripProof.lean
 lake env lean MessageReverseRoundTripProof.lean
+lake env lean TwoFieldRoundTripProof.lean
 lake env lean ErrorBoundaryProof.lean
 lake env lean ErrorPropagationProof.lean
 lake env lean DispatchOffsetProof.lean
@@ -629,7 +650,7 @@ lake env lean RegistryValidationProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/3-F/4-B/5-B/6-B/6-C/6-D) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/3-F/4-B/5-B/6-B/6-C/6-D/7-C) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -644,7 +665,7 @@ lake env lean RegistryValidationProof.lean
    dynamic instance-stack resolution, fail-closed error propagation, and
    registry well-formedness/unambiguous dispatch, and conditional branch
    selection/unknown-guard handling, length-derived count arithmetic, and
-   sequential placement composition.
+   sequential placement composition, and a two-field fixed-width round trip.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
@@ -656,9 +677,9 @@ lake env lean RegistryValidationProof.lean
    descriptor-to-execution-path coverage (selector-offset agreement, bounded
    header-selector extraction and registry well-formedness are now modelled by
    Phases 6-B/6-C/6-D).
-5. Complete F07: lift the micro-message round trip to full Descriptor-driven
-   layouts, repeated/conditional fields, semantic normalization and the actual
-   Runtime implementation.
+5. Complete F07: lift the micro-message and two-field round trips to full
+   Descriptor-driven layouts, repeated/conditional fields, semantic
+   normalization and the actual Runtime implementation.
 6. Complete F08: connect checked UInt64/bounded-slice, simple-message
    rejection and error-propagation models to Go `int` arithmetic, concrete
    Runtime error-code paths, termination and resource bounds.
