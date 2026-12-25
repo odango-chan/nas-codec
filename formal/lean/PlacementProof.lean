@@ -329,11 +329,7 @@ theorem decode_encode_msb_field_octets
     dsimp [scale]
     exact Nat.pow_pos (by decide)
   have hdivide : value * scale / scale = value := by
-    apply Nat.div_eq_of_lt_le
-    all_goals
-      first
-      | omega
-      | exact Nat.mul_lt_mul_of_pos_right (Nat.lt_succ_self value) hscale
+    apply Nat.div_eq_of_lt_le <;> omega
   have hencoded :
       decodeBigEndianOctets (encodeMSBFieldOctets width value) =
         value * 2 ^ padding := by
@@ -457,11 +453,7 @@ theorem decode_encode_msb_field_at_offset
     dsimp [scale]
     exact Nat.pow_pos (by decide)
   have hdivide : value * scale / scale = value := by
-    apply Nat.div_eq_of_lt_le
-    all_goals
-      first
-      | omega
-      | exact Nat.mul_lt_mul_of_pos_right (Nat.lt_succ_self value) hscale
+    apply Nat.div_eq_of_lt_le <;> omega
   have hlength :
       (encodeMSBFieldAtOffsetOctets octetCount start width value).length =
         octetCount := by
