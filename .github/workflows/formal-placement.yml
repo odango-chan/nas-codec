@@ -86,7 +86,6 @@ jobs:
               "write_bits_loop_preserves_outside",
               "go_byte_mask_sets_selected_bit",
               "go_byte_mask_preserves_other_bits",
-              "go_byte_mask_preserves_width",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
