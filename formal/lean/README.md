@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 3-B
+# Formal Placement proof experiment — Phase 0 through Phase 3-C
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -182,11 +182,42 @@ descriptor's `LENGTH_WIDTH` case selection, how a named field's runtime value
 is obtained, count fields, conditional/overlapping boundaries, `int`/`uint64`
 overflow, or Go source refinement.
 
+## Phase 3-C — LENGTH_WIDTH case selection
+
+Phase 3-C adds `LengthWidthProof.lean` and starts the selection model for
+`evaluateLengthWidthRule`:
+
+- `LengthWidthCase` records a discriminator value, selected width and optional
+  message-direction restriction.
+- `lengthWidthHasDirectionError` models Go's `CONDITION_VIOLATION` when a
+  matching directional case is evaluated with an unknown caller direction.
+- `lengthWidthCandidates` collects widths of value-matching cases whose
+  direction is unrestricted or matches the caller direction.
+- `selectLengthWidth` uses the default when there are no candidates, returns
+  the unique candidate width, and rejects conflicting candidate widths.
+
+The five audited theorems establish:
+
+- `select_length_width_direction_error` — a matching directional case with an
+  unknown caller direction rejects;
+- `select_length_width_no_candidates` — no candidate returns the default;
+- `select_length_width_unique` — a unique candidate returns its width;
+- `select_length_width_conflict` — two distinct candidate widths reject;
+- `select_length_width_ok_all_candidates` — every successful non-empty result
+  equals every candidate width.
+
+This models the selection arithmetic and fail-closed conflict/direction rules,
+not the actual descriptor's field lookup, how the discriminator value or
+message direction is obtained, or the Go source implementation.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
 - Phase 3-A proves length-prefix decoding and following/inclusive boundary arithmetic for the abstract model, but not length-width selection, derivations, counts, named-field/constant measures, or conditional/overlapping boundaries.
 - Phase 3-B adds Go width restriction, constant-length and named-field measure arithmetic; it still does not prove the actual descriptor's LENGTH_WIDTH selection, runtime named-field lookup, counts, conditional/overlapping boundaries or Go source refinement.
+- Phase 3-C models LENGTH_WIDTH default/case width selection, unknown-direction
+  rejection and conflicting-width rejection, but not runtime descriptor field
+  lookup, direction/value extraction, or Go source refinement.
 - The formal model still does not cover full variable-length fields, conditional presence, sequential Element Layout execution, compiler acceptance, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
@@ -196,23 +227,25 @@ overflow, or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
+lake env lean LengthWidthProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–3-B) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–3-C) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
    following/inclusive boundary arithmetic, Go width restriction, constant and
-   named-field length measures are kernel-checked.
-2. Complete F02: model the actual descriptor's `LENGTH_WIDTH` selection,
-   length derivations, counts, runtime named-field lookup, conditional/overlapping
-   boundaries, and overflow/source refinement.
+   named-field length measures, and LENGTH_WIDTH default/case selection
+   arithmetic are kernel-checked.
+2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
+   discriminator/direction extraction, model length derivations and counts,
+   conditional/overlapping boundaries, overflow and Go source refinement.
 3. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
