@@ -70,7 +70,7 @@ jobs:
             exit 1
           fi
       - name: Check R4 external replay tool syntax
-        run: python3 -m py_compile tools/r4/replay.py
+        run: python3 -c 'import ast, pathlib; ast.parse(pathlib.Path("tools/r4/replay.py").read_text(encoding="utf-8"))'
       - name: Provision pinned ca-schemas NAS descriptor
         run: |
           set -euo pipefail
