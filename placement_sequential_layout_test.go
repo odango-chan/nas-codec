@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/dynamicpb"
 )
 
@@ -69,6 +70,100 @@ func TestPlacementSequentialLayoutTrailers(t *testing.T) {
 			}
 			if !bytes.Equal(got, wire) {
 				t.Fatalf("round trip got % X, want % X", got, wire)
+			}
+		})
+	}
+}
+
+func TestPlacementProtocolDescriptionPayloadInformationListRoundTrip(t *testing.T) {
+	path := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
+	if path == "" {
+		t.Skip("NAS_PLACEMENT_DESCRIPTOR is not set")
+	}
+	t.Setenv("NAS_CODEC_FULL_DESCRIPTOR", path)
+	t.Setenv("CA_NAS_DESCRIPTOR", path)
+	schema := loadExternalFullDescriptor(t)
+	rule := schema.rules["R-PROTOCOL-DESCRIPTION-ENTRY-LAYOUT"]
+	if rule == nil || rule.ElementLayout == nil {
+		t.Fatal("formal Protocol Description Entry layout is missing")
+	}
+	md, err := schema.resolveMessage("ca.protocol.nas.v1.ProtocolDescriptionEntry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, ok := schema.placementPlan(md, "R-PROTOCOL-DESCRIPTION-PAYLOAD-INFORMATION-LIST-PLACEMENT")
+	if !ok {
+		t.Fatal("formal RTP payload information Placement plan is missing")
+	}
+	if !schema.placementCoveredBySequentialLayout(plan) {
+		t.Fatal("RTP payload information Placement is not recognized as covered by its conditional Element Layout")
+	}
+
+	build := func(headerExtension bool) protoreflect.Message {
+		source := dynamicpb.NewMessage(md)
+		flagsField := md.Fields().ByName("flags")
+		flags := dynamicpb.NewMessage(flagsField.Message())
+		flags.Set(flags.Descriptor().Fields().ByName("rtp_payload_information_list_presence_indicator"), protoreflect.ValueOfBool(true))
+		flags.Set(flags.Descriptor().Fields().ByName("rtp_header_extension_information_presence_indicator"), protoreflect.ValueOfBool(headerExtension))
+		flags.Set(flags.Descriptor().Fields().ByName("transport_protocol"), protoreflect.ValueOfEnum(1))
+		source.Set(flagsField, protoreflect.ValueOfMessage(flags))
+
+		if headerExtension {
+			extensionField := md.Fields().ByName("rtp_header_extension_information")
+			extension := dynamicpb.NewMessage(extensionField.Message())
+			extension.Set(extension.Descriptor().Fields().ByName("rtp_header_extension_type"), protoreflect.ValueOfEnum(1))
+			extension.Set(extension.Descriptor().Fields().ByName("rtp_header_extension_id"), protoreflect.ValueOfUint32(2))
+			source.Set(extensionField, protoreflect.ValueOfMessage(extension))
+		}
+
+		listField := md.Fields().ByName("rtp_payload_information_list")
+		list := dynamicpb.NewMessage(listField.Message())
+		entryField := list.Descriptor().Fields().ByName("rtp_payload_information")
+		entry := dynamicpb.NewMessage(entryField.Message())
+		entry.Set(entry.Descriptor().Fields().ByName("rtp_payload_format"), protoreflect.ValueOfEnum(1))
+		typeField := entry.Descriptor().Fields().ByName("rtp_payload_types")
+		payloadType := dynamicpb.NewMessage(typeField.Message())
+		payloadType.Set(payloadType.Descriptor().Fields().ByName("rtp_payload_type"), protoreflect.ValueOfUint32(96))
+		entry.Mutable(typeField).List().Append(protoreflect.ValueOfMessage(payloadType))
+		list.Mutable(entryField).List().Append(protoreflect.ValueOfMessage(entry))
+		source.Set(listField, protoreflect.ValueOfMessage(list))
+		source.Set(md.Fields().ByName("qos_rule_identifier"), protoreflect.ValueOfUint32(1))
+		return source
+	}
+
+	for _, tc := range []struct {
+		name string
+		extension bool
+		wire string
+	}{
+		{name: "payload list follows flags when header extension is absent", wire: "000701410003010160"},
+		{name: "payload list follows header extension when present", extension: true, wire: "0009016101020003010160"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := build(tc.extension)
+			ctx := &evalContext{schema: schema, context: map[string]bool{}}
+			want := mustHex(t, tc.wire)
+			encoded, err := schema.encodeLayout(rule, md, source, ctx)
+			if err != nil {
+				t.Fatalf("encode Protocol Description Entry: %v", err)
+			}
+			if !bytes.Equal(encoded, want) {
+				t.Fatalf("encoded entry = % X, want % X", encoded, want)
+			}
+			decoded := dynamicpb.NewMessage(md)
+			consumed, err := schema.decodeLayout(rule, md, decoded, want, ctx)
+			if err != nil {
+				t.Fatalf("decode Protocol Description Entry: %v", err)
+			}
+			if consumed != len(want) {
+				t.Fatalf("decoded %d/%d octets", consumed, len(want))
+			}
+			reencoded, err := schema.encodeLayout(rule, md, decoded, ctx)
+			if err != nil {
+				t.Fatalf("re-encode Protocol Description Entry: %v", err)
+			}
+			if !bytes.Equal(reencoded, want) {
+				t.Fatalf("re-encoded entry = % X, want % X", reencoded, want)
 			}
 		})
 	}
