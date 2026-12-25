@@ -43,6 +43,7 @@ jobs:
               "fields_above_are_boundary_multiple",
               "decode_field_from_packed_sides",
               "selected_field_value_unique_of_equal_wire",
+              "packed_layout_values_unique",
               "decode_encode_field",
               "decode_encode_at_offset",
               "decode_at_offset_ignores_lower_field",
