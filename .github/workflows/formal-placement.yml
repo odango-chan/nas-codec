@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -56,6 +56,7 @@ jobs:
           lake env lean InstanceTreeResolutionTypeProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean InstanceTreeFallbackProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean InstanceTreeHeadMatchProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceTreeResolutionCasesProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageDispatchProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageReverseRoundTripProof.lean 2>&1 | tee -a proof-audit.log
@@ -374,6 +375,7 @@ jobs:
               "tree_paths_resolution_matches",
               "tree_paths_resolution_tail_of_head_mismatch",
               "tree_paths_resolution_root_of_head_match",
+              "tree_paths_resolution_cases",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
