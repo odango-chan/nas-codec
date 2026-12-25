@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-E (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F/6-G, 7-C/7-D/7-E)
+# Formal Placement proof experiment — Phase 0 through Phase 8-E (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F/6-G, 7-C/7-D/7-E/7-F)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -641,6 +641,23 @@ This adds optional presence to the octet-field round-trip model. It does not
 prove Descriptor-driven condition evaluation, variable-width/repeated nested
 fields, Placement, semantic normalization or Go source refinement.
 
+## Phase 7-F — arbitrary-width field-list packing round trip
+
+Phase 7-F adds `FieldListPackingProof.lean`:
+
+- `totalFieldWidth`, `packFieldList`, `unpackFieldList` pack and unpack a list
+  of `(value, width)` fields MSB-first into a natural number.
+- `packFieldList_lt_pow` proves valid fields pack below `2 ^ totalFieldWidth`.
+- `unpack_pack_field_list` proves `Unpack(Pack(fields)) = fields` for every
+  in-range field list.
+- `pack_unpack_field_list` proves `Pack(Unpack(fields, wire)) = wire` for
+  every wire value below the declared total width; `totalFieldWidth_unpackFieldList`
+  proves unpacking preserves the width list.
+
+This is an abstract variable-width field-list bit-packing model. It does not
+prove Descriptor-driven layouts, conditional/repeated nested fields,
+Placement, semantic normalization, byte-level encoding or Go source refinement.
+
 ## Phase 8-A — checked overflow and bounded slice errors (F08)
 
 Phase 8-A adds `ErrorBoundaryProof.lean` and starts the F08 error/boundary
@@ -809,6 +826,9 @@ Runtime error-code paths or Go source refinement.
   still not a Descriptor-driven variable-width layout or Go source refinement.
 - Phase 7-E adds canonical optional one-octet presence round trip; it is still
   not Descriptor-driven condition evaluation or variable-width nested layout.
+- Phase 7-F models arbitrary-width field-list packing/unpacking over natural
+  numbers; it is not byte-level encoding, Descriptor-driven layout or Go source
+  refinement.
 - Phase 8-A models checked UInt64 overflow rejection and bounded slice
   success/rejection, but not the Go `int` implementation, complete Runtime
   error propagation, termination/resource bounds or Go source refinement.
@@ -835,7 +855,7 @@ Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -854,6 +874,7 @@ lake env lean MessageRoundTripProof.lean
 lake env lean MessageReverseRoundTripProof.lean
 lake env lean TwoFieldRoundTripProof.lean
 lake env lean OctetFieldListProof.lean
+lake env lean FieldListPackingProof.lean
 lake env lean OptionalFieldProof.lean
 lake env lean ErrorBoundaryProof.lean
 lake env lean ErrorPropagationProof.lean
@@ -872,7 +893,7 @@ lake env lean RegistryDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-E + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/6-B/6-C/6-D/6-E/6-F/6-G/7-C/7-D/7-E) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-E + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/6-B/6-C/6-D/6-E/6-F/6-G/7-C/7-D/7-E/7-F) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -895,7 +916,8 @@ lake env lean RegistryDispatchProof.lean
    registry constructor accept/reject contract, and optional one-octet field
    presence round trip, rule-list readiness aggregation, and successful
    traversal implying every element step succeeds, and end-to-end
-   registry/dispatch/wire consistency.
+   registry/dispatch/wire consistency, and arbitrary-width field-list packing
+   round trip.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
@@ -909,10 +931,11 @@ lake env lean RegistryDispatchProof.lean
    header-selector extraction, registry well-formedness, a sound/complete
    checker, accept/reject constructor contract and end-to-end consistency are
    now modelled by Phases 6-B/6-C/6-D/6-E/6-F/6-G).
-5. Complete F07: lift the micro-message, two-field, arbitrary octet-field list
-   and optional-presence round trips to full Descriptor-driven layouts,
-   variable-width/repeated/conditional fields, semantic normalization and the
-   actual Runtime implementation.
+5. Complete F07: lift the micro-message, two-field, arbitrary octet-field list,
+   optional-presence and arbitrary-width field-list packing round trips to full
+   Descriptor-driven layouts, variable-width/repeated/conditional fields,
+   semantic normalization, byte-level encoding and the actual Runtime
+   implementation.
 6. Complete F08: connect checked UInt64/bounded-slice, simple-message
    rejection, error-propagation and fuel-bounded traversal models (including
    success-implies-all-steps-succeed) to Go `int` arithmetic, concrete Runtime
