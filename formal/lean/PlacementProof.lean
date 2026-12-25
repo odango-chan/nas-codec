@@ -165,6 +165,39 @@ theorem decode_encode_at_offset
   rw [hdiv, Nat.mod_eq_of_lt hvalue]
 
 /--
+A lower field whose bit range ends at or before the selected field's offset
+does not change the selected field's decoded value.
+-/
+theorem decode_at_offset_ignores_lower_field
+    (offset width lowerOffset lowerWidth value lowerValue : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : lowerValue < 2 ^ lowerWidth)
+    (hdisjoint : lowerOffset + lowerWidth <= offset) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value +
+        encodeAtOffset lowerOffset lowerValue) = value := by
+  unfold decodeAtOffset encodeAtOffset
+  have hscale : 0 < 2 ^ offset := Nat.pow_pos (by decide : 0 < 2)
+  have hlower_product :
+      lowerValue * 2 ^ lowerOffset <
+        2 ^ lowerWidth * 2 ^ lowerOffset :=
+    Nat.mul_lt_mul_of_pos_right hlower (Nat.pow_pos (by decide : 0 < 2))
+  have hpow :
+      2 ^ lowerWidth * 2 ^ lowerOffset =
+        2 ^ (lowerOffset + lowerWidth) := by
+    rw [Nat.pow_add, Nat.mul_comm]
+  have hpow_le :
+      2 ^ (lowerOffset + lowerWidth) <= 2 ^ offset :=
+    Nat.pow_le_pow_right (by decide : 1 <= 2) hdisjoint
+  have hlower_small : lowerValue * 2 ^ lowerOffset < 2 ^ offset :=
+    lt_of_lt_of_le (by simpa [hpow] using hlower_product) hpow_le
+  have hdiv :
+      (value * 2 ^ offset + lowerValue * 2 ^ lowerOffset) /
+        2 ^ offset = value := by
+    omega
+  rw [hdiv, Nat.mod_eq_of_lt hvalue]
+
+/--
 Adding any multiple of the selected field's modulus at the same bit offset
 does not change the selected field's decoded value. This abstracts the
 contribution of one or more fields placed entirely above the selected field.
@@ -229,6 +262,7 @@ theorem decode_at_offset_ignores_higher_field
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
+#print axioms decode_at_offset_ignores_lower_field
 #print axioms decode_at_offset_ignores_width_multiple
 #print axioms decode_at_offset_ignores_higher_field
 #print axioms checked_field_encode_accepts_valid
