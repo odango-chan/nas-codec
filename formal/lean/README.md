@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I, 4-B/4-C/4-D, 5-B/5-C/5-D, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I, 4-B/4-C/4-D/4-E, 5-B/5-C/5-D, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -386,6 +386,18 @@ Phase 4-D adds `ReadinessAggregationProof.lean`:
 This is abstract rule-list readiness aggregation. It does not prove the actual
 Descriptor rule readiness walk, complete message readiness, Decode/Encode
 evaluator equivalence or Go source refinement.
+
+## Phase 4-E — ready rule-list characterization
+
+Phase 4-E adds `ReadinessReadyIffProof.lean`:
+
+- `classify_rules_ready_iff` proves rule-list aggregation is ready exactly when
+  every member rule is ready.
+
+This is a ready-outcome characterization for the abstract rule-list readiness
+aggregation. It does not prove the actual Descriptor rule readiness walk,
+complete message readiness, Decode/Encode evaluator equivalence or Go source
+refinement.
 
 ## Phase 5-A — lexical scope resolution and ambiguity (F05)
 
@@ -926,6 +938,9 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 - Phase 4-D aggregates abstract per-rule readiness with precedence
   notReady > unknown > ready; the actual Descriptor readiness walk and
   complete message readiness remain outside the model.
+- Phase 4-E characterizes ready rule-list aggregation exactly (every member
+  rule is ready); the actual Descriptor readiness walk and complete message
+  readiness remain outside the model.
 - Phase 5-A models lexical scope lookup, nearest-hit resolution, outer
   fallback and same-scope ambiguity, but not dynamic ProtoBuf instance
   identity, the real descriptor reference evaluator, sibling discovery,
@@ -1024,7 +1039,7 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ReadinessReadyIffProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -1037,6 +1052,7 @@ lake env lean ConditionPresenceProof.lean
 lake env lean BranchSelectionProof.lean
 lake env lean ReadinessClassificationProof.lean
 lake env lean ReadinessAggregationProof.lean
+lake env lean ReadinessReadyIffProof.lean
 lake env lean ScopeResolutionProof.lean
 lake env lean InstanceScopeProof.lean
 lake env lean InstanceTreeProof.lean
@@ -1073,7 +1089,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/4-B/4-C/4-D/5-B/5-C/5-D/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/4-B/4-C/4-D/4-E/5-B/5-C/5-D/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
