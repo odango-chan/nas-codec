@@ -435,6 +435,7 @@ theorem decode_at_offset_ignores_bounded_lower_and_higher_field
   simpa [decodeAtOffset, encodeAtOffset, hfactor,
     Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm] using hbase
 
+#print axioms packed_fields_fit_limit
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
