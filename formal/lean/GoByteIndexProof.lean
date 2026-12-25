@@ -30,6 +30,47 @@ theorem go_byte_coordinate_octet_in_range
   omega
 
 /--
+The stream view of a byte slice. Each stream position selects byte i/8 and
+the MSB-relative bit 7-(i%8), exactly as the Go read/write loops do.
+The list model is bounded by the slice's actual octet count.
+-/
+def goByteArrayBits (octets : List (BitVec 8)) : List Bool :=
+  (List.range (octets.length * 8)).map fun i =>
+    (octets.getD (i / 8) 0#8).getLsbD (7 - i % 8)
+
+/-- Indexing a mapped finite range returns the mapped value at that index. -/
+theorem get_stream_bit_map_range
+    (f : Nat → Bool) (count index : Nat) (hfit : index < count) :
+    getStreamBit ((List.range count).map f) index = f index := by
+  induction count generalizing index with
+  | zero => omega
+  | succ count ih =>
+      cases index with
+      | zero =>
+          simp [getStreamBit, List.range_succ]
+      | succ index =>
+          have htail : index < count := by omega
+          simp only [List.range_succ, List.map_append, List.map_cons,
+            List.map_nil, getStreamBit]
+          simp [ih index htail]
+
+/--
+For every in-range stream bit, the byte-list stream view selects the exact
+byte and MSB-relative bit given by Go's quotient/remainder coordinates.
+-/
+theorem go_byte_array_stream_bit
+    (octets : List (BitVec 8)) (index : Nat)
+    (hfit : index < octets.length * 8) :
+    getStreamBit (goByteArrayBits octets) index =
+      (octets.getD (goOctetIndex index) 0#8).getLsbD
+        (7 - goBitFromMSB index) := by
+  unfold goByteArrayBits
+  have hmap := get_stream_bit_map_range
+    (fun i => (octets.getD (i / 8) 0#8).getLsbD (7 - i % 8))
+    (octets.length * 8) index hfit
+  simpa [goOctetIndex, goBitFromMSB] using hmap
+
+/--
 The source-bit mask used by Go writeBitsAt, represented at uint64 width.
 The finite shift makes the Go shift-count precondition explicit.
 -/
@@ -68,5 +109,7 @@ theorem go_uint64_mask_extracts_source_bit
 #print axioms go_byte_coordinate_in_range
 #print axioms go_byte_coordinate_octet_in_range
 #print axioms go_uint64_mask_extracts_source_bit
+#print axioms get_stream_bit_map_range
+#print axioms go_byte_array_stream_bit
 
 end PlacementProof
