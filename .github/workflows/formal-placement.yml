@@ -33,21 +33,36 @@ jobs:
             echo "Forbidden sorryAx dependency detected"
             exit 1
           fi
-          for theorem in \
-            segment_has_unique_owner \
-            decode_encode_field \
-            checked_field_encode_accepts_valid \
-            checked_field_encode_rejects_invalid \
-            checked_field_round_trip \
-            segment_3_2_3_round_trip \
-            segment_3_2_3_fits_octet \
-            segment_3_2_3_injective \
-            segment_3_2_3_decode_bounds \
-            segment_3_2_3_decode_encode \
-            byte_array_octet_round_trip \
-            byte_array_rejects_empty; do
-            if ! grep -q "'PlacementProof.${theorem}'" proof-audit.log; then
-              echo "Missing axiom audit for ${theorem}"
-              exit 1
-            fi
-          done
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          log = Path("proof-audit.log").read_text()
+          required = [
+              "segment_has_unique_owner",
+              "decode_encode_field",
+              "checked_field_encode_accepts_valid",
+              "checked_field_encode_rejects_invalid",
+              "checked_field_round_trip",
+              "segment_3_2_3_round_trip",
+              "segment_3_2_3_fits_octet",
+              "segment_3_2_3_injective",
+              "segment_3_2_3_decode_bounds",
+              "segment_3_2_3_decode_encode",
+              "byte_array_octet_round_trip",
+              "byte_array_rejects_empty",
+          ]
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for theorem in required:
+              pattern = rf"'PlacementProof\\.{theorem}'(?: does not depend on any axioms| depends on axioms: \\[(.*?)\\])"
+              match = re.search(pattern, log)
+              if not match:
+                  raise SystemExit(f"Missing axiom audit for {theorem}")
+              dependencies = set(filter(None, (match.group(1) or "").split(", ")))
+              unexpected = dependencies - allowed
+              if unexpected:
+                  raise SystemExit(
+                      f"Unexpected axiom dependency for {theorem}: {sorted(unexpected)}"
+                  )
+          print("All required theorem audits present; only reviewed Lean core axioms used.")
+          PY
