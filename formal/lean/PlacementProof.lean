@@ -514,6 +514,37 @@ theorem decode_field_from_packed_sides
     using hcore
 
 
+/--
+For a fixed selected field offset and width, two independently composed
+valid layouts that encode to the same segment must assign the same value to
+that field. Higher and lower fields may differ between the layouts.
+-/
+theorem selected_field_value_unique_of_equal_wire
+    (higherA higherB lowerA lowerB : List PlacedField)
+    (offset width valueA valueB : Nat)
+    (hvalueA : valueA < 2 ^ width)
+    (hvalueB : valueB < 2 ^ width)
+    (hlowerA : PackedBelow lowerA offset)
+    (hlowerB : PackedBelow lowerB offset)
+    (hhigherA : FieldsAbove higherA (offset + width))
+    (hhigherB : FieldsAbove higherB (offset + width))
+    (hwire :
+      encodePlacedFields higherA +
+        encodeAtOffset offset valueA +
+        encodePlacedFields lowerA =
+      encodePlacedFields higherB +
+        encodeAtOffset offset valueB +
+        encodePlacedFields lowerB) :
+    valueA = valueB := by
+  have hdecodeA :=
+    decode_field_from_packed_sides higherA lowerA offset width valueA
+      hvalueA hlowerA hhigherA
+  have hdecodeB :=
+    decode_field_from_packed_sides higherB lowerB offset width valueB
+      hvalueB hlowerB hhigherB
+  have hdecodeWire := congrArg (decodeAtOffset offset width) hwire
+  exact hdecodeA.symm.trans (hdecodeWire.trans hdecodeB)
+
 /-- Two lists have the same field layout when corresponding offsets and widths agree. -/
 def SameFieldLayout : List PlacedField → List PlacedField → Prop
   | [], [] => True
@@ -567,37 +598,6 @@ theorem packed_layout_values_unique
             ih rightRest field.offset htailLayout htailPacked
               (by simpa [hoffset] using hotherPacked) htailWire
           simp [hselected, htailValues]
-
-/--
-For a fixed selected field offset and width, two independently composed
-valid layouts that encode to the same segment must assign the same value to
-that field. Higher and lower fields may differ between the layouts.
--/
-theorem selected_field_value_unique_of_equal_wire
-    (higherA higherB lowerA lowerB : List PlacedField)
-    (offset width valueA valueB : Nat)
-    (hvalueA : valueA < 2 ^ width)
-    (hvalueB : valueB < 2 ^ width)
-    (hlowerA : PackedBelow lowerA offset)
-    (hlowerB : PackedBelow lowerB offset)
-    (hhigherA : FieldsAbove higherA (offset + width))
-    (hhigherB : FieldsAbove higherB (offset + width))
-    (hwire :
-      encodePlacedFields higherA +
-        encodeAtOffset offset valueA +
-        encodePlacedFields lowerA =
-      encodePlacedFields higherB +
-        encodeAtOffset offset valueB +
-        encodePlacedFields lowerB) :
-    valueA = valueB := by
-  have hdecodeA :=
-    decode_field_from_packed_sides higherA lowerA offset width valueA
-      hvalueA hlowerA hhigherA
-  have hdecodeB :=
-    decode_field_from_packed_sides higherB lowerB offset width valueB
-      hvalueB hlowerB hhigherB
-  have hdecodeWire := congrArg (decodeAtOffset offset width) hwire
-  exact hdecodeA.symm.trans (hdecodeWire.trans hdecodeB)
 
 #print axioms packed_fields_fit_limit
 #print axioms fields_above_are_boundary_multiple
