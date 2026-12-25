@@ -41,22 +41,20 @@ BitVec model of Go's source-bit test:
   value & (1 << shift) != 0
 -/
 def goUint64SourceBit (value : BitVec 64) (shift : Fin 64) : Bool :=
-  decide (value &&& goUint64Mask shift != 0#64)
+  decide ((value &&& goUint64Mask shift).toNat > 0)
 
 /-- Go's uint64 mask test selects exactly the requested source bit. -/
 theorem go_uint64_mask_extracts_source_bit
     (value : BitVec 64) (shift : Fin 64) :
     goUint64SourceBit value shift = value.getLsbD shift.val := by
-  have hmask_bit :
-      (goUint64Mask shift).getLsbD shift.val = true := by
-    simp [goUint64Mask, BitVec.getLsbD_twoPow, shift.isLt]
-  have hmask_nonzero : goUint64Mask shift ≠ 0#64 := by
-    intro hzero
-    rw [hzero] at hmask_bit
-    simp at hmask_bit
+  have hpow_lt : 2 ^ shift.val < 2 ^ 64 :=
+    Nat.pow_lt_pow_right (by decide) shift.isLt
+  have hpow_value :
+      (BitVec.twoPow 64 shift.val).toNat = 2 ^ shift.val := by
+    simp [BitVec.toNat_twoPow, Nat.mod_eq_of_lt hpow_lt]
   have hand := BitVec.and_twoPow value shift.val
   cases hbit : value.getLsbD shift.val <;>
-    simp [goUint64SourceBit, goUint64Mask, hand, hbit, hmask_nonzero]
+    simp [goUint64SourceBit, goUint64Mask, hand, hbit, hpow_value]
 
 #print axioms go_byte_coordinate_reconstruct
 #print axioms go_byte_coordinate_in_range
