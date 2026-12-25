@@ -9,6 +9,7 @@ This isolated Lean 4 experiment does not change the Go codec, Descriptor contrac
 - **Generic offset field:** for arbitrary natural-number bit offset and width, a field placed at that offset is recovered exactly when its value fits the declared width.
 - **Lower-field non-interference:** adding a disjoint lower field whose end is at or before the selected field's offset does not change the selected field's decoded value.
 - **Higher-field non-interference:** adding a field at the selected field's end offset does not change the selected field's decoded value.
+- **Gapped higher-field non-interference:** a higher field may start after an arbitrary gap; any field whose start is at or beyond the selected field's end cannot change its decoded value.
 - **Width-multiple non-interference:** adding any multiple of the selected field's modulus at its bit offset leaves the decoded field unchanged. This abstracts the combined contribution of fields wholly above it; it is not yet a complete arbitrary multi-field layout proof.
 - **Checked field encoding:** for arbitrary natural-number width and value, in-range values are accepted, out-of-range values are rejected, and accepted values decode to the original value. This explicitly models overflow rejection rather than silent modulo truncation.
 - **Concrete 8-bit segment:** the 3|2|3 layout round-trips in both directions, fits in one octet, and is injective over its valid field domain.
