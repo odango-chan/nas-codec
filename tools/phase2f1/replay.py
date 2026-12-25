@@ -61,7 +61,7 @@ def run_revision(label, repo, ref, driver, descriptor, cases):
             z.extractall(work)
     payload = json.dumps([{"row": c["row"], "hex": c["hex"], "context": c["context"]} for c in cases]).encode()
     env = dict(os.environ, GOWORK="off")
-    output = sp.check_output(["go", "run", str(driver), str(descriptor)], input=payload, cwd=work, env=env)
+    output = sp.check_output(["go", "run", "-tags=historicalbaseline", str(driver), str(descriptor)], input=payload, cwd=work, env=env)
     results = [json.loads(line) for line in output.splitlines()]
     if len(results) != len(cases):
         raise SystemExit(f"{label}: expected {len(cases)} results, got {len(results)}")
