@@ -173,12 +173,12 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		if ieiWidth == 4 {
 			actualIEI = uint32(b >> 4)
 		}
-		if !f.Desc.IsList() {
-			if previous, ok := seenIEI[f.Desc.Name()]; ok {
-				if previous != actualIEI {
-					return nil, &Error{Code: ErrDuplicateIE, Offset: offset, Field: string(f.Desc.Name()),
-						Message: "different alternate IEIs map to the same non-repeatable information element"}
-				}
+		if previous, ok := seenIEI[f.Desc.Name()]; ok {
+			if previous != actualIEI {
+				return nil, &Error{Code: ErrDuplicateIE, Offset: offset, Field: string(f.Desc.Name()),
+					Message: "different alternate IEIs map to the same information element"}
+			}
+			if !f.Desc.IsList() {
 				// TS 24.501 7.6.3: when the same IEI is repeated and
 				// repetition is not specified, only the first is handled.
 				if _, err := s.readIEFraming(f, r, offset); err != nil {
@@ -186,6 +186,7 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 				}
 				continue
 			}
+		} else {
 			seenIEI[f.Desc.Name()] = actualIEI
 		}
 
