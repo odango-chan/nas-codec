@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -42,6 +42,7 @@ jobs:
           lake env lean ConditionPresenceProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ScopeResolutionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageDispatchProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean MessageRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -187,6 +188,8 @@ jobs:
               "dispatch_found_implies_group_nonempty",
               "dispatch_found_selector_nonempty",
               "dispatch_ambiguous_blocks_lookup",
+              "encode_big_endian_one",
+              "decode_encode_simple",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 6-A
+# Formal Placement proof experiment — Phase 0 through Phase 7-A
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -281,6 +281,26 @@ agreement across an EPD group, the actual descriptor registry construction,
 message header parsing, full descriptor-to-execution-path coverage, or Go
 source refinement.
 
+## Phase 7-A — micro-message Decode(Encode(x)) round trip (F07)
+
+Phase 7-A adds `MessageRoundTripProof.lean` and starts the F07 message-level
+round-trip model:
+
+- `SimpleMessage` has one fixed header octet and an optional payload encoded
+  with a one-octet big-endian length prefix.
+- `encodeSimple` emits the header alone when the payload is absent, or the
+  header plus the length prefix and payload when present.
+- `decodeSimple` reads the optional length prefix, checks the following-octets
+  boundary and the exact end of the message, then returns the payload slice.
+- `decode_encode_simple` proves `Decode(Encode(x)) = x` for every message whose
+  payload length is below 256.
+- `encode_big_endian_one` is the supporting one-octet length-prefix lemma.
+
+This is a generic micro-message model, not a NAS message-specific codec. It
+does not prove the reverse `Encode(Decode(b)) = b`, uniqueness for all inputs,
+actual Descriptor-driven layout, multiple/variable fields, conditions,
+Placement, or Go source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -300,6 +320,10 @@ source refinement.
 - Phase 6-A models EPD/message-type dispatch lookup and duplicate/unknown
   fail-closed behavior, but not selector-offset agreement, descriptor registry
   construction, header parsing or full descriptor-to-execution-path coverage.
+- Phase 7-A proves `Decode(Encode(x)) = x` for a generic micro-message with one
+  header octet and an optional one-octet length-delimited payload; it does not
+  prove the reverse direction, full message layouts, Descriptor-driven
+  execution or Go source refinement.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -311,7 +335,7 @@ source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -319,19 +343,20 @@ lake env lean LengthWidthProof.lean
 lake env lean ConditionPresenceProof.lean
 lake env lean ScopeResolutionProof.lean
 lake env lean MessageDispatchProof.lean
+lake env lean MessageRoundTripProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–6-A) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–7-A) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
    following/inclusive boundary arithmetic, Go width restriction, constant and
    named-field length measures, LENGTH_WIDTH default/case selection
    arithmetic, condition-presence/unknown truth tables, lexical scope
-   nearest-hit/ambiguity resolution, and EPD/message-type dispatch lookup are
-   kernel-checked.
+   nearest-hit/ambiguity resolution, EPD/message-type dispatch lookup, and a
+   micro-message `Decode(Encode(x)) = x` round trip are kernel-checked.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
@@ -340,13 +365,16 @@ lake env lean MessageDispatchProof.lean
    evaluator equivalence.
 4. Complete F06: selector-offset agreement, descriptor registry construction,
    message header parsing, and full descriptor-to-execution-path coverage.
-5. Prove the actual Go source refinement: `[]byte` memory updates, `int`
+5. Complete F07: prove the reverse `Encode(Decode(b)) = b` for canonical
+   unique inputs, then lift the round trip to full Descriptor-driven layouts,
+   repeated/conditional fields and semantic normalization.
+6. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
-6. Prove layout compiler acceptance implies coverage, disjointness, width, and
+7. Prove layout compiler acceptance implies coverage, disjointness, width, and
    bounds conditions.
-7. Model sequential Element Layout steps (length-delimited, repeated, nested,
+8. Model sequential Element Layout steps (length-delimited, repeated, nested,
    oneof, conditional blocks) and prove compositional round trips.
-8. Extend the verified model across all 24 Placement segments and then to the
+9. Extend the verified model across all 24 Placement segments and then to the
    complete Codec pipeline, including termination and exhaustive invalid-input
    rejection.
