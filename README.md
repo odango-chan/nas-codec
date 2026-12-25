@@ -354,12 +354,12 @@ Not supported (fails closed with an explicit error):
 - Ciphering, integrity protection, NAS security processing, message
   authentication.
 - Message-specific or IE-specific Go parsers: none exist by design.
-- Unknown comprehension-required IEIs, conflicting alternate IEIs mapped to the
-  same field, spare bits with a non-declared value, trailing octets and out-of-range
-  values remain errors. Unknown non-comprehension IEIs with inferable 5GS framing
-  are skipped. Repeated occurrences of the same non-repeatable IEI are ignored
-  after the first occurrence; different alternate IEIs for the same field remain
-  a duplicate error.
+- Unknown comprehension-required IEIs, spare bits with a non-declared value,
+  trailing octets and out-of-range values remain errors. Unknown non-comprehension
+  IEIs with inferable 5GS framing are skipped. For a non-repeatable field, only
+  the first occurrence is handled even when a primary IEI and an alternate IEI
+  alias identify that same field; later occurrences are ignored. Repeated list
+  elements are accepted only where the schema declares the field repeatable.
 - `INCOMPLETE` rules.
 - Rule kinds `PLACEMENT`, consistency kinds other than
   `MUTUAL_EXCLUSION` and `SEQUENCE_PAIRING` (including `PRESENCE_PAIRING`),
