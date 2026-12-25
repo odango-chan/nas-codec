@@ -25,4 +25,4 @@ jobs:
           use-mathlib-cache: false
       - name: Build and kernel-check proofs
         working-directory: formal/lean
-        run: lake build
+        run: lake build PlacementProof
