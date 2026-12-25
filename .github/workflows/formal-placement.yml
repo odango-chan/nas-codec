@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -38,6 +38,7 @@ jobs:
           lake env lean GoByteLoopProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthBoundaryProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthMeasureProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthWidthProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -143,6 +144,11 @@ jobs:
               "named_length_value_exclusive",
               "named_length_value_inclusive",
               "named_length_value_rejects_short",
+              "select_length_width_direction_error",
+              "select_length_width_no_candidates",
+              "select_length_width_unique",
+              "select_length_width_conflict",
+              "select_length_width_ok_all_candidates",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
