@@ -122,6 +122,9 @@ jobs:
             TestConditionScopeCurrentAncestorAndDirectChild
             TestConditionScopeRepeatedChildrenUseOnlyTheirParent
             TestConditionScopeSiblingCannotSatisfyCondition
+            TestConditionScopeEmptyStackFallback
+            TestConditionScopeNonEmptyStackBoundary
+            TestConditionScopeBoundaryDecodeEncodeConsistency
             TestPhase2D2AFormalConditionalBlockBindings
             TestPhase2D2AFormalDescriptorConsistencyFacts
             TestPhase2D2AFormalMutualExclusionLiveInstances

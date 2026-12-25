@@ -126,6 +126,62 @@ Decode and Encode both validate through `walkMessageConditions`, the same
 after the message tree is built; Encode calls it before writing any octet.
 Placement planning and execution code was not changed.
 
+## Follow-up: non-empty Scope Stack membership boundary
+
+An independent review of the first remediation (`0047d79`) found a remaining
+boundary defect in `resolveMessageInstance`. If `ctx.scopes` was non-empty but
+the supplied evaluating `msg` was not one of its frames, `currentIndex` stayed
+`-1`. The resolver then searched only `[]protoreflect.Message{current}` and
+silently ignored every active ancestor scope. That bypassed the lexical path
+and could resolve an unrelated local child or a local instance instead of
+failing closed.
+
+The resolver now enforces the following decision table before looking for any
+candidate:
+
+| Scope Stack | Evaluating message | Decision |
+|---|---|---|
+| Empty | Any valid evaluating message | Preserve the direct-evaluation fallback: the evaluating message is the sole scope, so self and direct-child references still work. |
+| Non-empty | Present in the stack | Start at the last matching frame and walk outward. A nearest lexical hit shadows outer scopes; same-scope multiple candidates remain fail-closed. |
+| Non-empty | Absent from the stack | Return `UNSUPPORTED_RULE` with a scope-invariant diagnostic before inspecting the message or any candidate. Return no instance and `present=false`, `reachable=false`. |
+
+No top-of-stack guess, first/last candidate selection, fallback to the local
+message tree, or compatibility relaxation is used for the third row. The
+existing nearest-hit and same-scope ambiguity behavior for the second row is
+unchanged.
+
+### Production call-path audit
+
+This invariant was checked against the production call graph, not inferred
+from tests:
+
+- `Decode` pushes the root in `beginParse` and keeps it on the stack through
+  `parseSession.close`; the final `validateMessageConditions` walk receives
+  that same root and context. Child value/element decoders push their current
+  message before evaluating field, block or oneof conditions.
+- `Encode` pushes the root before both its pre-write
+  `validateMessageConditions` walk and its layout pass. Nested value/element
+  encoders push each child before evaluating its conditions.
+- `walkMessageConditions` requires its caller to have the current message on
+  the stack. It pushes every recursively visited child with `withMessage`
+  before calling itself on that child.
+- `evaluateExpression` and `evaluateOperand` pass the same `msg` and `ctx`
+  through to `resolveFieldValue` and `resolveMessageInstance`; they do not
+  substitute the stack top or another instance.
+- `validateMessageConditions` is the shared final condition check for both
+  directions: Decode calls it after the tree is complete, Encode before any
+  wire octet is written. The layout-time checks and conditional-block gates
+  use the same evaluator and resolver.
+- Other resolver consumers (consistency checks, list-length resolution and
+  ancestor oneof-discriminator source lookup) execute under those same pushed
+  frames. The Placement shadow-context path copies the stack, replaces the
+  matching frame with its shadow or pushes the shadow if no frame matched, and
+  evaluates with that shadow as the current message.
+
+Consequently a non-empty stack that omits the evaluating message is not a
+valid production state. It is now rejected as a scope error instead of being
+silently treated as an empty stack.
+
 ## Tests added or strengthened
 
 - `TestConditionScopeCurrentAncestorAndDirectChild`: explicit current,
@@ -151,6 +207,18 @@ Placement planning and execution code was not changed.
   failure to assert that a nearer ancestor wins over a same-type sibling and
   that the result survives Decode/Encode/re-Encode; the genuinely ambiguous
   direct-child case still fails in both directions.
+- `TestConditionScopeEmptyStackFallback`: an empty stack resolves both the
+  evaluating instance itself and its direct child to the actual instances.
+- `TestConditionScopeNonEmptyStackBoundary`: a present evaluating message
+  resolves the nearest ancestor while an outer same-type sibling exists;
+  multiple instances in that one hit scope still return no selection and an
+  ambiguity error; a non-empty stack that omits the evaluating message returns
+  the scope error without returning its local child.
+- `TestConditionScopeBoundaryDecodeEncodeConsistency`: public Encode and
+  Decode reject the same-scope ambiguity with the same error code and no
+  result; the shared final walk rejects the missing message scope for both
+  operation directions. This test is an internal invariant test, not a claim
+  that exported Decode/Encode can create that invalid stack state.
 
 Existing field-conditional presence, repeated-field, consistency, formal
 Descriptor, R1 Placement and R2 API tests were run unchanged except for the two
@@ -184,6 +252,28 @@ ambiguous error remains in any raw or context replay. The three existing
 byte-different canonicalization results are unchanged; this fix introduced no
 new normalization.
 
+### Scope-boundary follow-up replay
+
+The follow-up resolver change was also replayed with all three descriptors and
+the same external inputs. Before means the prior PR #31 head `0047d79`; after
+means this follow-up. For every descriptor, all raw-408, unique-299,
+candidate-unique-283 and contexts-848 record entries compare semantically
+equal before and after: **0 changed entries** out of
+`3 × (408 + 299 + 283 + 848) = 5514` checked entries. The aggregate status and
+attribution maps are also identical. No `ambiguous` or scope-invariant
+diagnostic appears in any replay output.
+
+| Descriptor snapshot | Raw 408 | Deduplicated 299 | Candidate raw 391 | CHECK 17 | Historical contexts 848 |
+|---|---|---|---|---|---|
+| Historical pinned (`f71a099`) | 358 / 47 / 0 / 3 | 253 / 43 / 0 / 3 | 358 / 30 / 0 / 3 | 0 / 17 / 0 / 0 | 778 / 67 / 0 / 3 |
+| PR #52 base main (`73b5a7c`) | 339 / 47 / 19 / 3 | 240 / 43 / 13 / 3 | 339 / 30 / 19 / 3 | 0 / 17 / 0 / 0 | 759 / 67 / 19 / 3 |
+| PR #52 head (`be93b0e`) | 345 / 41 / 19 / 3 | 244 / 39 / 13 / 3 | 345 / 24 / 19 / 3 | 0 / 17 / 0 / 0 | 771 / 55 / 19 / 3 |
+
+Row 132 and its empty-context trial (context row 328) still fail at the
+unrelated `R-REGREQ-REQUESTED-T3512-VALUE` condition with status `DECODE`.
+They are not counted as successes. The follow-up therefore adds no Decode,
+Encode or byte-normalization regression relative to `0047d79`.
+
 ## Affected corpus sample after the fix
 
 | Question | Result for the actual R4 row 132 |
@@ -215,9 +305,9 @@ actual corpus row now MATCHes.
 
 ## Verification
 
-Local verification used Go `1.26.6`, `GOWORK=off`, the external descriptors
-above, and the pinned `protoc 37.0` NewNAS fixture generated by the repository
-script. Results:
+Local verification used Windows Go `1.26.6` and, for the R4 Linux replay driver,
+WSL Go `1.26.8`; `GOWORK=off`, the external descriptors above, and the pinned
+`protoc 37.0` NewNAS fixture generated by the repository script. Results:
 
 - `gofmt -l .`: clean.
 - `go test -count=1 ./...` with all formal descriptor environment variables:
@@ -225,13 +315,15 @@ script. Results:
 - `go vet ./...`: PASS.
 - `go test -count=1 -race ./...` with the formal descriptor environment:
   PASS.
-- CI required formal-descriptor pattern: PASS, all 68 required test names have
+- CI required formal-descriptor pattern: PASS, all 71 required test names have
   a `--- PASS` line (including the new SUCI and scope tests); NewNAS and R2
   API-focused tests also PASS.
 - `TestPlacement` with the pinned PR #52 descriptor: PASS, including the five
   R1 Placement cases named by CI.
 - R4: all six baseline/candidate replay runs (three descriptors each) and all
-  five reported denominators completed with the counts above.
+  five reported denominators completed with the counts above. The follow-up
+  repeated all three descriptors with the external corpus and 848 context
+  trials; 5514 result entries compare equal to `0047d79`.
 
 The exact-head CI run is linked from the independent Draft PR body. No merge,
 Ready conversion, tag, release, or modification of PR #22, PR #21, or

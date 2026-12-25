@@ -407,6 +407,13 @@ func (s *Schema) evaluateOperand(op *ConditionOperand, msg protoreflect.Message,
 // hit scope that declares the referenced type but has no present child instance
 // is reachable-but-absent, so a field lookup can return PRESENT=false rather
 // than guessing or falling through to an unrelated outer instance.
+//
+// A non-empty scope stack is an active lexical path: the evaluating message
+// must be one of its frames. An empty stack keeps the direct-evaluation
+// fallback, where the evaluating message is the sole scope. When the stack is
+// non-empty but does not contain the evaluating message, evaluation fails
+// closed instead of silently searching that message alone and ignoring the
+// active scopes.
 func (s *Schema) resolveMessageInstance(name string, msg protoreflect.Message, ctx *evalContext) (protoreflect.Message, bool, bool, error) {
 	target := protoreflect.FullName(name)
 	current := msg
@@ -420,14 +427,22 @@ func (s *Schema) resolveMessageInstance(name string, msg protoreflect.Message, c
 	}
 
 	// Only scopes on the current message's active path are ancestors. The last
-	// occurrence is the current evaluation frame; scopes after it, if a caller
-	// supplied a malformed context, are not reachable and are ignored.
+	// occurrence is the current evaluation frame; any frames after it are inner
+	// frames, not ancestors, and are not reachable from this evaluation.
 	scopes := safeScopes(ctx)
 	currentIndex := -1
-	for i := len(scopes) - 1; i >= 0; i-- {
-		if scopes[i].message != nil && scopes[i].message.Interface() == current.Interface() {
-			currentIndex = i
-			break
+	if len(scopes) > 0 {
+		for i := len(scopes) - 1; i >= 0; i-- {
+			if scopes[i].message != nil && scopes[i].message.Interface() == current.Interface() {
+				currentIndex = i
+				break
+			}
+		}
+		if currentIndex < 0 {
+			return nil, false, false, &Error{Code: ErrUnsupportedRule,
+				MessageTy: string(current.Descriptor().FullName()), Offset: -1,
+				Message: fmt.Sprintf("scope invariant violated: evaluating message %s is not present in the non-empty active scope stack (%d frames); refusing to resolve message %s",
+					current.Descriptor().FullName(), len(scopes), name)}
 		}
 	}
 	path := []protoreflect.Message{current}
