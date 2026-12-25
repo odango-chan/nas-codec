@@ -515,6 +515,8 @@ theorem decode_field_from_packed_sides
 
 
 #print axioms packed_fields_fit_limit
+#print axioms fields_above_are_boundary_multiple
+#print axioms decode_field_from_packed_sides
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
