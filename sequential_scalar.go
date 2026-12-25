@@ -22,7 +22,6 @@ func sequentialScalarFieldOctets(f *Field) (int, bool) {
 	return width, width <= 8
 }
 
- 
 // sequentialBytesFieldOctets returns a fixed byte width when it is declared
 // directly by the field metadata or by a delegated NAS boundary. A delegated
 // value domain can still be transported losslessly when its NAS framing is

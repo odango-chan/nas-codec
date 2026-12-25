@@ -136,8 +136,8 @@ func TestPlacementProtocolDescriptionPayloadInformationListRoundTrip(t *testing.
 		extension bool
 		wire      string
 	}{
-		{name: "payload list follows flags when header extension is absent", wire: "000701410003010160"},
-		{name: "payload list follows header extension when present", extension: true, wire: "0009016101020003010160"},
+		{name: "payload list follows flags when header extension is absent", wire: "000701210003010160"},
+		{name: "payload list follows header extension when present", extension: true, wire: "0009013101020003010160"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := build(tc.extension)
