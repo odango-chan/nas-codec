@@ -167,7 +167,7 @@ theorem segment_3_2_3_injective
 
 /-- Decoding any octet produces values within the declared 3|2|3 field widths. -/
 theorem segment_3_2_3_decode_bounds
-    (wire : Nat) :
+    (wire : Nat) (hwire : wire < 256) :
     unpackA wire < 8 ∧ unpackB wire < 4 ∧ unpackC wire < 8 := by
   unfold unpackA unpackB unpackC
   omega
