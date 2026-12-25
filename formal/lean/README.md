@@ -18,13 +18,14 @@ This isolated Lean 4 experiment does not change the Go codec, Descriptor contrac
 - **Width-multiple non-interference:** adding any multiple of the selected field's modulus at its bit offset leaves the decoded field unchanged. This abstracts the combined contribution of fields wholly above it; it is not yet a complete arbitrary multi-field layout proof.
 - **Checked field encoding:** for arbitrary natural-number width and value, in-range values are accepted, out-of-range values are rejected, and accepted values decode to the original value. This explicitly models overflow rejection rather than silent modulo truncation.
 - **Concrete 8-bit segment:** the 3|2|3 layout round-trips in both directions, fits in one octet, and is injective over its valid field domain.
+- **Multi-octet segment round trip:** a fixed-width little-endian octet-list encoder emits exactly the requested number of bytes, every emitted octet is below 256, and decoding any value below `256^count` reconstructs it exactly. This is a natural-number/list model; its concrete `ByteArray` bridge and the codec's actual byte-order convention remain separate obligations.
 - **ByteArray boundary:** a bounded octet is converted to a Lean `ByteArray` and decoded back exactly; empty input is rejected.
 
 CI builds the explicit Lean target, prints axiom dependencies for every listed theorem, and fails if any audited theorem is missing or sorryAx appears.
 
 ## Important limitations
 
-- The `ByteArray` theorem currently proves the one-byte container boundary for an octet. It does not yet prove that the Go codec uses the same bit numbering, byte order, offsets, or multi-byte layout.
+- The multi-octet theorem currently uses a little-endian natural-number/list model. It does not yet prove that the Go codec uses this byte order, the same bit numbering, offsets, or a concrete multi-byte `ByteArray` representation.
 - The general packed-field theorem covers fixed ordered layouts with arbitrary gaps, but does not yet model variable-length fields, conditional-presence, sequential Element Layout execution, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
@@ -36,7 +37,7 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 ## Next proof obligations
 
 1. Extend whole-layout uniqueness to a full bidirectional pack/unpack model over byte arrays, including exact segment lengths.
-2. Extend the ByteArray proof to multi-byte values, explicit bit numbering, and endianness.
+2. Connect the multi-octet list model to an actual Lean `ByteArray`, then establish the Go codec's byte order and explicit bit numbering.
 3. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
 4. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
 5. Establish a refinement relation to Go implementation before claiming implementation-level correctness.
