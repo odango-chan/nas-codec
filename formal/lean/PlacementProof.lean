@@ -441,7 +441,6 @@ theorem decode_encode_msb_field_at_offset
         Nat.pow_le_pow_right (by decide) hpad
       _ = 256 ^ octetCount := by
         rw [Nat.pow_mul]
-        rw [show 2 ^ 8 = 256 by decide]
   have hscaled :
       value * 2 ^ padding < 256 ^ octetCount := by
     calc
