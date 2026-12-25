@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -60,6 +60,7 @@ jobs:
           lake env lean ErrorPropagationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean FuelTraversalProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean FuelTraversalSuccessProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalFailureProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean DispatchOffsetProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean HeaderSelectorProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageRejectionProof.lean 2>&1 | tee -a proof-audit.log
@@ -343,6 +344,7 @@ jobs:
               "fieldList_pow_eq_byte_pow",
               "decode_encode_field_list_bytes",
               "encode_decode_field_list_bytes",
+              "traverse_bounded_none_of_step_none",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-E (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F/6-G, 7-C/7-D/7-E/7-F/7-G)
+# Formal Placement proof experiment — Phase 0 through Phase 8-F (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F/6-G, 7-C/7-D/7-E/7-F/7-G)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -768,6 +768,17 @@ This complements the Phase 8-D resource/length results. It does not prove the
 Go `int` loop implementation, whole-Codec termination/complexity, concrete
 Runtime error-code paths or Go source refinement.
 
+## Phase 8-F — failing element step makes traversal fail
+
+Phase 8-F adds `FuelTraversalFailureProof.lean`:
+
+- `traverse_bounded_none_of_step_none` proves that if any element's step
+  returns `none`, the fuel-bounded traversal returns `none`.
+
+This complements Phase 8-E (success implies every step succeeded). It does not
+prove the Go `int` loop implementation, whole-Codec termination/complexity,
+concrete Runtime error-code paths or Go source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -866,6 +877,8 @@ Runtime error-code paths or Go source refinement.
 - Phase 8-E proves successful bounded traversal implies every element step
   succeeded; it is not a Go loop implementation or whole-Codec termination
   proof.
+- Phase 8-F proves a failing element step makes bounded traversal fail; it is
+  not a Go loop implementation or whole-Codec termination proof.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -877,7 +890,7 @@ Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -903,6 +916,7 @@ lake env lean ErrorBoundaryProof.lean
 lake env lean ErrorPropagationProof.lean
 lake env lean FuelTraversalProof.lean
 lake env lean FuelTraversalSuccessProof.lean
+lake env lean FuelTraversalFailureProof.lean
 lake env lean DispatchOffsetProof.lean
 lake env lean HeaderSelectorProof.lean
 lake env lean MessageRejectionProof.lean
@@ -916,7 +930,7 @@ lake env lean RegistryDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-E + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/6-B/6-C/6-D/6-E/6-F/6-G/7-C/7-D/7-E/7-F/7-G) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-F + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/6-B/6-C/6-D/6-E/6-F/6-G/7-C/7-D/7-E/7-F/7-G) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -961,8 +975,9 @@ lake env lean RegistryDispatchProof.lean
    encoding and the actual Runtime implementation.
 6. Complete F08: connect checked UInt64/bounded-slice, simple-message
    rejection, error-propagation and fuel-bounded traversal models (including
-   success-implies-all-steps-succeed) to Go `int` arithmetic, concrete Runtime
-   error-code paths, whole-Codec termination and resource bounds.
+   success-implies-all-steps-succeed and failing-step-implies-failure) to Go
+   `int` arithmetic, concrete Runtime error-code paths, whole-Codec termination
+   and resource bounds.
 7. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
