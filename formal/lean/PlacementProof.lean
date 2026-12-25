@@ -198,7 +198,12 @@ theorem byte_array_multi_octet_round_trip
     induction count generalizing value with
     | zero => rfl
     | succ count ih =>
-        simp [encodeOctets, ih, Nat.mod_mod]
+        have hquotient : value / 256 < 256 ^ count := by
+          apply (Nat.div_lt_iff_lt_mul (by decide : 0 < 256)).2
+          simpa [Nat.pow_succ, Nat.mul_comm] using hvalue
+        have htail := decode_encode_octets count (value / 256) hquotient
+        have htailMap := ih (value / 256) hquotient htail
+        simp [encodeOctets, htailMap, Nat.mod_mod]
   simp [decodeOctetsByteArray, encodeOctetsByteArray,
     encode_octets_length, hbytes, hmap, List.map_map, Function.comp_def]
 
