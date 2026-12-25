@@ -309,15 +309,24 @@ theorem decode_at_offset_ignores_bounded_lower_and_width_multiple
   unfold decodeAtOffset encodeAtOffset
   let scale := 2 ^ offset
   let modulus := 2 ^ width
-  have hscale : 0 < scale := Nat.pow_pos (by decide : 0 < 2)
   have hdiv :
       (value * scale + lowerWire + (multiple * modulus) * scale) /
         scale = value + multiple * modulus := by
     apply Nat.div_eq_of_lt_le
-    · rw [Nat.add_mul]
-      omega
-    · rw [Nat.add_mul, Nat.one_mul]
-      omega
+    · calc
+        (value + multiple * modulus) * scale =
+            value * scale + (multiple * modulus) * scale := by
+              rw [Nat.add_mul]
+        _ ≤ value * scale + lowerWire + (multiple * modulus) * scale := by
+              omega
+    · calc
+        value * scale + lowerWire + (multiple * modulus) * scale =
+            (value * scale + (multiple * modulus) * scale) + lowerWire := by
+              omega
+        _ < (value * scale + (multiple * modulus) * scale) + scale :=
+              Nat.add_lt_add_left hlower _
+        _ = (value + multiple * modulus + 1) * scale := by
+              rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
   rw [show (value * scale + lowerWire + (multiple * modulus) * scale) /
       scale = value + multiple * modulus by simpa [scale, modulus] using hdiv]
   rw [Nat.add_mod]
