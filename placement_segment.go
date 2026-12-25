@@ -376,17 +376,33 @@ func (s *Schema) placementPlansForMessage(md protoreflect.MessageDescriptor) []*
 // placementCoveredBySequentialLayout reports whether an Element Layout
 // already describes the complete Placement trailer in wire order. The layout
 // remains authoritative for field boundaries and optional-tail handling.
+func flattenPlacementLayoutSteps(steps []LayoutStep) []LayoutStep {
+	flat := make([]LayoutStep, 0, len(steps))
+	for _, step := range steps {
+		if step.Kind == layoutStepConditionalBlock {
+			flat = append(flat, flattenPlacementLayoutSteps(step.Steps)...)
+			continue
+		}
+		flat = append(flat, step)
+	}
+	return flat
+}
+
 func (s *Schema) placementCoveredBySequentialLayout(plan *placementPlan) bool {
-	if plan == nil || plan.anchorField == nil || len(plan.segments) == 0 {
+	if plan == nil || (plan.anchorField == nil && plan.anchorOneof == nil) || len(plan.segments) == 0 {
 		return false
 	}
 	for _, rule := range s.rules {
 		if rule.ElementLayout == nil || rule.ElementLayout.ElementMessage != string(plan.message.FullName()) {
 			continue
 		}
-		steps := rule.ElementLayout.Steps
+		steps := flattenPlacementLayoutSteps(rule.ElementLayout.Steps)
 		for i, step := range steps {
-			if step.Field != string(plan.anchorField.Desc.Name()) {
+			anchorMatches := plan.anchorField != nil && step.Field == string(plan.anchorField.Desc.Name())
+			if plan.anchorOneof != nil {
+				anchorMatches = step.Kind == layoutStepOneofVariant && step.Field == string(plan.anchorOneof.Name())
+			}
+			if !anchorMatches {
 				continue
 			}
 			j := i + 1
