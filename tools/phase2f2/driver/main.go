@@ -8,6 +8,7 @@ import (
 	"os"
 
 	n "github.com/odango-chan/nas-codec"
+	"google.golang.org/protobuf/proto"
 )
 
 type cas struct {
@@ -48,7 +49,9 @@ type result struct {
 	DecodeErr      *errInfo `json:"decode_error,omitempty"`
 	EncodeErr      *errInfo `json:"encode_error,omitempty"`
 	EncodeHex      string   `json:"encode_hex,omitempty"`
-	RoundTripEqual bool     `json:"round_trip_equal"`
+	RoundTripEqual         bool     `json:"round_trip_equal"`
+	SemanticRoundTripEqual bool     `json:"semantic_round_trip_equal"`
+	SemanticRoundTripError *errInfo `json:"semantic_round_trip_error,omitempty"`
 }
 
 func check(err error) {
@@ -85,6 +88,12 @@ func main() {
 			} else {
 				res.EncodeHex = hex.EncodeToString(encoded)
 				res.RoundTripEqual = bytes.Equal(encoded, wire)
+				redecoded, rerr := s.Decode(bytes.Clone(encoded), n.DecodeOptions{Context: c.Context})
+				if rerr != nil {
+					res.SemanticRoundTripError = info(rerr)
+				} else {
+					res.SemanticRoundTripEqual = proto.Equal(decoded.Message, redecoded.Message)
+				}
 				if !res.RoundTripEqual {
 					res.Status = "DIFF"
 				}
