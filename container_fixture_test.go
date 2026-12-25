@@ -31,7 +31,7 @@ func containerFixtureBytes(t *testing.T) []byte {
 
 func loadContainerFixture(t *testing.T) *Schema {
 	t.Helper()
-	schema, err := Load(containerFixtureBytes(t), LoadOptions{})
+	schema, err := Load(containerFixtureBytes(t))
 	if err != nil {
 		t.Fatalf("load container fixture descriptor: %v", err)
 	}
