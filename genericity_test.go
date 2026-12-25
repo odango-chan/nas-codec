@@ -2,8 +2,6 @@ package nascodec
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"testing"
 
@@ -112,7 +110,6 @@ func TestDescriptorDrivenMessageAddition(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal derived descriptor set: %v", err)
 	}
-	sum := sha256.Sum256(raw)
 	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load derived descriptor set: %v", err)
