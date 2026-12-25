@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -57,6 +57,7 @@ jobs:
           lake env lean ErrorBoundaryProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ErrorPropagationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean FuelTraversalProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalSuccessProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean DispatchOffsetProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean HeaderSelectorProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageRejectionProof.lean 2>&1 | tee -a proof-audit.log
@@ -330,6 +331,7 @@ jobs:
               "classify_rules_not_ready_of_mem",
               "classify_rules_not_ready_origin",
               "classify_rules_unknown_of_no_not_ready",
+              "traverse_bounded_step_some_of_mem",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
