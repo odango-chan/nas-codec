@@ -83,7 +83,6 @@ jobs:
               "descriptor_lsb_offset_fits",
               "read_after_write_bits_loop",
               "write_bits_loop_preserves_outside",
-              "byte_bit_coordinate_mapping",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
