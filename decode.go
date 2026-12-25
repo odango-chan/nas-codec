@@ -517,7 +517,7 @@ func skipUnknownIEI(b byte, r *wireReader, offset int, mt *MessageType) error {
 	}
 
 	// For 5GMM/5GSM, IEIs 0x70..0x7F are TLV-E (two-octet length).
-	if b&0xE0 == 0x60 {
+	if b&0xF0 == 0x70 {
 		// Type 6 IEIs with bits 2..7 all set are comprehension-required.
 		if b&0x7E == 0x7E {
 			return unknownRequired()
