@@ -286,18 +286,19 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37 and #51 are a separate Lean 4 experiment on a
-proof branch chain. They are not merged into the candidate and no second proof
-system was created. The mapping from their proved properties, assumptions,
-coverage and open obligations to this candidate is in
+Existing proof PRs #30, #32–#37, #51 and #52 are a separate Lean 4 experiment
+on a proof branch chain. They are not merged into the candidate and no second
+proof system was created. The mapping from their proved properties,
+assumptions, coverage and open obligations to this candidate is in
 [Formal verification coverage matrix](formal-verification-coverage-20261225.md).
 
 Key boundary: the Lean CI has kernel-checked abstract fixed-width bit-field,
 ByteArray, loop-model, representation and byte-list write/read loop-composition
-lemmas (Phase 2-E PR #51), but it has not proved the Go source refinement,
-variable-length fields, conditional presence, sequential Element Layout
-execution, all 24 Placement segments, or whole-Codec termination/completeness.
-Passing tests are not formal proof.
+lemmas (Phase 2-E PR #51), plus abstract length-prefix decoding and
+following/inclusive boundary arithmetic (Phase 3-A PR #52). It has not proved
+the Go source refinement, LENGTH_WIDTH/length-derivation selection, conditional
+presence, sequential Element Layout execution, all 24 Placement segments, or
+whole-Codec termination/completeness. Passing tests are not formal proof.
 
 ## 10. Known defects, unresolved items and delivery blockers
 

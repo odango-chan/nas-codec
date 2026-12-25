@@ -13,11 +13,12 @@ main
                 └─ #34 Phase 2-B GoByteMask   55daf689
                      └─ #35 Phase 2-C GoByteIndex  8be1035a
                           └─ #36 Phase 2-D.1 GoUInt8Bridge  931c3a3e
-                               └─ #37 Phase 2-D.2 GoByteUpdate  b28cb785
+                                └─ #37 Phase 2-D.2 GoByteUpdate  b28cb785
                                      └─ #51 Phase 2-E GoByteLoop  0175464
+                                          └─ #52 Phase 3-A LengthBoundary  d7e2c39
 ```
 
-All eight are OPEN / Draft proof PRs. They change only the isolated
+All nine are OPEN / Draft proof PRs. They change only the isolated
 `formal/lean` proof package and its workflow; none changes production Go code,
 the Descriptor contract or the public API. The formal chain is independent of
 the Codec PR stack and is not an ancestor of the integration candidate.
@@ -34,11 +35,12 @@ the Codec PR stack and is not an ancestor of the integration candidate.
 | #36 | 2-D.1 — GoUInt8BridgeProof | `931c3a3e635357b6d5b731c9b2bfe628817d976b` | [51789020682](https://github.com/odango-chan/nas-codec/actions/runs/51789020682) — SUCCESS |
 | #37 | 2-D.2 — GoByteUpdateProof | `b28cb78598320ac9320c1ab55bdff2824743312f` | [51790966280](https://github.com/odango-chan/nas-codec/actions/runs/51790966280) — SUCCESS |
 | #51 | 2-E — GoByteLoopProof | `017546476041a8e0e8fa7fce610dd9d0da1a1c32` | [51803576949](https://github.com/odango-chan/nas-codec/actions/runs/51803576949) — SUCCESS |
+| #52 | 3-A — LengthBoundaryProof | `d7e2c395c192f84f44bd6b9ca9c817c09aba8df5` | [51806010584](https://github.com/odango-chan/nas-codec/actions/runs/51806010584) — SUCCESS |
 
-The Lean workflow builds all eight proof modules, requires an explicit axiom
-audit for each of 69 named theorems, rejects `sorryAx`, and allows only
+The Lean workflow builds all nine proof modules, requires an explicit axiom
+audit for each of 81 named theorems, rejects `sorryAx`, and allows only
 reviewed Lean core axioms (`propext`, `Classical.choice`, `Quot.sound`). The
-snapshot contains 79 theorem declarations in eight modules; the remaining
+snapshot contains 91 theorem declarations in nine modules; the remaining
 helper theorems are still kernel-checked by the module build.
 
 ## Relation to the unified candidate
@@ -70,6 +72,7 @@ not a proof of the whole Codec.
 | Phase 2-D.1 `GoUInt8BridgeProof.lean` | Lossless `UInt8`/`BitVec 8` view in both directions; pointwise byte-list view preserves length and round-trips | Representation bridge only. It does not prove Go memory semantics or ByteArray mutation. |
 | Phase 2-D.2 `GoByteUpdateProof.lean` | Functional list model of indexed octet update: length preserved, selected octet updated, other octets unchanged, selected bit correct and other bits in the selected octet unchanged | Functional list model, not actual Go memory semantics or the complete read/write loop. |
 | Phase 2-E `GoByteLoopProof.lean` | Indexed octet update equals one stream-bit update; the byte-list `writeBitsAt` loop flattens to `writeBitsLoop`; length preserved; read-after-write recovers `valueBitsMSB`; bits outside the written interval are preserved (also through direct byte-indexed read) | Mathematical `List (BitVec 8)` model with explicit fit premise `start+width ≤ octets.length*8`; not actual Go memory/overflow/bounds/error refinement. |
+| Phase 3-A `LengthBoundaryProof.lean` | Big-endian length-prefix reads with value < 256^width and truncation rejection; encoded-prefix round trip; following-octets and inclusive boundary soundness/rejection; composed read-and-boundary corollaries | Abstract `List Nat` model; width-generic read; no LENGTH_WIDTH selection, length derivation/count/named-field/constant measures, conditional overlap, integer overflow or Go source refinement. |
 
 ## Coverage against the required properties
 
@@ -86,11 +89,11 @@ Legend:
 |---|---|---|
 | Codec execution termination | **Partial / not proved for whole Codec** | Lean functions are total over finite lists/naturals and finite-width loops; there is no source-level termination proof of `Decode`, `Encode`, conditional walks or the Placement interpreter. Tests exercise normal, truncated and malformed paths. |
 | Bit and byte consumption boundaries | **Proved (abstract) + source/test evidence** | Lean proves field-fit/ByteArray bounds, empty-input rejection and outside-interval preservation under explicit in-range premises. Phase 2-E proves indexed octet update equals one stream-bit update and that the byte-list write/read loops compose under `start+width ≤ octets.length*8`. Candidate `readBitsAt` checks negative offsets/width and `start+width > 8*len(data)`; tests cover truncation and fixed bits. No Lean proof relates the Go integer/bounds/error code to the model. |
-| Length and scope consistency | **Tested only** | No Lean model of length derivation, lexical scope stacks, nearest-hit scope resolution or conditional-block binding. The candidate has focused scope, length-width and formal-descriptor tests, including the accepted PR #31 scope tests; those are empirical coverage. |
+| Length and scope consistency | **Partial (abstract length prefix) + tested only for derivations/scope** | Phase 3-A proves big-endian length-prefix reading, encoded-prefix round trip, and following/inclusive boundary arithmetic under explicit width/limit premises. No Lean model yet of LENGTH_WIDTH selection, length derivation, counts, lexical scope stacks, nearest-hit resolution or conditional-block binding; candidate scope/length tests remain empirical. |
 | Decode/Encode semantic round-trip | **Proved (abstract) / partial** | Abstract fixed-width MSB-first field and shared-buffer round trips are proved; the whole message pipeline with variable-length fields, repeated/oneof layouts, conditions and Placement is not proved. Full tests and the actual samples-only R4 replay are tests/diagnostics, not completeness proof. |
 | Placement execution path coverage | **Abstract partial; tested paths** | Lean covers fixed-coordinate packed fields and their shared-buffer composition, not the R1 sequential segment interpreter or every Element Layout. Candidate tests assert 10 formal Placement rules / 24 segments = 3 segment-codec + 21 Element-Layout + 0 fail-closed, and exercise QoS/full-PDU vectors. This is test coverage, not a theorem that all 24 production paths are correct. |
 | Conditional rule execution consistency | **Tested only** | No Lean proof of condition AST evaluation or Decode/Encode evaluator equivalence. Candidate scope tests and full formal-descriptor tests cover current/ancestor/direct-child, sibling isolation, same-scope ambiguity, non-empty stack failure, repeated children and Decode/Encode consistency. |
-| Completeness for the valid input domain | **Not proved** | The abstract field encoder accepts all in-range values for its fixed-width model, but no theorem states that every valid NAS/3GPP message in the full domain decodes and round-trips. The actual samples-only PR #52-head replay at integration head `7b0219e` gives 244/299 unique MATCH; that empirical rate is not a completeness result. |
+| Completeness for the valid input domain | **Not proved** | The abstract field encoder accepts all in-range values for its fixed-width model, but no theorem states that every valid NAS/3GPP message in the full domain decodes and round-trips. The actual samples-only PR #52-head replay at integration head `030d5aa` gives 244/299 unique MATCH; that empirical rate is not a completeness result. |
 | Explicit rejection of invalid input | **Partial** | Lean proves out-of-range checked field encoding rejection and empty ByteArray rejection. Candidate negative/CHECK tests cover malformed/truncated/unknown/comprehension-required/security-wrapped inputs and fail-closed conditions. No theorem proves every malformed full message is rejected with a defined error rather than merely failing later. |
 
 ## Assumptions and unproved obligations
