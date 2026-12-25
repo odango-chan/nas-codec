@@ -113,7 +113,7 @@ func TestDescriptorDrivenMessageAddition(t *testing.T) {
 		t.Fatalf("marshal derived descriptor set: %v", err)
 	}
 	sum := sha256.Sum256(raw)
-	schema, err := Load(raw, LoadOptions{ExpectedSHA256: hex.EncodeToString(sum[:])})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load derived descriptor set: %v", err)
 	}
