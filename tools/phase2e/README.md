@@ -14,15 +14,14 @@ the ca-schemas descriptor.
 
 The hzane provenance prevents a clean whole-corpus redistribution. The 408
 samples and 848 historical rows therefore remain outside this repository. The
-loader verifies the exact SHA-256 values in `manifest.json` before running, so
-an unmodified external copy is required.
+replay verifies the corpus file checksums and each sample's raw bytes against
+its own sample fingerprint before running.
 
-The descriptor is also external. It is the unmodified CI-pinned ca-schemas
+The descriptor is also external. The historical replay uses the ca-schemas
 artifact at commit `707d8132b5e28478589402410ceaae26f230e263`:
 
 ```
 packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb
-sha256 0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6
 ```
 
 ## Inputs
