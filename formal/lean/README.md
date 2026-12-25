@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-B (plus 3-D, 6-B/6-C)
+# Formal Placement proof experiment — Phase 0 through Phase 8-B (plus 3-D, 5-B, 6-B/6-C)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -284,6 +284,24 @@ instance identity, the actual descriptor reference path evaluator, sibling
 discovery, repeated/nested message traversal, Decode/Encode evaluator
 equivalence, or Go source refinement.
 
+## Phase 5-B — dynamic instance-stack resolution
+
+Phase 5-B adds `InstanceScopeProof.lean`:
+
+- `InstanceFrame` carries a distinct `instanceId` and a lexical `messageType`;
+  `InstanceStack` is the active path from current instance to root.
+- `resolveInstanceType` returns the nearest active instance whose
+  `messageType` matches; a matching inner frame shadows any outer instance of
+  the same type.
+- The seven audited theorems cover empty resolution, nearest match,
+  fallback, outer shadowing, membership in the active path, matched type
+  correctness and sibling exclusion (a resolution result cannot lie outside
+  the active path).
+
+This is an instance-path model with explicit instance identity. It does not
+prove actual ProtoBuf graph construction, repeated/nested traversal, sibling
+discovery, the real descriptor reference evaluator or Go source refinement.
+
 ## Phase 6-A — message dispatch key and fail-closed lookup (F06)
 
 Phase 6-A adds `MessageDispatchProof.lean` and starts the F06 dispatch/coverage
@@ -441,6 +459,10 @@ propagation or Go source refinement.
   fallback and same-scope ambiguity, but not dynamic ProtoBuf instance
   identity, the real descriptor reference evaluator, sibling discovery,
   repeated/nested message traversal or Go source refinement.
+- Phase 5-B adds active instance-stack lookup with explicit instance ids,
+  nearest-type shadowing, path membership and sibling exclusion; actual
+  ProtoBuf graph construction and repeated/nested traversal remain outside
+  the model.
 - Phase 6-A models EPD/message-type dispatch lookup and duplicate/unknown
   fail-closed behavior, but not selector-offset agreement, descriptor registry
   construction, header parsing or full descriptor-to-execution-path coverage.
@@ -474,13 +496,14 @@ propagation or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof PlacementValidationProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof PlacementValidationProof ConditionPresenceProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
 lake env lean LengthWidthProof.lean
 lake env lean ConditionPresenceProof.lean
 lake env lean ScopeResolutionProof.lean
+lake env lean InstanceScopeProof.lean
 lake env lean MessageDispatchProof.lean
 lake env lean MessageRoundTripProof.lean
 lake env lean MessageReverseRoundTripProof.lean
@@ -493,7 +516,7 @@ lake env lean PlacementValidationProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-B + 3-D/6-B/6-C) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-B + 3-D/5-B/6-B/6-C) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -504,13 +527,14 @@ lake env lean PlacementValidationProof.lean
    micro-message `Decode(Encode(x)) = x` and canonical reverse round trip are
    kernel-checked, together with checked UInt64 overflow, bounded-slice
    rejection, selector-offset/header-selector extraction, simple-message
-   invalid-input rejection, and contiguous-layout validator soundness.
+   invalid-input rejection, contiguous-layout validator soundness, and
+   dynamic instance-stack resolution.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
 3. Connect F04/F05 to the actual descriptor condition evaluator, dynamic
-   reference/instance resolution, readiness classification and Decode/Encode
-   evaluator equivalence.
+   ProtoBuf graph construction, repeated/nested traversal, readiness
+   classification and Decode/Encode evaluator equivalence.
 4. Complete F06: descriptor registry construction and full
    descriptor-to-execution-path coverage (selector-offset agreement and bounded
    header-selector extraction are now modelled by Phases 6-B/6-C).
