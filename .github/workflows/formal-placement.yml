@@ -26,10 +26,21 @@ jobs:
       - name: Build and kernel-check proofs
         working-directory: formal/lean
         run: |
+          set -euo pipefail
           lake build PlacementProof
-          set -o pipefail
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
           fi
+          for theorem in \
+            segment_has_unique_owner \
+            decode_encode_field \
+            segment_3_2_3_round_trip \
+            segment_3_2_3_fits_octet \
+            segment_3_2_3_injective; do
+            if ! grep -q "'PlacementProof.${theorem}'" proof-audit.log; then
+              echo "Missing axiom audit for ${theorem}"
+              exit 1
+            fi
+          done
