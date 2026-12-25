@@ -40,6 +40,7 @@ jobs:
           required = [
               "segment_has_unique_owner",
               "decode_encode_field",
+              "decode_encode_at_offset",
               "checked_field_encode_accepts_valid",
               "checked_field_encode_rejects_invalid",
               "checked_field_round_trip",
