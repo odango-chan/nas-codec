@@ -232,7 +232,7 @@ text.
    descriptors and `google/protobuf/descriptor.proto` from the descriptor set
    itself, so no generated Go code for the schema is needed.
 
-2. Load the descriptor set, optionally pinning its SHA-256.
+2. Load the descriptor set. The codec reads its embedded schema and registry metadata and enforces the registry generation implemented by this engine.
 3. Decode NAS octets into a dynamic ProtoBuf message.
 4. Exchange the message as ProtoBuf binary data if required
    (`proto.Marshal`/`proto.Unmarshal` on the dynamic message).
