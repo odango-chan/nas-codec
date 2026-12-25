@@ -16,14 +16,13 @@ permissions:
 jobs:
   lean-proof:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: formal/lean
     steps:
       - uses: actions/checkout@v4
-      - uses: leanprover/lean-action@v1
+      - name: Install pinned Lean toolchain
+        uses: leanprover/lean-action@v1
         with:
-          use-mathlib-cache: false
           lake-package-directory: formal/lean
+          use-mathlib-cache: false
       - name: Build and kernel-check proofs
+        working-directory: formal/lean
         run: lake build
