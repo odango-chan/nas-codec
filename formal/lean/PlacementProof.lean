@@ -35,8 +35,10 @@ theorem segment_has_unique_owner
   obtain ⟨field, hmem, howns⟩ := hcover bit hbit
   refine ⟨field, hmem, howns, ?_⟩
   intro other hotherMem hotherOwns
-  by_contra hne
-  exact hdisjoint field hmem other hotherMem (Ne.symm hne) bit howns hotherOwns
+  by_cases hEq : other = field
+  · exact hEq
+  · have hNe : field ≠ other := fun h => hEq h.symm
+    exact False.elim (hdisjoint field hmem other hotherMem hNe bit howns hotherOwns)
 
 /-- A field value is represented modulo the range of its declared bit width. -/
 def encodeField (width value : Nat) : Fin (2 ^ width) :=
