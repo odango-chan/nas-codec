@@ -43,12 +43,12 @@ func info(err error) *errInfo {
 }
 
 type result struct {
-	Row            int      `json:"row"`
-	Status         string   `json:"status"`
-	DecodeOK       bool     `json:"decode_ok"`
-	DecodeErr      *errInfo `json:"decode_error,omitempty"`
-	EncodeErr      *errInfo `json:"encode_error,omitempty"`
-	EncodeHex      string   `json:"encode_hex,omitempty"`
+	Row                    int      `json:"row"`
+	Status                 string   `json:"status"`
+	DecodeOK               bool     `json:"decode_ok"`
+	DecodeErr              *errInfo `json:"decode_error,omitempty"`
+	EncodeErr              *errInfo `json:"encode_error,omitempty"`
+	EncodeHex              string   `json:"encode_hex,omitempty"`
 	RoundTripEqual         bool     `json:"round_trip_equal"`
 	SemanticRoundTripEqual bool     `json:"semantic_round_trip_equal"`
 	SemanticRoundTripError *errInfo `json:"semantic_round_trip_error,omitempty"`
