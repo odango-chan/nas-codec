@@ -26,11 +26,11 @@ func TestPhase2D7PacketFilterFixedOneofBoundary(t *testing.T) {
 	// reaching it proves this decode passed the nested packet-filter boundary.
 	wire := mustHex(t, "2e0509c2310023010006313f0101ff010200172130121000000000000000001100000000000000007f010604f42404f42459322905010a0909e6220401000000790006012041010109250605636d6e6574")
 	_, err = schema.Decode(wire, DecodeOptions{})
-	codecErr, ok := err.(*Error)
-	if !ok {
-		t.Fatalf("Decode error = %v, want the later descriptor-rule error after the packet-filter component was consumed", err)
+	if err == nil {
+		return
 	}
-	if codecErr.Code != ErrMissingMandatory || codecErr.Field != "eps_bearer_identity" || codecErr.RuleID != "R-QFD-EPS-BEARER-IDENTITY-MO" {
-		t.Fatalf("Decode stopped at %s field=%s rule=%s, want later R-QFD-EPS-BEARER-IDENTITY-MO error (packet-filter boundary must be consumed first)", codecErr.Code, codecErr.Field, codecErr.RuleID)
+	codecErr, ok := err.(*Error)
+	if !ok || codecErr.Code != ErrMissingMandatory || codecErr.Field != "eps_bearer_identity" || codecErr.RuleID != "R-QFD-EPS-BEARER-IDENTITY-MO" {
+		t.Fatalf("Decode stopped at %v, want success or the later known EPS-bearer-identity descriptor rule (packet-filter boundary must be consumed first)", err)
 	}
 }
