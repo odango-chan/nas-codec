@@ -71,7 +71,8 @@ def unpackC (wire : Nat) : Nat := wire % 8
 
 /--
 Packing and unpacking the 3|2|3 layout recovers every field exactly.
-The hypotheses bound each value to its declared bit width.
+The lower fields are bounded to their declared widths; the high field is
+recovered exactly for every natural-number value.
 -/
 theorem segment_3_2_3_round_trip
     (a b c : Nat)
@@ -147,8 +148,8 @@ theorem byte_array_rejects_empty :
 /-- The concrete segment encoding is injective over its valid field domain. -/
 theorem segment_3_2_3_injective
     (a₁ b₁ c₁ a₂ b₂ c₂ : Nat)
-    (ha₁ : a₁ < 8) (hb₁ : b₁ < 4) (hc₁ : c₁ < 8)
-    (ha₂ : a₂ < 8) (hb₂ : b₂ < 4) (hc₂ : c₂ < 8)
+    (hb₁ : b₁ < 4) (hc₁ : c₁ < 8)
+    (hb₂ : b₂ < 4) (hc₂ : c₂ < 8)
     (heq : packSegment a₁ b₁ c₁ = packSegment a₂ b₂ c₂) :
     a₁ = a₂ ∧ b₁ = b₂ ∧ c₁ = c₂ := by
   have h₁ := segment_3_2_3_round_trip a₁ b₁ c₁ hb₁ hc₁
@@ -166,7 +167,7 @@ theorem segment_3_2_3_injective
 
 /-- Decoding any octet produces values within the declared 3|2|3 field widths. -/
 theorem segment_3_2_3_decode_bounds
-    (wire : Nat) (hwire : wire < 256) :
+    (wire : Nat) :
     unpackA wire < 8 ∧ unpackB wire < 4 ∧ unpackC wire < 8 := by
   unfold unpackA unpackB unpackC
   omega
