@@ -18,9 +18,10 @@ main
                                           └─ #52 Phase 3-A LengthBoundary  d7e2c39
                                                └─ #53 Phase 3-B LengthMeasure  3e6d131
                                                     └─ #54 Phase 3-C LengthWidth  b2747c0
+                                                         └─ #55 Phase 4-A ConditionPresence  79b2aed
 ```
 
-All eleven are OPEN / Draft proof PRs. They change only the isolated
+All twelve are OPEN / Draft proof PRs. They change only the isolated
 `formal/lean` proof package and its workflow; none changes production Go code,
 the Descriptor contract or the public API. The formal chain is independent of
 the Codec PR stack and is not an ancestor of the integration candidate.
@@ -40,11 +41,12 @@ the Codec PR stack and is not an ancestor of the integration candidate.
 | #52 | 3-A — LengthBoundaryProof | `d7e2c395c192f84f44bd6b9ca9c817c09aba8df5` | [51806010584](https://github.com/odango-chan/nas-codec/actions/runs/51806010584) — SUCCESS |
 | #53 | 3-B — LengthMeasureProof | `3e6d131ccd6203e167163cf853a66856b665afa7` | [51807093246](https://github.com/odango-chan/nas-codec/actions/runs/51807093246) — SUCCESS |
 | #54 | 3-C — LengthWidthProof | `b2747c0abffa21529f4fd53d29be9b8568e5947e` | [51808199354](https://github.com/odango-chan/nas-codec/actions/runs/51808199354) — SUCCESS |
+| #55 | 4-A — ConditionPresenceProof | `79b2aed7220df11d32e9a42c449c3d1156fce3f2` | [51809263546](https://github.com/odango-chan/nas-codec/actions/runs/51809263546) — SUCCESS |
 
-The Lean workflow builds all eleven proof modules, requires an explicit axiom
-audit for each of 101 named theorems, rejects `sorryAx`, and allows only
+The Lean workflow builds all twelve proof modules, requires an explicit axiom
+audit for each of 118 named theorems, rejects `sorryAx`, and allows only
 reviewed Lean core axioms (`propext`, `Classical.choice`, `Quot.sound`). The
-snapshot contains 111 theorem declarations in eleven modules; the remaining
+snapshot contains 128 theorem declarations in twelve modules; the remaining
 helper theorems are still kernel-checked by the module build.
 
 ## Relation to the unified candidate
@@ -79,6 +81,7 @@ not a proof of the whole Codec.
 | Phase 3-A `LengthBoundaryProof.lean` | Big-endian length-prefix reads with value < 256^width and truncation rejection; encoded-prefix round trip; following-octets and inclusive boundary soundness/rejection; composed read-and-boundary corollaries | Abstract `List Nat` model; width-generic read; no LENGTH_WIDTH selection, length derivation/count/named-field/constant measures, conditional overlap, integer overflow or Go source refinement. |
 | Phase 3-B `LengthMeasureProof.lean` | Go one/two-octet width restriction with value < 65536; constant exclusive/inclusive boundary soundness and rejection; named-field boundary/value matching and short/mismatch rejection | Abstract arithmetic; no actual LENGTH_WIDTH selection, runtime named-field lookup, counts, conditional/overlapping boundaries, overflow or Go source refinement. |
 | Phase 3-C `LengthWidthProof.lean` | LENGTH_WIDTH default/case width selection; unknown-direction rejection; conflicting-width rejection; successful-result candidate consistency | Selection arithmetic only; no actual descriptor field lookup, discriminator/direction extraction, runtime parser or Go source refinement. |
+| Phase 4-A `ConditionPresenceProof.lean` | Three-valued condition AST with unknown short-circuit boundaries and determinism; biconditional/necessary-only/sufficient-only presence truth tables; fail-closed unknown check | Abstract truth-table/AST model; no real descriptor evaluator, reference/scope resolution, readiness classification, Decode/Encode evaluator equivalence or Go source refinement. |
 
 ## Coverage against the required properties
 
@@ -98,7 +101,7 @@ Legend:
 | Length and scope consistency | **Partial (abstract length measures/selection) + tested only for derivations/scope** | Phases 3-A/3-B/3-C prove big-endian length-prefix reading, encoded-prefix round trip, following/inclusive boundary arithmetic, Go width restriction, constant/named-field measure arithmetic, and LENGTH_WIDTH default/case/conflict selection under explicit premises. No Lean model yet of actual descriptor field lookup, length derivation/counts, runtime named-field lookup, lexical scope stacks, nearest-hit resolution or conditional-block binding; candidate scope/length tests remain empirical. |
 | Decode/Encode semantic round-trip | **Proved (abstract) / partial** | Abstract fixed-width MSB-first field and shared-buffer round trips are proved; the whole message pipeline with variable-length fields, repeated/oneof layouts, conditions and Placement is not proved. Full tests and the actual samples-only R4 replay are tests/diagnostics, not completeness proof. |
 | Placement execution path coverage | **Abstract partial; tested paths** | Lean covers fixed-coordinate packed fields and their shared-buffer composition, not the R1 sequential segment interpreter or every Element Layout. Candidate tests assert 10 formal Placement rules / 24 segments = 3 segment-codec + 21 Element-Layout + 0 fail-closed, and exercise QoS/full-PDU vectors. This is test coverage, not a theorem that all 24 production paths are correct. |
-| Conditional rule execution consistency | **Tested only** | No Lean proof of condition AST evaluation or Decode/Encode evaluator equivalence. Candidate scope tests and full formal-descriptor tests cover current/ancestor/direct-child, sibling isolation, same-scope ambiguity, non-empty stack failure, repeated children and Decode/Encode consistency. |
+| Conditional rule execution consistency | **Partial (abstract presence truth table) + tested** | Phase 4-A proves three-valued condition evaluation for an abstract AST, unknown short-circuit boundaries, determinism, and the three presence-relation truth tables. No Lean proof yet of the actual Descriptor evaluator, reference/scope resolution, readiness classification or Decode/Encode evaluator equivalence; candidate scope and formal-descriptor tests remain empirical. |
 | Completeness for the valid input domain | **Not proved** | The abstract field encoder accepts all in-range values for its fixed-width model, but no theorem states that every valid NAS/3GPP message in the full domain decodes and round-trips. The actual samples-only PR #52-head replay at integration head `030d5aa` gives 244/299 unique MATCH; that empirical rate is not a completeness result. |
 | Explicit rejection of invalid input | **Partial** | Lean proves out-of-range checked field encoding rejection and empty ByteArray rejection. Candidate negative/CHECK tests cover malformed/truncated/unknown/comprehension-required/security-wrapped inputs and fail-closed conditions. No theorem proves every malformed full message is rejected with a defined error rather than merely failing later. |
 
