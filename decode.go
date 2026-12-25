@@ -144,7 +144,7 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		return nil, err
 	}
 
-	seenIEI := map[protoreflect.Name]uint32{}
+	seenIEI := map[protoreflect.Name]struct{}{}
 	for r.remaining() > 0 {
 		offset := r.posOr0()
 		b := nas[offset]
