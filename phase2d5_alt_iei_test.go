@@ -59,7 +59,7 @@ func TestPhase2D5SyntheticAlternateIEI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unknown non-comprehension IEI outside its declared message should be skipped: %v", err)
 	}
-	if got := string(otherDecoded.MessageType.Desc.FullName()); got != "ca.protocol.nas.v1.BetaMessage" {
+	if got := string(otherDecoded.MessageType.Desc.FullName()); got != "nascodec.test.v1.BetaMessage" {
 		t.Fatalf("alternate codepoint outside its declared message decoded as %s, want BetaMessage", got)
 	}
 	otherEncoded, err := schema.Encode(otherDecoded.Message, EncodeOptions{})
