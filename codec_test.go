@@ -362,8 +362,6 @@ func TestDecodeNegative(t *testing.T) {
 		{"truncated header", "7e06", ErrTruncated},
 		{"truncated TLV value", "7e0601e12105ac", ErrTruncated},
 		{"value wider than declared bounds", "7e0601e12103ac2a00", ErrInvalidLength},
-		{"unknown IEI", "7e0601e13f00", ErrUnknownIEI},
-		{"duplicate IE", "7e0601e122072207", ErrDuplicateIE},
 		{"spare bit not zero", "7e0601e12102ad2a", ErrFixedBits},
 		{"value above declared maximum", "7e0601e12102acff", ErrValueRange},
 		{"trailing octets in IE value", "7e0601e125041001ab00", ErrTrailingOctets},
@@ -381,6 +379,27 @@ func TestDecodeNegative(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("unknown non-comprehension IEI is skipped", func(t *testing.T) {
+		decoded, err := schema.Decode(mustHex(t, "7e0601e13f00"), DecodeOptions{})
+		if err != nil {
+			t.Fatalf("decode unknown non-comprehension IEI: %v", err)
+		}
+		if got := string(decoded.MessageType.Desc.FullName()); got != "ca.protocol.nas.v1.AlphaMessage" {
+			t.Fatalf("decoded message = %s, want AlphaMessage", got)
+		}
+	})
+
+	t.Run("duplicate non-repeatable TV IE keeps first occurrence", func(t *testing.T) {
+		decoded, err := schema.Decode(mustHex(t, "7e0601e122072207"), DecodeOptions{})
+		if err != nil {
+			t.Fatalf("decode repeated TV IE: %v", err)
+		}
+		value := subMessageField(decoded.Message.ProtoReflect(), "alpha_tv")
+		if got := messageField(value, "code").Uint(); got != 7 {
+			t.Fatalf("alpha_tv.code = %d, want first occurrence value 7", got)
+		}
+	})
 }
 
 // TestDecodeFailsClosedForUnsupportedMetadata verifies two fail-closed paths:
