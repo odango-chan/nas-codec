@@ -51,6 +51,8 @@ jobs:
               "encode_decode_big_endian_octets",
               "decode_encode_msb_field_octets",
               "byte_array_msb_field_round_trip",
+              "descriptor_bit_offset_inside_octet",
+              "decode_encode_msb_field_at_offset",
               "encode_decode_octets",
               "byte_array_multi_octet_round_trip",
               "decode_encode_field",
