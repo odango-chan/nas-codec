@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -57,6 +57,7 @@ jobs:
           lake env lean PlacementValidationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean PlacementCompositionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean RegistryValidationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean RegistryCheckerProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -291,6 +292,11 @@ jobs:
               "classify_presence_unknown_iff",
               "classify_presence_unknown_condition",
               "classify_presence_biconditional_ready_iff",
+              "has_group_offset_iff",
+              "check_registry_sound",
+              "check_registry_complete",
+              "check_registry_iff_well_formed",
+              "check_registry_empty",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
