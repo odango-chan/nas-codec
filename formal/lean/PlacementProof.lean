@@ -139,8 +139,34 @@ theorem byte_array_rejects_empty :
     decodeOctetByteArray (ByteArray.mk #[]) = none := by
   simp [decodeOctetByteArray]
 
+
+/-- Place a field value at an arbitrary bit offset in a natural-number segment. -/
+def encodeAtOffset (offset value : Nat) : Nat :=
+  value * 2 ^ offset
+
+/-- Extract a field at an arbitrary bit offset and declared width. -/
+def decodeAtOffset (offset width wire : Nat) : Nat :=
+  wire / 2 ^ offset % 2 ^ width
+
+/--
+Generic single-field round trip for every offset and width.
+The value must fit the declared width; lower bits are reserved for earlier
+fields and are not part of this isolated field model.
+-/
+theorem decode_encode_at_offset
+    (offset width value : Nat)
+    (hvalue : value < 2 ^ width) :
+    decodeAtOffset offset width (encodeAtOffset offset value) = value := by
+  unfold decodeAtOffset encodeAtOffset
+  have hscale : 0 < 2 ^ offset := Nat.pow_pos (by decide : 0 < 2)
+  have hdiv : value * 2 ^ offset / 2 ^ offset = value := by
+    rw [Nat.mul_comm value (2 ^ offset)]
+    exact Nat.mul_div_cancel_left value (2 ^ offset) hscale
+  rw [hdiv, Nat.mod_eq_of_lt hvalue]
+
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
+#print axioms decode_encode_at_offset
 #print axioms checked_field_encode_accepts_valid
 #print axioms checked_field_encode_rejects_invalid
 #print axioms checked_field_round_trip
