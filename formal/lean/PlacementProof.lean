@@ -192,8 +192,15 @@ theorem byte_array_multi_octet_round_trip
     decodeOctetsByteArray count (encodeOctetsByteArray count value) =
       some value := by
   have hbytes := decode_encode_octets count value hvalue
+  have hmap :
+      List.map UInt8.toNat (List.map UInt8.ofNat (encodeOctets count value)) =
+        encodeOctets count value := by
+    induction count generalizing value with
+    | zero => rfl
+    | succ count ih =>
+        simp [encodeOctets, ih, Nat.mod_mod]
   simp [decodeOctetsByteArray, encodeOctetsByteArray,
-    encode_octets_length, hbytes, List.map_map, Function.comp_def]
+    encode_octets_length, hbytes, hmap, List.map_map, Function.comp_def]
 
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
