@@ -177,7 +177,8 @@ theorem decode_at_offset_ignores_lower_field
       (encodeAtOffset offset value +
         encodeAtOffset lowerOffset lowerValue) = value := by
   unfold decodeAtOffset encodeAtOffset
-  have hscale : 0 < 2 ^ offset := Nat.pow_pos (by decide : 0 < 2)
+  let scale := 2 ^ offset
+  have hscale : 0 < scale := Nat.pow_pos (by decide : 0 < 2)
   have hlower_product :
       lowerValue * 2 ^ lowerOffset <
         2 ^ lowerWidth * 2 ^ lowerOffset :=
@@ -189,13 +190,24 @@ theorem decode_at_offset_ignores_lower_field
   have hpow_le :
       2 ^ (lowerOffset + lowerWidth) <= 2 ^ offset :=
     Nat.pow_le_pow_right (by decide : 1 <= 2) hdisjoint
-  have hlower_small : lowerValue * 2 ^ lowerOffset < 2 ^ offset :=
-    lt_of_lt_of_le (by simpa [hpow] using hlower_product) hpow_le
+  have hlower_small : lowerValue * 2 ^ lowerOffset < scale := by
+    calc
+      lowerValue * 2 ^ lowerOffset <
+          2 ^ lowerWidth * 2 ^ lowerOffset := hlower_product
+      _ = 2 ^ (lowerOffset + lowerWidth) := hpow
+      _ <= 2 ^ offset := hpow_le
   have hdiv :
-      (value * 2 ^ offset + lowerValue * 2 ^ lowerOffset) /
-        2 ^ offset = value := by
+      (value * scale + lowerValue * 2 ^ lowerOffset) / scale = value := by
+    have hlow : value * scale <=
+        value * scale + lowerValue * 2 ^ lowerOffset := Nat.le_add_right _ _
+    have hupp :
+        value * scale + lowerValue * 2 ^ lowerOffset <
+          value * scale + scale :=
+      Nat.add_lt_add_left hlower_small _
     omega
-  rw [hdiv, Nat.mod_eq_of_lt hvalue]
+  rw [show (value * 2 ^ offset + lowerValue * 2 ^ lowerOffset) /
+      2 ^ offset = value by simpa [scale] using hdiv]
+  exact Nat.mod_eq_of_lt hvalue
 
 /--
 Adding any multiple of the selected field's modulus at the same bit offset
