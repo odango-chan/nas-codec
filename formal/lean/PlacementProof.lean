@@ -118,6 +118,60 @@ theorem checked_field_round_trip
   simp [encodeFieldChecked, hvalue]
 
 
+/-- Encode a natural-number segment as a fixed number of little-endian octets. -/
+def encodeOctets : Nat → Nat → List Nat
+  | 0, _ => []
+  | count + 1, value =>
+      value % 256 :: encodeOctets count (value / 256)
+
+/-- Decode little-endian octets into their natural-number segment value. -/
+def decodeOctets : List Nat → Nat
+  | [] => 0
+  | octet :: rest => octet + 256 * decodeOctets rest
+
+/-- Every octet emitted by the fixed-width encoder is in the byte domain. -/
+theorem encode_octets_byte_bounds (count value : Nat) :
+    ∀ octet, octet ∈ encodeOctets count value → octet < 256 := by
+  induction count generalizing value with
+  | zero =>
+      simp [encodeOctets]
+  | succ count ih =>
+      intro octet hmem
+      simp only [encodeOctets, List.mem_cons] at hmem
+      rcases hmem with hhead | htail
+      · subst octet
+        exact Nat.mod_lt _ (by decide)
+      · exact ih (value / 256) octet htail
+
+/-- The little-endian octet sequence has exactly the requested byte length. -/
+theorem encode_octets_length (count value : Nat) :
+    (encodeOctets count value).length = count := by
+  induction count generalizing value with
+  | zero => rfl
+  | succ count ih => simp [encodeOctets, ih]
+
+/--
+For any segment value fitting in the requested number of octets,
+decoding its little-endian representation reconstructs it exactly.
+This is the first multi-byte whole-segment round-trip theorem.
+-/
+theorem decode_encode_octets
+    (count value : Nat) (hvalue : value < 256 ^ count) :
+    decodeOctets (encodeOctets count value) = value := by
+  induction count generalizing value with
+  | zero =>
+      have hzero : value = 0 := by simpa using hvalue
+      simp [encodeOctets, decodeOctets, hzero]
+  | succ count ih =>
+      have hquotient : value / 256 < 256 ^ count := by
+        apply (Nat.div_lt_iff_lt_mul (by decide : 0 < 256)).2
+        simpa [Nat.pow_succ, Nat.mul_comm] using hvalue
+      have htail := ih (value / 256) hquotient
+      simp only [encodeOctets, decodeOctets]
+      rw [htail]
+      have hsplit := Nat.mod_add_div value 256
+      omega
+
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
   ByteArray.mk #[UInt8.ofNat wire.val]
