@@ -38,9 +38,10 @@ main
                                                                                                                                     └─ #72 Phase 4-C ReadinessClassification  eb1c253
                                                                                                                                         └─ #73 Phase 6-E RegistryChecker  cb18d0f
                                                                                                                                             └─ #74 Phase 5-C InstanceTree  036fea2
+                                                                                                                                                └─ #75 Phase 8-D FuelTraversal  8f710bd
 ```
 
-All thirty-one are OPEN / Draft proof PRs. They change only the isolated
+All thirty-two are OPEN / Draft proof PRs. They change only the isolated
 `formal/lean` proof package and its workflow; none changes production Go code,
 the Descriptor contract or the public API. The formal chain is independent of
 the Codec PR stack and is not an ancestor of the integration candidate.
@@ -72,10 +73,10 @@ the Codec PR stack and is not an ancestor of the integration candidate.
 | #64 | 3-D — PlacementValidationProof | `c00cbd94fd5870914da56fb476a806f176de8026` | [51819530297](https://github.com/odango-chan/nas-codec/actions/runs/51819530297) — SUCCESS |
 | #65 | 5-B — InstanceScopeProof | `3d84bcd1934b20b5b405f3c39bf67479a3bfe1a2` | [51820583815](https://github.com/odango-chan/nas-codec/actions/runs/51820583815) — SUCCESS |
 
-The Lean workflow builds all thirty-one proof modules, requires an explicit axiom
-audit for each of 235 named theorems, rejects `sorryAx`, and allows only
+The Lean workflow builds all thirty-two proof modules, requires an explicit axiom
+audit for each of 241 named theorems, rejects `sorryAx`, and allows only
 reviewed Lean core axioms (`propext`, `Classical.choice`, `Quot.sound`). The
-snapshot contains 245 theorem declarations in thirty-one modules; the remaining
+snapshot contains 251 theorem declarations in thirty-two modules; the remaining
 helper theorems are still kernel-checked by the module build.
 
 ## Relation to the unified candidate
@@ -128,6 +129,7 @@ not a proof of the whole Codec.
 | Phase 8-A `ErrorBoundaryProof.lean` | Checked UInt64 addition rejects overflow and returns exact sums; bounded slice success/rejection, result length and bounds postconditions, zero-length read | Generic abstract error model; no Go `int` implementation, complete Runtime error propagation, termination/resource bounds or Go source refinement. |
 | Phase 8-B `MessageRejectionProof.lean` | Empty/header-only, truncated payload, trailing bytes, excess length and exact-length behavior for the F07 micro-message | Generic micro-message only; no full Descriptor-driven Codec, complete Runtime error propagation or Go source refinement. |
 | Phase 8-C `ErrorPropagationProof.lean` | Fail-closed `ErrorOutcome` bind/map/combine laws, first-error short circuit, list-traversal error origin and success-length preservation | Generic error algebra only; no concrete Runtime error-code mapping, termination/resource bounds or Go source refinement. |
+| Phase 8-D `FuelTraversalProof.lean` | Fuel-bounded traversal consumes one unit per element; successful result length ≤ fuel and = input length; enough fuel succeeds and insufficient fuel fails closed | Abstract fuel/resource model only; no Go `int` loop implementation, whole-Codec termination/complexity, concrete Runtime error-code paths or Go source refinement. |
 | Phase 6-D `RegistryValidationProof.lean` | Well-formed registry (agreed group offsets, at most one entry per key) implies unambiguous dispatch and selector uniqueness; successful-dispatch offset extraction | Registry-level invariant model only; no actual registry construction, descriptor-derived offsets or full descriptor-to-execution-path coverage. |
 | Phase 6-E `RegistryCheckerProof.lean` | Executable Boolean registry checker; group-offset check iff; acceptance implies well-formedness; completeness for well-formed registries; empty registry accepted | Concrete checker ↔ abstract invariant only; no actual descriptor registry construction, descriptor-derived offsets or full descriptor-to-execution-path coverage. |
 
@@ -144,7 +146,7 @@ Legend:
 
 | Required property | Status in the existing work | Evidence and precise boundary |
 |---|---|---|
-| Codec execution termination | **Partial / not proved for whole Codec** | Lean functions are total over finite lists/naturals and finite-width loops; there is no source-level termination proof of `Decode`, `Encode`, conditional walks or the Placement interpreter. Tests exercise normal, truncated and malformed paths. |
+| Codec execution termination | **Partial (abstract fuel model) / not proved for whole Codec** | Lean functions are total over finite lists/naturals and finite-width loops; Phase 8-D adds a fuel-bounded traversal resource model with successful result length ≤ fuel and enough/insufficient fuel behavior. There is still no source-level termination proof of `Decode`, `Encode`, conditional walks or the Placement interpreter. Tests exercise normal, truncated and malformed paths. |
 | Bit and byte consumption boundaries | **Proved (abstract) + source/test evidence** | Lean proves field-fit/ByteArray bounds, empty-input rejection and outside-interval preservation under explicit in-range premises. Phase 2-E proves indexed octet update equals one stream-bit update and that the byte-list write/read loops compose under `start+width ≤ octets.length*8`. Candidate `readBitsAt` checks negative offsets/width and `start+width > 8*len(data)`; tests cover truncation and fixed bits. No Lean proof relates the Go integer/bounds/error code to the model. |
 | Length and scope consistency | **Partial (abstract length measures/selection/count arithmetic/scope/instance/tree paths) + tested only for derivations/runtime evaluator** | Phases 3-A/3-B/3-C prove big-endian length-prefix reading, encoded-prefix round trip, following/inclusive boundary arithmetic, Go width restriction, constant/named-field measure arithmetic, and LENGTH_WIDTH default/case/conflict selection under explicit premises; Phase 3-E proves count-from-bit-length arithmetic and remainder < element width. Phase 5-A models lexical scope lookup, nearest-hit resolution, outer fallback and same-scope ambiguity; Phase 5-B adds explicit instance-stack resolution, shadowing and sibling exclusion; Phase 5-C models root-to-node instance-tree active paths. No Lean model yet of actual descriptor field lookup, actual Runtime length derivation/counts, runtime named-field lookup, actual ProtoBuf graph construction, real reference evaluator or conditional-block binding; candidate scope/length tests remain empirical. |
 | Decode/Encode semantic round-trip | **Proved (abstract) / partial** | Abstract fixed-width MSB-first field and shared-buffer round trips are proved; Phase 7-A proves `Decode(Encode(x)) = x` for a generic one-header/optional length-delimited payload micro-message, Phase 7-B proves canonical `Encode(Decode(b)) = b` for its valid bytes, and Phase 7-C extends both directions to a three-octet message with header plus two one-octet fields. The whole message pipeline with variable-length fields, repeated/oneof layouts, conditions and Placement is not proved. Full tests and the actual samples-only R4 replay are tests/diagnostics, not completeness proof. |
