@@ -2,7 +2,9 @@
 
 Status: **OPEN / Draft integration candidate**. This report is the engineering
 close-out for the unified candidate. It is not merge authorization, a release,
-or a claim that the external R4 replay was re-executed on the candidate.
+or a claim that the full external R4 replay (including contexts-848) was
+executed on the candidate. The samples-only replay at integration head
+`7b0219e` is recorded in section 7; contexts-848 remains blocked.
 
 ## 1. Baseline and immutable boundaries
 
@@ -15,7 +17,7 @@ or a claim that the external R4 replay was re-executed on the candidate.
 | Integration merge commit | `6f225c97ff2ff6d2e3ef6e79af28b33d01b49b69` |
 | Merge method | `git merge --no-ff 3cadb1057beb3359c482086eae0d3fa986ab2e21` on a branch created from latest `main` |
 | Source merge tree | Equal to the PR #31 head tree; no code conflicts and no extra code commits |
-| Final documentation head | The Draft PR head OID (the only commits after the merge add repository documentation) |
+| Latest integration head | `7b0219e3d508d9c159dcc0fae218e49d37c3df69` (docs, restored corpus/provenance, integrity test and R4 samples-only evidence; runtime tree unchanged) |
 | ca-schemas historical snapshot | `f71a0991206a4e002bfc4fb02121ecb387aeb22d` |
 | ca-schemas main-base snapshot | `73b5a7cba27c92217933cec87d414cf408812888` |
 | ca-schemas PR #52 head snapshot | `be93b0e826e3b5a890b65d1e3ef0a8af444ba605` |
@@ -24,9 +26,11 @@ or a claim that the external R4 replay was re-executed on the candidate.
 integration branch is independent and remains a Draft PR target for `main`.
 
 The candidate runtime code is byte-for-byte the accepted PR #31 head. The
-post-merge commits in this candidate add documentation only. Consequently the
-source-level R4 comparison is a code-identity argument, not a newly observed
-replay result; see section 7 for the separate evidence blocker.
+post-merge commits add documentation, the restored original `samples.csv`,
+provenance/license material, an integrity test and the samples-only R4
+evidence. The candidate exact-head samples-only replay observed zero row
+differences against the accepted head; `contexts.csv` remains missing. See
+section 7 for the separate contexts-848 blocker.
 
 ## 2. Actual dependency graph and integration order
 
@@ -116,8 +120,10 @@ merge tree equals `3cadb10`; no duplicate implementation was introduced.
 - **No Codec workaround for Schema items.** The candidate keeps the descriptor-
   declared rules and lengths. Schema recommendations are in
   [the Schema legacy adjudication](schema-legacy-adjudication-20261225.md).
-- **No corpus bytes committed.** The external R4 corpus remains external; the
-  only R4 addition is tooling/documentation. See section 7.
+- **Restored corpus committed; contexts remain external.** The original
+  `samples.csv` is committed by `0a3e28b` with provenance, license and
+  integrity records; `contexts.csv` is not committed and remains missing. See
+  section 7 and Issue #39.
 
 ## 5. Local engineering acceptance
 
@@ -168,7 +174,7 @@ No claim of a green final-head CI is made in this committed file before that
 run exists. The earlier exact-head CI runs for the original PRs are in the
 inventory table in section 2.
 
-## 7. R4 complete external corpus replay
+## 7. R4 replay — samples-only executed, contexts-848 blocked
 
 ### Required inputs
 
@@ -181,19 +187,40 @@ inventory table in section 2.
 | PR #52 head descriptor | `be93b0e826e3b5a890b65d1e3ef0a8af444ba605`, SHA-256 `358028e28380f468d3fe24177c68c0d530d4cdd4cb87b4eeab190ac988c52e84` |
 
 The three descriptors were extracted from Git and their SHA-256 values match.
-The `samples.csv` and `contexts.csv` inputs are **not present** in the execution
-environment. Searches of the workspace, user profile, temporary storage, WSL
-filesystem and Git objects found no corpus CSV or archive; the PR/issue
-discussions contain no attachment URL, and the published Actions artifacts
-contain the replay driver/descriptors/script, not the external corpus. The
-recovered-subset branch is not a substitute for the locked 408/848 dataset.
+The original `samples.csv` was restored by commit `0a3e28b` and its 408 rows,
+125674 bytes and SHA-256 above were verified, including all per-row
+`plain_hex` hashes. Source pins, license texts and the integrity test are in
+`testdata/corpus/` and commit `2a12534`. `contexts.csv` is **not present** in the
+recovered archive; it remains missing and no generated or filtered context
+file is substituted.
 
-### Accepted PR #31 head baseline (published, not rerun here)
+### Actual samples-only replay at integration head `7b0219e`
 
-The following are the published results of the accepted head
-`3cadb1057beb3359c482086eae0d3fa986ab2e21` in PR #22's independent replay.
-They are included to preserve the baseline and are not presented as a new
-candidate replay. Cells are `MATCH / DECODE / ENCODE / DIFF`.
+The candidate driver was built from `7b0219e3d508d9c159dcc0fae218e49d37c3df69`
+and `tools/r4/replay.py` was run without `--contexts` for all three descriptors.
+The same three runs were also executed from accepted PR #31 head `3cadb10` with
+the identical samples and descriptors. Cells are `MATCH / DECODE / ENCODE / DIFF`:
+
+| Descriptor snapshot | raw-408 | unique-299 | candidate unique-283 | CHECK raw-17 | accepted-vs-integration differing rows |
+|---|---:|---:|---:|---:|---:|
+| historical `f71a099` | 358 / 47 / 0 / 3 | 253 / 43 / 0 / 3 | 253 / 27 / 0 / 3 | 0 / 17 / 0 / 0 | 0 of 408 / 299 / 283 |
+| main-base `73b5a7c` | 339 / 47 / 19 / 3 | 240 / 43 / 13 / 3 | 240 / 27 / 13 / 3 | 0 / 17 / 0 / 0 | 0 of 408 / 299 / 283 |
+| PR #52 head `be93b0e` | 345 / 41 / 19 / 3 | 244 / 39 / 13 / 3 | 244 / 23 / 13 / 3 | 0 / 17 / 0 / 0 | 0 of 408 / 299 / 283 |
+
+The comparison covered 990 rows per descriptor (2970 total) and found zero
+differing rows. CHECK unique-16 is `0 / 16 / 0 / 0` in every run. The three
+`DIFF` rows per descriptor are `BYTE_DIFFERENT_SEMANTIC_EQUAL`; they are not
+counted as byte-equal. Full integration JSONL (gzip), row-level comparison
+CSV, summaries and driver/descriptor hashes are in
+`testdata/r4/samples-only-20261225/`. The integration and accepted
+`go build -trimpath` drivers have the same SHA-256
+`5ffed4d482f62ae96397ee38456d3975100678ca601783262691a1c34ecf2cbe`.
+Exact-head CI: [Go run 51801144381](https://github.com/odango-chan/nas-codec/actions/runs/51801144381) — SUCCESS.
+
+### Accepted PR #31 published context baseline (not rerun here)
+
+The following 848-context counts were published for accepted head `3cadb10`
+and are retained as historical baseline only, not as candidate replay evidence:
 
 | Snapshot | Raw 408 | Unique 299 | Candidate raw 391 | Candidate unique 283 | CHECK 17 | Context 848 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -201,36 +228,30 @@ candidate replay. Cells are `MATCH / DECODE / ENCODE / DIFF`.
 | main-base `73b5a7c` | 339 / 47 / 19 / 3 | 240 / 43 / 13 / 3 | 339 / 30 / 19 / 3 | 240 / 27 / 13 / 3 | 0 / 17 / 0 / 0 | 759 / 67 / 19 / 3 |
 | PR #52 head `be93b0e` | 345 / 41 / 19 / 3 | 244 / 39 / 13 / 3 | 345 / 24 / 19 / 3 | 244 / 23 / 13 / 3 | 0 / 17 / 0 / 0 | 771 / 55 / 19 / 3 |
 
-CHECK unique is 16 in every snapshot: 0 / 16 / 0 / 0. The PR #52-head context
-split is 408 empty-context = 345 / 41 / 19 / 3 and 440 candidate-context =
-426 / 14 / 0 / 0. These denominators are never mixed.
+The earlier accepted-head per-row comparison covered
+`3 × (408 + 299 + 283 + 848) = 5514` entries. The `0047d79 -> 3cadb10` boundary
+follow-up had 0 changed entries; the original `fa97ce5 -> 0047d79`
+remediation changed row 132's first diagnostic from the old scope ambiguity to
+the later T3512 condition failure. Row 132 and its empty-context trial row 328
+remain `DECODE / CONDITION_VIOLATION / R-REGREQ-REQUESTED-T3512-VALUE`.
 
-The accepted-head per-row comparison covered
-`3 × (408 + 299 + 283 + 848) = 5514` entries. The earlier `0047d79 -> 3cadb10`
-boundary follow-up had 0 changed entries and no new ambiguity; the original
-`fa97ce5 -> 0047d79` remediation changed the first diagnostic for the same
-row-132 input from the old scope ambiguity to the later T3512 condition
-failure. Row 132 (and its empty-context trial row 328) remain `DECODE /
-CONDITION_VIOLATION / R-REGREQ-REQUESTED-T3512-VALUE`; they are not counted as
-success. The 3 byte-different rows are semantic-equal canonical-order results.
+### Candidate replay status: samples-only PASS, full R4 BLOCKED
 
-### Candidate replay status: BLOCKED (external evidence)
+The candidate exact-head samples-only replay is actual observed evidence:
+zero row differences against accepted head for raw-408, unique-299 and
+candidate-unique-283 on all three descriptors. The required contexts-848
+replay has **not** been executed because `contexts.csv` is missing. Therefore:
 
-The integration candidate has not re-executed the required 408/299/283/848
-replay because the two locked external inputs are absent. Therefore:
-
-- no candidate `MATCH`/`DECODE`/`ENCODE`/`DIFF` counts are claimed here;
-- no "zero new failures" observation is claimed; the only candidate guarantee
-  is that its runtime code tree is identical to the accepted `3cadb10` tree;
+- the 848-context trial counts are `NOT_RUN` for this candidate, and no
+  candidate contexts-848 PASS is claimed;
+- the historical baseline table above is not presented as a candidate rerun;
 - no sample was deleted, fabricated, substituted with the recovered subset, or
   moved to a different denominator;
-- the full R4 exact-head replay remains a final delivery blocker until the
-  external `samples.csv` and `contexts.csv` are supplied.
+- the full R4 acceptance remains blocked until `contexts.csv` is supplied.
 
-To close it, provide the two external files with the hashes above, build the
-candidate's `tools/phase2f2/driver`, and run `tools/r4/replay.py` separately for
-each of the three descriptors with `--contexts`. Then compare every row of
-raw-408, unique-299, candidate-unique-283 and contexts-848 to the accepted
+To close it, provide the locked `contexts.csv`, build the candidate
+`tools/phase2f2/driver`, and run `tools/r4/replay.py --contexts` for each of
+the three descriptors. Then compare every row of contexts-848 to the accepted
 baseline. No Codec special case or Schema workaround should be added.
 
 ## 8. Schema legacy adjudication
@@ -265,17 +286,18 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37 are a separate Lean 4 experiment on a proof
-branch chain. They are not merged into the candidate and no second proof
+Existing proof PRs #30, #32–#37 and #51 are a separate Lean 4 experiment on a
+proof branch chain. They are not merged into the candidate and no second proof
 system was created. The mapping from their proved properties, assumptions,
 coverage and open obligations to this candidate is in
 [Formal verification coverage matrix](formal-verification-coverage-20261225.md).
 
 Key boundary: the Lean CI has kernel-checked abstract fixed-width bit-field,
-ByteArray, loop-model and representation lemmas, but it has not proved the Go
-source refinement, variable-length fields, conditional presence, sequential
-Element Layout execution, all 24 Placement segments, or whole-Codec
-termination/completeness. Passing tests are not formal proof.
+ByteArray, loop-model, representation and byte-list write/read loop-composition
+lemmas (Phase 2-E PR #51), but it has not proved the Go source refinement,
+variable-length fields, conditional presence, sequential Element Layout
+execution, all 24 Placement segments, or whole-Codec termination/completeness.
+Passing tests are not formal proof.
 
 ## 10. Known defects, unresolved items and delivery blockers
 
@@ -289,10 +311,11 @@ termination/completeness. Passing tests are not formal proof.
 
 ### Final delivery blockers / owner decisions
 
-1. **External R4 evidence (blocker).** `samples.csv` and `contexts.csv` with
-   the locked hashes are missing from this environment. The exact-head
-   candidate replay and row-by-row comparison to `3cadb10` cannot be executed
-   or honestly reported until they are supplied.
+1. **External R4 contexts (blocker).** `samples.csv` is restored and the
+   samples-only exact-head replay (raw-408 / unique-299 / candidate unique-283)
+   was executed with zero row differences against `3cadb10`. `contexts.csv`
+   with its locked hash is still missing, so contexts-848 and the full R4
+   acceptance remain blocked until it is supplied.
 2. **Schema Owner / 3GPP decisions.** QFD relation correction; CPSR one-way
    reading; RelayKey table-vs-clause authority; Suggested IID occurrence length;
    T3512 source classification. These do not block integrating the confirmed
@@ -316,7 +339,7 @@ termination/completeness. Passing tests are not formal proof.
   after the unified candidate is accepted; do not merge separately.
 - **#28** is the parallel standalone Placement line, not an ancestor of #29.
   Close as superseded by #29 for this candidate; do not merge both.
-- **#30, #32–#37** remain separate Draft proof experiments. Keep them out of
+- **#30, #32–#37, #51** remain separate Draft proof experiments. Keep them out of
   the runtime candidate; continue or close them according to the formal
   verification workstream.
 - **ca-schemas #52** remains an independent Draft Schema PR. Do not merge or
