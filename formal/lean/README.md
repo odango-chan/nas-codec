@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D, 5-B, 6-B/6-C)
+# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D, 5-B, 6-B/6-C/6-D)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -359,6 +359,26 @@ sub-property. It still does not prove the actual descriptor registry
 construction, selector-offset construction from descriptors or full
 descriptor-to-execution-path coverage.
 
+## Phase 6-D — registry well-formedness implies unambiguous dispatch (F06)
+
+Phase 6-D adds `RegistryValidationProof.lean`:
+
+- `RegistryWellFormed` requires every nonempty EPD group to have an agreed
+  selector offset and every EPD/selector key to occur at most once.
+- `registry_well_formed_empty` shows the empty registry is well formed;
+  `registry_well_formed_selector_at_most_one` exposes the uniqueness bound.
+- `registry_well_formed_not_ambiguous` proves a well-formed registry never
+  returns the ambiguous dispatch result.
+- `registry_well_formed_selector_unique` proves any two entries under the same
+  EPD/selector key are equal.
+- `registry_well_formed_group_offset_exists` extracts an agreed group offset;
+  `registry_well_formed_dispatch_offset` gives the selected entry's offset and
+  message for a successful dispatch.
+
+This is a registry-level invariant model. It does not prove the actual registry
+construction, descriptor-derived offsets, full descriptor-to-execution-path
+coverage or Go source refinement.
+
 ## Phase 7-A — micro-message Decode(Encode(x)) round trip (F07)
 
 Phase 7-A adds `MessageRoundTripProof.lean` and starts the F07 message-level
@@ -490,6 +510,9 @@ Go source refinement.
 - Phase 6-C models bounded wire-selector extraction and its consistency with a
   successful dispatch; registry construction and full execution-path coverage
   remain outside the model.
+- Phase 6-D proves a well-formed registry (agreed offsets, at most one entry
+  per key) implies unambiguous dispatch and selector uniqueness; actual
+  registry construction remains outside the model.
 - Phase 7-A proves `Decode(Encode(x)) = x` for a generic micro-message with one
   header octet and an optional one-octet length-delimited payload; it does not
   prove the reverse direction, full message layouts, Descriptor-driven
@@ -517,7 +540,7 @@ Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof PlacementValidationProof ConditionPresenceProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof PlacementValidationProof ConditionPresenceProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -534,11 +557,12 @@ lake env lean DispatchOffsetProof.lean
 lake env lean HeaderSelectorProof.lean
 lake env lean MessageRejectionProof.lean
 lake env lean PlacementValidationProof.lean
+lake env lean RegistryValidationProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-C + 3-D/5-B/6-B/6-C) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-C + 3-D/5-B/6-B/6-C/6-D) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -550,16 +574,18 @@ lake env lean PlacementValidationProof.lean
    kernel-checked, together with checked UInt64 overflow, bounded-slice
    rejection, selector-offset/header-selector extraction, simple-message
    invalid-input rejection, contiguous-layout validator soundness, and
-   dynamic instance-stack resolution, and fail-closed error propagation.
+   dynamic instance-stack resolution, fail-closed error propagation, and
+   registry well-formedness/unambiguous dispatch.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
 3. Connect F04/F05 to the actual descriptor condition evaluator, dynamic
    ProtoBuf graph construction, repeated/nested traversal, readiness
    classification and Decode/Encode evaluator equivalence.
-4. Complete F06: descriptor registry construction and full
-   descriptor-to-execution-path coverage (selector-offset agreement and bounded
-   header-selector extraction are now modelled by Phases 6-B/6-C).
+4. Complete F06: actual descriptor registry construction and full
+   descriptor-to-execution-path coverage (selector-offset agreement, bounded
+   header-selector extraction and registry well-formedness are now modelled by
+   Phases 6-B/6-C/6-D).
 5. Complete F07: lift the micro-message round trip to full Descriptor-driven
    layouts, repeated/conditional fields, semantic normalization and the actual
    Runtime implementation.
