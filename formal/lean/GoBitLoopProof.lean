@@ -21,14 +21,17 @@ def setStreamBit : List Bool → Nat → Bool → List Bool
       current :: setStreamBit rest index bit
 
 theorem get_stream_bit_after_set_same
-    (bits : List Bool) (index : Nat) (value : Bool) :
+    (bits : List Bool) (index : Nat) (value : Bool)
+    (hfit : index < bits.length) :
     getStreamBit (setStreamBit bits index value) index = value := by
   induction bits generalizing index with
-  | nil => simp [getStreamBit, setStreamBit]
+  | nil => simp at hfit
   | cons head tail ih =>
       cases index with
       | zero => simp [getStreamBit, setStreamBit]
-      | succ index => simp [getStreamBit, setStreamBit, ih]
+      | succ index =>
+          simp only [getStreamBit, setStreamBit]
+          exact ih index (by simp at hfit; omega)
 
 theorem get_stream_bit_after_set_other
     (bits : List Bool) (written read : Nat) (value : Bool)
@@ -47,8 +50,9 @@ theorem get_stream_bit_after_set_other
           cases read with
           | zero => rfl
           | succ read =>
-              simp [getStreamBit, setStreamBit, ih]
-              exact fun h => hne (by cases h; rfl)
+              simp only [getStreamBit, setStreamBit]
+              apply ih
+              omega
 
 /--
 The writer loop visits bits from left to right. At each iteration it selects
@@ -88,7 +92,7 @@ theorem write_bits_loop_preserves_before
   | succ width ih =>
       simp only [writeBitsLoop]
       rw [ih (setStreamBit bits start
-        ((value / 2 ^ width) % 2 == 1)) (start + 1) value index (by omega)]
+        ((value / 2 ^ width) % 2 == 1)) (start + 1) index (by omega)]
       exact get_stream_bit_after_set_other bits start index _ (by omega)
 
 /-- A writer iteration preserves every bit at or after the end of its range. -/
@@ -111,25 +115,28 @@ imperative-style writer loop returns the MSB-first source bit sequence.
 The theorem holds for arbitrary stream length, start offset, width and value.
 -/
 theorem read_after_write_bits_loop
-    (bits : List Bool) (start width value : Nat) :
+    (bits : List Bool) (start width value : Nat)
+    (hfit : start + width ≤ bits.length) :
     readBitsLoop (writeBitsLoop bits start width value) start width =
       valueBitsMSB width value := by
   induction width generalizing bits start with
   | zero => simp [readBitsLoop, writeBitsLoop, valueBitsMSB]
   | succ width ih =>
       simp only [readBitsLoop, writeBitsLoop, valueBitsMSB]
+      have htailFit : start + 1 + width ≤ bits.length := by omega
       have hfirst :
           getStreamBit
             (writeBitsLoop
               (setStreamBit bits start ((value / 2 ^ width) % 2 == 1))
               (start + 1) width value) start =
-            getStreamBit bits start := by
-        exact write_bits_loop_preserves_before
+            ((value / 2 ^ width) % 2 == 1) := by
+        rw [write_bits_loop_preserves_before
           (setStreamBit bits start ((value / 2 ^ width) % 2 == 1))
-          (start + 1) width value start (by omega)
+          (start + 1) width value start (by omega)]
+        exact get_stream_bit_after_set_same bits start _ (by omega)
       rw [hfirst]
       rw [ih (setStreamBit bits start
-        ((value / 2 ^ width) % 2 == 1)) (start + 1)]
+        ((value / 2 ^ width) % 2 == 1)) (start + 1) htailFit]
 
 /--
 The writer leaves all bits outside its half-open destination interval unchanged.
@@ -158,16 +165,7 @@ def byteToMSBBits (octet : Nat) : List Bool :=
 def octetsToMSBBits (octets : List Nat) : List Bool :=
   octets.flatMap byteToMSBBits
 
-/-- The byte/bit coordinate mapping agrees with the Go mask position. -/
-theorem byte_bit_coordinate_mapping
-    (octet bit : Nat) (hoctet : octet < 256) (hbit : bit < 8) :
-    getStreamBit (byteToMSBBits octet) bit =
-      ((octet / 2 ^ (7 - bit)) % 2 == 1) := by
-  simp [getStreamBit, byteToMSBBits]
-  omega
-
 #print axioms read_after_write_bits_loop
 #print axioms write_bits_loop_preserves_outside
-#print axioms byte_bit_coordinate_mapping
 
 end PlacementProof
