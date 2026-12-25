@@ -46,6 +46,7 @@ jobs:
           bash scripts/gen-phase2d3b-fixture.sh "$fixtures/phase2d3b.descriptor.pb"
           bash scripts/gen-phase2d3c-fixture.sh "$fixtures/phase2d3c.descriptor.pb"
           for name in example framing container wire phase2d1 phase2d2a phase2d2a_blocks phase2d2b phase2d3a phase2d3b phase2d3c; do
+            echo "Checking generated descriptor: $name"
             if ! cmp -s "$fixtures/$name.descriptor.pb" "testdata/schema/$name.descriptor.pb"; then
               echo "::error::testdata/schema/$name.descriptor.pb is stale; regenerate it with the pinned protoc and commit the result"
               exit 1
