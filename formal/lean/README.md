@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 5-A
+# Formal Placement proof experiment — Phase 0 through Phase 6-A
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -260,6 +260,27 @@ instance identity, the actual descriptor reference path evaluator, sibling
 discovery, repeated/nested message traversal, Decode/Encode evaluator
 equivalence, or Go source refinement.
 
+## Phase 6-A — message dispatch key and fail-closed lookup (F06)
+
+Phase 6-A adds `MessageDispatchProof.lean` and starts the F06 dispatch/coverage
+model:
+
+- `DispatchEntry` records the EPD, selector offset, one-octet message-type
+  selector and target message.
+- `entriesForEpd` / `entriesForSelector` filter the EPD group and the selected
+  message type.
+- `dispatchMessage` returns `unknownEpd` for no group, `unknownMessageType` for
+  a known group with no selector entry, `found message` for one entry, and
+  `ambiguous` for duplicate selector entries.
+- The seven audited theorems cover unknown EPD, unknown selector, unique found
+  message, duplicate ambiguity, found-result nonempty group/selector, and the
+  ambiguity blocking rule.
+
+This is an abstract dispatch-table model. It does not prove selector-offset
+agreement across an EPD group, the actual descriptor registry construction,
+message header parsing, full descriptor-to-execution-path coverage, or Go
+source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -276,6 +297,9 @@ equivalence, or Go source refinement.
   fallback and same-scope ambiguity, but not dynamic ProtoBuf instance
   identity, the real descriptor reference evaluator, sibling discovery,
   repeated/nested message traversal or Go source refinement.
+- Phase 6-A models EPD/message-type dispatch lookup and duplicate/unknown
+  fail-closed behavior, but not selector-offset agreement, descriptor registry
+  construction, header parsing or full descriptor-to-execution-path coverage.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -287,38 +311,42 @@ equivalence, or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
 lake env lean LengthWidthProof.lean
 lake env lean ConditionPresenceProof.lean
 lake env lean ScopeResolutionProof.lean
+lake env lean MessageDispatchProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–5-A) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–6-A) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
    following/inclusive boundary arithmetic, Go width restriction, constant and
    named-field length measures, LENGTH_WIDTH default/case selection
-   arithmetic, condition-presence/unknown truth tables, and lexical scope
-   nearest-hit/ambiguity resolution are kernel-checked.
+   arithmetic, condition-presence/unknown truth tables, lexical scope
+   nearest-hit/ambiguity resolution, and EPD/message-type dispatch lookup are
+   kernel-checked.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
 3. Connect F04/F05 to the actual descriptor condition evaluator, dynamic
    reference/instance resolution, readiness classification and Decode/Encode
    evaluator equivalence.
-4. Prove the actual Go source refinement: `[]byte` memory updates, `int`
+4. Complete F06: selector-offset agreement, descriptor registry construction,
+   message header parsing, and full descriptor-to-execution-path coverage.
+5. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
-5. Prove layout compiler acceptance implies coverage, disjointness, width, and
+6. Prove layout compiler acceptance implies coverage, disjointness, width, and
    bounds conditions.
-6. Model sequential Element Layout steps (length-delimited, repeated, nested,
+7. Model sequential Element Layout steps (length-delimited, repeated, nested,
    oneof, conditional blocks) and prove compositional round trips.
-7. Extend the verified model across all 24 Placement segments and then to the
+8. Extend the verified model across all 24 Placement segments and then to the
    complete Codec pipeline, including termination and exhaustive invalid-input
    rejection.
