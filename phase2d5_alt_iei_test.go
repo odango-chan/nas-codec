@@ -271,8 +271,17 @@ func TestPhase2D5RegistrationRejectAlternateIEI(t *testing.T) {
 	}
 
 	duplicate := append(append([]byte(nil), wantPrimary...), roamingAlt...)
-	_, err = schema.Decode(duplicate, DecodeOptions{Context: ctx})
-	p2d2bRequireCode(t, err, ErrDuplicateIE, "", "forbidden_tais_for_the_list_of_five_gs_forbidden_tracking_areas_for_roaming", "")
+	duplicateDecoded, err := schema.Decode(duplicate, DecodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("Decode repeated roaming alternate IEI: %v", err)
+	}
+	duplicateCanonical, err := schema.Encode(duplicateDecoded.Message, EncodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("canonical re-Encode repeated roaming alternate IEI: %v", err)
+	}
+	if !bytes.Equal(duplicateCanonical, wantPrimary) {
+		t.Fatalf("repeated roaming alternate IEI canonical wire = %x, want first occurrence %x", duplicateCanonical, wantPrimary)
+	}
 
 	malformed := append(mustHex(t, "7e0044005f010016010078000400010203"), mustHex(t, "3b0800000000010203")...)
 	_, err = schema.Decode(malformed, DecodeOptions{Context: ctx})
@@ -392,8 +401,17 @@ func TestPhase2D5MappedEPSAlternateIEI(t *testing.T) {
 		t.Fatalf("canonical re-Encode = %x, want %x", again, wantPrimary)
 	}
 	duplicate := mustHex(t, "2e0101c9750004100001407f000410000140")
-	_, err = schema.Decode(duplicate, DecodeOptions{Context: ctx})
-	p2d2bRequireCode(t, err, ErrDuplicateIE, "", "mapped_eps_bearer_contexts", "")
+	duplicateDecoded, err := schema.Decode(duplicate, DecodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("Decode repeated mapped EPS alternate IEI: %v", err)
+	}
+	duplicateCanonical, err := schema.Encode(duplicateDecoded.Message, EncodeOptions{Context: ctx})
+	if err != nil {
+		t.Fatalf("canonical re-Encode repeated mapped EPS alternate IEI: %v", err)
+	}
+	if !bytes.Equal(duplicateCanonical, wantPrimary) {
+		t.Fatalf("repeated mapped EPS alternate IEI canonical wire = %x, want first occurrence %x", duplicateCanonical, wantPrimary)
+	}
 
 	_, command := p2d2bFormalMessage(t, schema, "ca.protocol.nas.v1.PduSessionModificationCommand")
 	command.Set(command.Descriptor().Fields().ByName("mapped_eps_bearer_contexts"), protoreflect.ValueOfMessage(p2d5MappedEPSContexts(t, schema)))
