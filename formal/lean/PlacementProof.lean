@@ -172,6 +172,29 @@ theorem decode_encode_octets
       have hsplit := Nat.mod_add_div value 256
       omega
 
+/-- Materialize a fixed-width little-endian octet list as a Lean ByteArray. -/
+def encodeOctetsByteArray (count value : Nat) : ByteArray :=
+  ByteArray.mk ((encodeOctets count value).toArray.map UInt8.ofNat)
+
+/-- Decode a ByteArray only when it has the expected fixed segment length. -/
+def decodeOctetsByteArray (count : Nat) (bytes : ByteArray) : Option Nat :=
+  if bytes.data.size = count then
+    some (decodeOctets (bytes.data.toList.map UInt8.toNat))
+  else
+    none
+
+/--
+The concrete ByteArray representation preserves every segment value that
+fits the requested fixed number of little-endian octets.
+-/
+theorem byte_array_multi_octet_round_trip
+    (count value : Nat) (hvalue : value < 256 ^ count) :
+    decodeOctetsByteArray count (encodeOctetsByteArray count value) =
+      some value := by
+  have hbytes := decode_encode_octets count value hvalue
+  simp [decodeOctetsByteArray, encodeOctetsByteArray,
+    encode_octets_length, hbytes, List.map_map, Function.comp_def]
+
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
   ByteArray.mk #[UInt8.ofNat wire.val]
