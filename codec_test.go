@@ -21,7 +21,7 @@ func loadFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("cannot read fixture descriptor set: %v", err)
 	}
-	schema, err := Load(data, LoadOptions{})
+	schema, err := Load(data)
 	if err != nil {
 		t.Fatalf("cannot load fixture descriptor set: %v", err)
 	}
@@ -107,9 +107,6 @@ func TestLoadIndexesFixtureSchema(t *testing.T) {
 	if got := schema.RulesRegistryVersion(); got != ContractRulesRegistryVersion {
 		t.Errorf("rule registry version = %d, want %d", got, ContractRulesRegistryVersion)
 	}
-	if got := schema.DescriptorSHA256(); len(got) != 64 {
-		t.Errorf("descriptor digest = %q, want 64 hex characters", got)
-	}
 	if got := schema.Specification(); got == "" {
 		t.Error("schema declares no specification string")
 	}
@@ -152,9 +149,6 @@ func TestDecodeAlphaFull(t *testing.T) {
 	decoded, err := schema.Decode(mustHex(t, alphaFullWire), DecodeOptions{Context: alphaFullContext})
 	if err != nil {
 		t.Fatalf("decode: %v", err)
-	}
-	if decoded.DescriptorSHA256 != schema.DescriptorSHA256() {
-		t.Error("decoded descriptor digest differs from the schema digest")
 	}
 	msg := decoded.Message.ProtoReflect()
 

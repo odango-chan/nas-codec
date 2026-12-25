@@ -18,12 +18,6 @@ const (
 	framingSchemaFile        = "testdata/schema/framing.proto"
 )
 
-// fullDescriptorSHA256 is the ca-schemas full-schema descriptor identity used
-// by the round-1 acceptance run. The descriptor itself is not committed to this
-// repository; TestFullDescriptorLoadFromEnvironment runs only when a caller
-// provides its path.
-const fullDescriptorSHA256 = "9cd48e67cc3eeab6c0049aefefcec541a83a530bce424ea1174ead888c676ff5"
-
 func framingBytes(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile(framingDescriptorSetPath)
@@ -35,7 +29,7 @@ func framingBytes(t *testing.T) []byte {
 
 func loadFramingFixture(t *testing.T) *Schema {
 	t.Helper()
-	schema, err := Load(framingBytes(t), LoadOptions{})
+	schema, err := Load(framingBytes(t))
 	if err != nil {
 		t.Fatalf("cannot load framing descriptor set: %v", err)
 	}
@@ -144,19 +138,13 @@ func TestRegistryV8LoadsByDefault(t *testing.T) {
 		t.Errorf("v8 length-derivation width dependency = %+v, want R-FRAMING-LENGTH-WIDTH", lengthRule.LengthDeriv)
 	}
 
+	// The engine accepts its native v8 registry without caller version options.
 	data := framingBytes(t)
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{8}}); err != nil {
-		t.Fatalf("explicit v8 acceptance: %v", err)
-	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{1}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("caller narrowed to v1 = %v, want ErrUnsupportedRegistryVersion", err)
-	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{8, 99}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("caller requested an unimplemented version = %v, want ErrUnsupportedRegistryVersion", err)
+	if _, err := Load(data); err != nil {
+		t.Fatalf("load native v8 descriptor: %v", err)
 	}
 
-	// A descriptor that actually declares an unknown version must be rejected
-	// even when the caller lists that version.
+	// A descriptor that actually declares an unknown version is rejected.
 	unknown := mutateDescriptorFileOption(t, base, data, framingSchemaFile, func(meta protoreflect.Message) {
 		field := meta.Descriptor().Fields().ByName("rules_registry_version")
 		if field == nil {
@@ -164,11 +152,8 @@ func TestRegistryV8LoadsByDefault(t *testing.T) {
 		}
 		meta.Set(field, protoreflect.ValueOfUint32(6))
 	})
-	if _, err := Load(unknown, LoadOptions{}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("unknown registry version default = %v, want ErrUnsupportedRegistryVersion", err)
-	}
-	if _, err := Load(unknown, LoadOptions{SupportedRegistryVersions: []uint32{6}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("unknown registry version forced by caller = %v, want ErrUnsupportedRegistryVersion", err)
+	if _, err := Load(unknown); !IsCode(err, ErrUnsupportedRegistryVersion) {
+		t.Fatalf("unknown registry version = %v, want ErrUnsupportedRegistryVersion", err)
 	}
 }
 
@@ -193,7 +178,7 @@ func TestRegistryRejectsUnknownRuleKind(t *testing.T) {
 		}
 		rule.Set(kind, protoreflect.ValueOfEnum(99))
 	})
-	_, err := Load(raw, LoadOptions{})
+	_, err := Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("unknown rule kind = %v, want ErrInvalidDescriptor", err)
 	}
@@ -216,7 +201,7 @@ func TestRegistryRejectsInvalidV8RuleFieldReference(t *testing.T) {
 		ref := binding.Mutable(dynamicField(t, binding, "field")).Message()
 		ref.Set(dynamicField(t, ref, "field"), protoreflect.ValueOfString("missing_field"))
 	})
-	_, err := Load(raw, LoadOptions{})
+	_, err := Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("invalid v8 rule field reference = %v, want ErrInvalidDescriptor", err)
 	}
@@ -520,9 +505,6 @@ func TestFullDescriptorLoadFromEnvironment(t *testing.T) {
 	if schema == nil {
 		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
 	}
-	if got := schema.DescriptorSHA256(); got != fullDescriptorSHA256 {
-		t.Errorf("descriptor SHA-256 = %s, want %s", got, fullDescriptorSHA256)
-	}
 	if got := schema.SchemaVersion(); got != "2.4.0" {
 		t.Errorf("schema version = %q, want 2.4.0", got)
 	}
@@ -721,7 +703,7 @@ func loadExternalFullDescriptor(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read full descriptor: %v", err)
 	}
-	schema, err := Load(data, LoadOptions{})
+	schema, err := Load(data)
 	if err != nil {
 		t.Fatalf("default Load of the full descriptor: %v", err)
 	}
@@ -743,7 +725,7 @@ func TestRejectSemanticOnlyWireRules(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			base, err := Load(data, LoadOptions{})
+			base, err := Load(data)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -759,7 +741,7 @@ func TestRejectSemanticOnlyWireRules(t *testing.T) {
 				}
 				t.Fatalf("missing fixture rule %s", tc.id)
 			})
-			if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), tc.id) {
+			if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), tc.id) {
 				t.Fatalf("expected invalid descriptor identifying %s, got %v", tc.id, err)
 			}
 		})

@@ -13,12 +13,6 @@ const (
 	// ErrInvalidDescriptor means the FileDescriptorSet could not be parsed or
 	// does not carry the required NAS custom options.
 	ErrInvalidDescriptor ErrorCode = "INVALID_DESCRIPTOR"
-	// ErrDescriptorDigestMismatch means the SHA-256 of the descriptor set bytes
-	// does not match the digest the caller expected.
-	ErrDescriptorDigestMismatch ErrorCode = "DESCRIPTOR_DIGEST_MISMATCH"
-	// ErrUnsupportedSchemaVersion means the schema version is not accepted by
-	// the caller's LoadOptions.
-	ErrUnsupportedSchemaVersion ErrorCode = "UNSUPPORTED_SCHEMA_VERSION"
 	// ErrUnsupportedRegistryVersion means the embedded rule registry version is
 	// not understood. A newer or older registry must not be interpreted.
 	ErrUnsupportedRegistryVersion ErrorCode = "UNSUPPORTED_REGISTRY_VERSION"

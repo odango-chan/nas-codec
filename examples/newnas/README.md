@@ -12,7 +12,7 @@ support.
 
 | Object | Status |
 |---|---|
-| CA Registry v5 | SUPPORTED |
+| CA Registry v8 | SUPPORTED |
 | Registry v6 | UNSUPPORTED |
 | NewNAS Schema Example | RETAINED as a source fixture |
 | NewNAS Descriptor Generation | SUPPORTED |
@@ -32,14 +32,13 @@ explicitly not described as:
 
 - the complete generation-6 registry (it has 8 of 496 rules);
 - a new formal registry generation;
-- the formal CA v5 registry (the CA-wide v5 registry does not contain these
+- the formal CA v8 registry (the CA-wide v8 registry does not contain these
   eight NewNAS rules).
 
-The engine supports registry generation 5 only. It therefore rejects this
+The engine supports registry generation 8 only. It therefore rejects this
 source fixture at `Load` with the structured error
-`UNSUPPORTED_REGISTRY_VERSION`. This is the intended result, not a skipped
-version-conflict test. `LoadOptions` can only narrow the accepted set `{5}`; no
-configuration can enable generation 6.
+`UNSUPPORTED_REGISTRY_VERSION`. This is the intended result: the engine's native
+registry generation is fixed at v8, and callers cannot override it.
 
 ## What is included
 
@@ -90,8 +89,8 @@ The current tests prove only the following source-fixture properties:
 - the rule payloads match an independent source baseline derived from the
   source commit (full definitions for seven rules, structured payload equality
   plus the documented documentation-only delta for `APPLICATION-PAYLOAD`);
-- `Load` returns `UNSUPPORTED_REGISTRY_VERSION` with default options and with
-  caller requests `{5}`, `{6}` and `{5, 6}`;
+- `Load` returns `UNSUPPORTED_REGISTRY_VERSION` because the descriptor declares
+  registry generation 6 while the engine natively supports generation 8;
 - the source vector manifest is still present and records generation 6.
 
 The tests do **not** Decode or Encode the NewNAS vector. Those operations are

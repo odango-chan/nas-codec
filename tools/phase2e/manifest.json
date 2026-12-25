@@ -4,8 +4,7 @@
     "repository": "odango-chan/ca-schemas",
     "commit": "707d8132b5e28478589402410ceaae26f230e263",
     "path": "packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb",
-    "sha256": "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6",
-    "note": "Unmodified CI-pinned descriptor. This repository never vendors ca-schemas."
+    "note": "External source descriptor for the historical replay. No codec runtime digest pin is used."
   },
   "revisions": {
     "pr11": "034b5deb6a8263b6fd5fcf183771c6faf89a39e2",

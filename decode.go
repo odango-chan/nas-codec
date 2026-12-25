@@ -24,7 +24,6 @@ type Decoded struct {
 	MessageType          *MessageType
 	Message              proto.Message
 	Wire                 []byte
-	DescriptorSHA256     string
 	SchemaVersion        string
 	RulesRegistryVersion uint32
 }
@@ -62,7 +61,6 @@ func (s *Schema) decode(nas []byte, opts DecodeOptions, hooks decodeHooks) (*Dec
 		MessageType:          sess.mt,
 		Message:              sess.msg.Interface(),
 		Wire:                 append([]byte(nil), sess.wire...),
-		DescriptorSHA256:     s.sha256,
 		SchemaVersion:        s.schemaVersion,
 		RulesRegistryVersion: s.registryVersion,
 	}, nil

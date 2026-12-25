@@ -18,7 +18,6 @@ type phase2d1VectorManifest struct {
 	Schema struct {
 		SchemaVersion        string `json:"schema_version"`
 		RulesRegistryVersion uint32 `json:"rules_registry_version"`
-		DescriptorSHA256     string `json:"descriptor_sha256"`
 		NASMessages          int    `json:"nas_messages"`
 		Rules                int    `json:"rules"`
 	} `json:"schema"`
@@ -166,13 +165,12 @@ func TestPhase2D1RealVectors(t *testing.T) {
 	if manifest.Format != "nas-codec phase2d1 vector manifest v1" {
 		t.Fatalf("unexpected vector manifest format %q", manifest.Format)
 	}
-	if schema.DescriptorSHA256() != manifest.Schema.DescriptorSHA256 ||
-		schema.SchemaVersion() != manifest.Schema.SchemaVersion ||
+	if schema.SchemaVersion() != manifest.Schema.SchemaVersion ||
 		schema.RulesRegistryVersion() != manifest.Schema.RulesRegistryVersion ||
 		len(schema.Messages()) != manifest.Schema.NASMessages ||
 		len(schema.Rules()) != manifest.Schema.Rules {
-		t.Fatalf("vector manifest schema identity does not match the loaded descriptor: sha=%s version=%s registry=%d messages=%d rules=%d",
-			schema.DescriptorSHA256(), schema.SchemaVersion(), schema.RulesRegistryVersion(), len(schema.Messages()), len(schema.Rules()))
+		t.Fatalf("vector manifest schema metadata does not match the loaded descriptor: version=%s registry=%d messages=%d rules=%d",
+			schema.SchemaVersion(), schema.RulesRegistryVersion(), len(schema.Messages()), len(schema.Rules()))
 	}
 
 	for _, vector := range manifest.Vectors {
