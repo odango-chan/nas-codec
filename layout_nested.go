@@ -272,7 +272,7 @@ func (s *Schema) layoutStepsMayConsumeRemaining(steps []LayoutStep, md protorefl
 // interpreter as any other message value; the result is appended at the current
 // cursor unless the field is absent and its declared condition is false.
 func (s *Schema) encodeLayoutMessageField(step LayoutStep, f *Field, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext, terminal bool) error {
-	bounded := step.LengthFromField != "" || e.hasNamedPending(step.Field)
+	bounded := step.LengthFromField != "" || e.hasNamedPending(step.Field) || (terminal && e.hasEnclosingLengthBoundary())
 	value, present, err := s.encodeLayoutMessageFieldBytes(step, f, md, msg, ctx, terminal, bounded)
 	if err != nil {
 		return err
@@ -330,7 +330,7 @@ func (s *Schema) encodeLayoutMessageFieldBytes(step LayoutStep, f *Field, parent
 		return nil, false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(parentMD.FullName()),
 			Message: "nested message layout may consume the remaining parent octets and is followed by more layout steps"}
 	}
-	if rule == nil && !bounded && !(terminal && len(e.pendingLengths) > 0) {
+	if rule == nil && !bounded {
 		if _, fixed := s.fixedMessageValueOctets(childMD); !fixed {
 			return nil, false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(parentMD.FullName()),
 				Message: "message field boundary cannot be determined from its declared length, fixed size or element layout"}
