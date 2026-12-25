@@ -29,17 +29,18 @@ theorem segment_has_unique_owner
     (hcover : Covers fields length)
     (hdisjoint : PairwiseDisjoint fields) :
     ∀ bit, bit < length →
-      ∃! field, field ∈ fields ∧ owns field bit := by
+      ∃ field, field ∈ fields ∧ owns field bit ∧
+        ∀ other, other ∈ fields → owns other bit → other = field := by
   intro bit hbit
   obtain ⟨field, hmem, howns⟩ := hcover bit hbit
-  refine ⟨field, ⟨hmem, howns⟩, ?_⟩
-  intro other hother
+  refine ⟨field, hmem, howns, ?_⟩
+  intro other hotherMem hotherOwns
   by_contra hne
-  exact hdisjoint field hmem other hother.1 (Ne.symm hne) bit howns hother.2
+  exact hdisjoint field hmem other hotherMem (Ne.symm hne) bit howns hotherOwns
 
 /-- A field value is represented modulo the range of its declared bit width. -/
 def encodeField (width value : Nat) : Fin (2 ^ width) :=
-  ⟨value % (2 ^ width), Nat.mod_lt _ (Nat.pow_pos (by decide : 0 < 2) width)⟩
+  ⟨value % (2 ^ width), Nat.mod_lt _ (Nat.pow_pos (by decide : 0 < 2))⟩
 
 /-- Decoding a field returns its represented natural-number value. -/
 def decodeField {width : Nat} (value : Fin (2 ^ width)) : Nat :=
