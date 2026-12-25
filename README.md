@@ -57,7 +57,9 @@ element that conforms to the contract does not require message-specific Go code.
 - `Schema.Encode` walks the same metadata and produces the NAS octets. It never
   uses `proto.Marshal` as the NAS encoder.
 - Unsupported or incomplete metadata fails closed with a structured error. The
-  engine never guesses a wire boundary, a caller decision, or an unknown IEI.
+  engine never guesses a wire boundary or a caller decision. Unknown non-comprehension
+  IEIs are skipped only when their framing can be inferred by the 5GS rules;
+  unknown comprehension-required IEIs remain errors.
 
 The library does not perform ciphering, integrity protection, message
 authentication, or any security processing. Decoded NAS octets are plain,
@@ -255,8 +257,9 @@ text.
    caller-supplied context.
 
 Canonical encoding follows the schema's `encoding_order`; decoding accepts any
-order the schema permits and rejects unknown, duplicate or direction-forbidden
-occurrences.
+order the schema permits. It skips unknown non-comprehension IEIs using their
+inferred 5GS framing, rejects unknown comprehension-required IEIs, and applies
+the specified repetition behavior for non-repeatable and repeated IEs.
 
 ## Custom options contract
 
@@ -342,16 +345,21 @@ Supported:
 - Legacy alternate IEI codepoints declared by `alternate_iei` rules are accepted
   on Decode only in their declared message, with the primary field's framing,
   value bounds and duplicate semantics. Encode emits only the primary codepoint,
-  so a legacy alternate wire canonically re-encodes to the primary wire; unknown
-  or out-of-message codepoints remain `UNKNOWN_IEI`.
+  so a legacy alternate wire canonically re-encodes to the primary wire. An
+  alternate IEI is accepted only where declared; otherwise the normal unknown-IEI
+  rules apply.
 
 Not supported (fails closed with an explicit error):
 
 - Ciphering, integrity protection, NAS security processing, message
   authentication.
 - Message-specific or IE-specific Go parsers: none exist by design.
-- Unknown IEIs, duplicate non-repeatable IEs, spare bits with a non-declared
-  value, trailing octets, out-of-range values: always errors.
+- Unknown comprehension-required IEIs, conflicting alternate IEIs mapped to the
+  same field, spare bits with a non-declared value, trailing octets and out-of-range
+  values remain errors. Unknown non-comprehension IEIs with inferable 5GS framing
+  are skipped. Repeated occurrences of the same non-repeatable IEI are ignored
+  after the first occurrence; different alternate IEIs for the same field remain
+  a duplicate error.
 - `INCOMPLETE` rules.
 - Rule kinds `PLACEMENT`, consistency kinds other than
   `MUTUAL_EXCLUSION` and `SEQUENCE_PAIRING` (including `PRESENCE_PAIRING`),
