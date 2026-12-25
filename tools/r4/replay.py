@@ -131,14 +131,17 @@ def main() -> int:
     if len(candidate_rows) != EXPECTED_CANDIDATE_ROWS or len(check_rows) != EXPECTED_CHECK_ROWS:
         raise SystemExit("candidate/CHECK denominator differs from the locked 391/17 split")
 
+    unique_groups = []
     candidate_unique = []
     check_unique = []
     for digest, entries in by_digest.items():
         reviews = {sample.get("review", "") for _, sample in entries}
         if len(reviews) != 1:
             raise SystemExit(f"same NAS bytes cross candidate/CHECK classes: {digest}")
+        group = (entries[0][0], entries[0][1], [index for index, _ in entries])
+        unique_groups.append(group)
         target = check_unique if reviews == {"CHECK"} else candidate_unique
-        target.append((entries[0][0], entries[0][1], [index for index, _ in entries]))
+        target.append(group)
     if len(candidate_unique) != 283 or len(check_unique) != 16:
         raise SystemExit("candidate/CHECK unique denominator differs from the locked 283/16 split")
 
@@ -155,9 +158,9 @@ def main() -> int:
 
     unique_cases = [
         {"row": first_index, "hex": sample["plain_hex"], "context": {}}
-        for first_index, sample, _ in by_digest.values()
+        for first_index, sample, _ in unique_groups
     ]
-    unique_samples = [sample for _, sample, _ in by_digest.values()]
+    unique_samples = [sample for _, sample, _ in unique_groups]
     unique_results = run_cases(args.driver, args.descriptor, unique_cases)
     unique_mapped = [mapped_result(sample, int(result["row"]), result)
                      for sample, result in zip(unique_samples, unique_results, strict=True)]
