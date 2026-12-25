@@ -85,9 +85,8 @@ This implementation delivers the Phase 2-B Loader work. It is **not** a claim th
 whole Phase 2 capability upgrade is complete.
 
 - The engine natively supports **only rule registry v8**. There is no registry
-  v1 compatibility interpreter. `LoadOptions.SupportedRegistryVersions` can only
-  narrow the native set; a caller cannot enable a version this build does not
-  implement.
+  v1 compatibility interpreter. The engine checks the registry version declared
+  by the descriptor; callers cannot override the native support set.
 - Top-level fields of a `(nascodec.v1.nas_message)` must declare an explicit
   `wire_role` (`HEADER`, `SPARE_HALF_OCTET`, `MANDATORY_IE`, `OPTIONAL_IE`).
   `decoder_only` is independent metadata, not a wire role, and an IE value
@@ -149,11 +148,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	schema, err := nascodec.Load(descriptorSet, nascodec.LoadOptions{
-		// Optional: pin the exact descriptor bytes. The engine has no default
-		// digest binding; when the field is empty the digest is not checked.
-		ExpectedSHA256: "",
-	})
+	schema, err := nascodec.Load(descriptorSet)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -196,15 +191,15 @@ is `NOT_RUN`.
 
 | Symbol | Purpose |
 |---|---|
-| `Load(descriptorSet []byte, opts LoadOptions) (*Schema, error)` | Load and structurally check the protocol descriptor, then derive an immutable schema. |
+| `Load(descriptorSet []byte) (*Schema, error)` | Load and structurally check the protocol descriptor, then derive an immutable schema. |
 | `(*Schema).Decode(nas []byte, opts DecodeOptions) (*Decoded, error)` | Decode one complete plain NAS message into its dynamic ProtoBuf representation. Required wire-layout decisions are checked as part of decoding. |
 | `(*Schema).Encode(message proto.Message, opts EncodeOptions) ([]byte, error)` | Encode a ProtoBuf message into NAS wire bytes. Required wire-layout decisions and message-internal constraints are checked as part of encoding. |
 | `DecodeOptions.Context` | Optional caller decisions only for conditional wire layouts that genuinely cannot be determined from the current message and schema. Historical procedure/session/network state must not be supplied to validate business semantics. |
 | `EncodeOptions.Context` | The same narrow purpose for conditional wire layouts during encoding. |
 | `Decoded.MessageType` | Resolved message descriptor metadata (EPD, message type, direction, ...). |
 | `Decoded.Message` | `proto.Message` (dynamic message) described by the supplied descriptor set. |
-| `Decoded.DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion` | Provenance of the loaded schema. |
-| `(*Schema).DescriptorSHA256`, `SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule`, `Rules` | Schema inspection. `MessageType.Dispatchable` separates normal EPD/message-type dispatch from a non-dispatchable outer message; `MessageType.Mandatory` exposes the mandatory imperative part after the selector; `MessageType.Optional` and `MessageType.Conditional` expose the two IEI-bearing presence classes. |
+| `Decoded.SchemaVersion`, `Decoded.RulesRegistryVersion` | Protocol-description metadata carried by the loaded schema. |
+| `(*Schema).SchemaVersion`, `RulesRegistryVersion`, `Specification`, `Messages`, `MessageByFullName`, `Rule`, `Rules` | Schema inspection. `MessageType.Dispatchable` separates normal EPD/message-type dispatch from a non-dispatchable outer message; `MessageType.Mandatory` exposes the mandatory imperative part after the selector; `MessageType.Optional` and `MessageType.Conditional` expose the two IEI-bearing presence classes. |
 | `*Error`, `ErrorCode`, `IsCode`, `CodeOf` | Structured errors: `Code`, octet `Offset`, `RuleID`, `Field`, `ContextKey`, `MessageTy`. |
 
 The public operation surface is intentionally limited to `Load`, `Decode` and
@@ -361,9 +356,9 @@ Not supported (fails closed with an explicit error):
   unframed UTF-8 strings.
 - Dispatch of a non-dispatchable message (for example the security-protected
   wrapper) or any message-type inference for it.
-- A default descriptor digest, a default schema version, or any built-in NAS
-  schema. Nothing is inferred from field names or free-form `notes`/`summary`
-  text.
+- Descriptor digest identity binding or caller-controlled schema/registry version
+  overrides. The engine enforces its native registry generation. No built-in NAS
+  schema is inferred from field names or free-form `notes`/`summary` text.
 
 NAS message coverage is exactly the coverage of the schema the caller supplies.
 The library ships no built-in schema. The repository includes one optional,
