@@ -1,7 +1,7 @@
 ﻿#!/usr/bin/env python3
 """Phase 2-F.1 baseline vs Decode/Encode regression replay.
 
-Inputs are the external Phase 2-E corpus and the pinned descriptor. This tool
+Inputs are the external Phase 2-E corpus and a caller-supplied descriptor. This tool
 never vendors or commits the raw samples. It compares only the public Decode /
 Encode operations; historical Parse/Validate metrics are no longer applicable.
 Per-row JSONL and CSV evidence is written only to --out.
@@ -21,7 +21,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONTEXTS_SHA = "0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95"
 SAMPLES_SHA = "4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb"
-DESCRIPTOR_SHA = "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"
 
 
 def read_csv(path):
@@ -113,7 +112,6 @@ def main():
     for path, expected, name in (
         (samples_path, SAMPLES_SHA, "samples.csv"),
         (contexts_path, CONTEXTS_SHA, "contexts.csv"),
-        (descriptor, DESCRIPTOR_SHA, "descriptor"),
     ):
         if sha(path) != expected:
             raise SystemExit(f"unexpected {name} SHA-256")
