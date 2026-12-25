@@ -41,6 +41,7 @@ jobs:
               "segment_has_unique_owner",
               "decode_encode_field",
               "decode_encode_at_offset",
+              "decode_at_offset_ignores_lower_field",
               "decode_at_offset_ignores_width_multiple",
               "decode_at_offset_ignores_higher_field",
               "checked_field_encode_accepts_valid",
