@@ -198,13 +198,8 @@ theorem decode_at_offset_ignores_lower_field
       _ <= 2 ^ offset := hpow_le
   have hdiv :
       (value * scale + lowerValue * 2 ^ lowerOffset) / scale = value := by
-    have hlow : value * scale <=
-        value * scale + lowerValue * 2 ^ lowerOffset := Nat.le_add_right _ _
-    have hupp :
-        value * scale + lowerValue * 2 ^ lowerOffset <
-          value * scale + scale :=
-      Nat.add_lt_add_left hlower_small _
-    omega
+    apply (Nat.div_eq_iff hscale).2
+    constructor <;> omega
   rw [show (value * 2 ^ offset + lowerValue * 2 ^ lowerOffset) /
       2 ^ offset = value by simpa [scale] using hdiv]
   exact Nat.mod_eq_of_lt hvalue
