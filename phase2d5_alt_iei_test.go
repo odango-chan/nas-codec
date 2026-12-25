@@ -55,9 +55,19 @@ func TestPhase2D5SyntheticAlternateIEI(t *testing.T) {
 	}
 
 	otherMessage := mustHex(t, "7e0601e2270105")
-	_, err = schema.Decode(otherMessage, DecodeOptions{})
-	if !IsCode(err, ErrUnknownIEI) {
-		t.Fatalf("alternate codepoint outside its message = %v, want UNKNOWN_IEI", err)
+	otherDecoded, err := schema.Decode(otherMessage, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("unknown non-comprehension IEI outside its declared message should be skipped: %v", err)
+	}
+	if got := string(otherDecoded.MessageType.Desc.FullName()); got != "ca.protocol.nas.v1.BetaMessage" {
+		t.Fatalf("alternate codepoint outside its declared message decoded as %s, want BetaMessage", got)
+	}
+	otherEncoded, err := schema.Encode(otherDecoded.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("canonical re-Encode after skipping out-of-message alternate IEI: %v", err)
+	}
+	if bytes.Contains(otherEncoded, []byte{0x27, 0x01, 0x05}) {
+		t.Fatalf("out-of-message alternate IEI was retained in canonical encoding: %x", otherEncoded)
 	}
 }
 
