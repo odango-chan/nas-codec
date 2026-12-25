@@ -708,6 +708,7 @@ theorem packed_layout_values_unique
 #print axioms encode_octets_byte_bounds
 #print axioms encode_octets_length
 #print axioms decode_encode_octets
+#print axioms byte_array_multi_octet_round_trip
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
