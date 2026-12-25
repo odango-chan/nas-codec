@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -47,6 +47,7 @@ jobs:
           lake env lean ErrorBoundaryProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean DispatchOffsetProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean HeaderSelectorProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean MessageRejectionProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -216,6 +217,12 @@ jobs:
               "read_selector_at_none",
               "read_selector_at_byte_bound",
               "dispatch_found_selector_matches_wire",
+              "decode_simple_nil",
+              "decode_simple_header_only",
+              "decode_simple_truncated_payload",
+              "decode_simple_trailing_bytes",
+              "decode_simple_excess_length",
+              "decode_simple_exact_payload",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

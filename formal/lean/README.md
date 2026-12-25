@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-A + Phase 6-B/6-C
+# Formal Placement proof experiment — Phase 0 through Phase 8-B + Phase 6-B/6-C
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -376,6 +376,28 @@ This is a generic abstract error model. It does not prove the Go `int`
 arithmetic implementation, all Runtime error propagation paths, resource
 termination/complexity, or Go source refinement.
 
+## Phase 8-B — invalid simple-message rejection
+
+Phase 8-B adds `MessageRejectionProof.lean` and proves the error boundary of
+the F07 micro-message:
+
+- `decode_simple_nil` — an empty message is rejected.
+- `decode_simple_header_only` — a header with no payload returns the
+  no-payload message.
+- `decode_simple_truncated_payload` — a positive declared length with no
+  payload bytes is rejected.
+- `decode_simple_trailing_bytes` — payload bytes beyond the declared length
+  are rejected.
+- `decode_simple_excess_length` — a declared length larger than the remaining
+  payload is rejected.
+- `decode_simple_exact_payload` — an exact-length payload decodes to the
+  expected message (with the byte-width precondition).
+
+These are abstract model rejection properties. The model treats octets as
+naturals; the byte-bound precondition is not yet enforced inside the generic
+`readLengthAt` helper. This phase does not prove the full Runtime error
+propagation or Go source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -411,6 +433,9 @@ termination/complexity, or Go source refinement.
 - Phase 8-A models checked UInt64 overflow rejection and bounded slice
   success/rejection, but not the Go `int` implementation, complete Runtime
   error propagation, termination/resource bounds or Go source refinement.
+- Phase 8-B adds truncated/trailing/excess-length rejection for the simple
+  micro-message; it does not cover the full Descriptor-driven Codec, all
+  Runtime error propagation or Go source refinement.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -422,7 +447,7 @@ termination/complexity, or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -435,11 +460,12 @@ lake env lean MessageReverseRoundTripProof.lean
 lake env lean ErrorBoundaryProof.lean
 lake env lean DispatchOffsetProof.lean
 lake env lean HeaderSelectorProof.lean
+lake env lean MessageRejectionProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-A) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-B + 6-B/6-C) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -448,8 +474,9 @@ lake env lean HeaderSelectorProof.lean
    arithmetic, condition-presence/unknown truth tables, lexical scope
    nearest-hit/ambiguity resolution, EPD/message-type dispatch lookup, and a
    micro-message `Decode(Encode(x)) = x` and canonical reverse round trip are
-   kernel-checked, together with checked UInt64 overflow and bounded-slice
-   rejection.
+   kernel-checked, together with checked UInt64 overflow, bounded-slice
+   rejection, selector-offset/header-selector extraction, and simple-message
+   invalid-input rejection.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
@@ -462,9 +489,9 @@ lake env lean HeaderSelectorProof.lean
 5. Complete F07: lift the micro-message round trip to full Descriptor-driven
    layouts, repeated/conditional fields, semantic normalization and the actual
    Runtime implementation.
-6. Complete F08: connect checked UInt64/bounded-slice models to Go `int`
-   arithmetic, all Runtime error propagation paths, termination and resource
-   bounds.
+6. Complete F08: connect checked UInt64/bounded-slice and simple-message
+   rejection models to Go `int` arithmetic, all Runtime error propagation
+   paths, termination and resource bounds.
 7. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
