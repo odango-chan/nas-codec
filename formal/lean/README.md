@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 / Phase 1 / Phase 2-A
+# Formal Placement proof experiment — Phase 0 / Phase 1 / Phase 2-A / Phase 2-B
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -51,6 +51,19 @@ This is an algorithm-level model of the loop structure and establishes the neigh
 
 The formal CI builds all three modules and checks the Phase 0, Phase 1 and Phase 2-A theorem axiom audits; `sorryAx` is forbidden.
 
+## Phase 2-B — Go byte mask operation
+
+Phase 2-B adds `GoByteMaskProof.lean`, using Lean's fixed-width `BitVec 8` model for the actual single-octet mask operations in Go `writeBitsAt`:
+
+- The MSB-relative mask is `1 << (7 - bitFromMSB)`, with the valid bit index represented by `Fin 8`.
+- The set branch models `octet |= mask`.
+- The clear branch models `octet &^= mask` as `octet &&& ~~~mask`.
+- `go_byte_mask_sets_selected_bit` proves the selected bit equals the source bit.
+- `go_byte_mask_preserves_other_bits` proves every other bit in the same octet is unchanged.
+- `go_byte_mask_preserves_width` records the fixed eight-bit result width.
+
+These are fixed-width bitvector theorems, audited by Lean CI. They close the single-octet mask-operation proof gap, but do not yet prove the full Go source function: the remaining work is to connect the Go `byte` / `uint8` representation to `BitVec 8`, connect the byte-array index `i/8` and intra-octet coordinate `i%8` to the stream model, prove the multi-octet loop refinement, and cover `uint64` source-bit extraction and the caller's bounds/error preconditions. No production Go code is modified.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phase 2-A proves the imperative-style Boolean bit-loop model and outside-range preservation; the exact Go byte-mask and `[]byte` refinement remains open.
@@ -67,7 +80,8 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 1. **Phase 1 complete:** prove abstract multi-field composition through one shared fixed-size ByteArray, including selected-field recovery.
 2. Prove the in-place Go `writeBitsAt` / `readBitsAt` loops refine the shared-buffer semantics, including neighboring-field preservation.
 3. **Phase 2-A complete:** prove the imperative-style MSB-first bit loop's read-after-write property and neighboring-bit preservation in the Boolean stream model.
-4. Prove the Go byte-mask operations and `[]byte` indexing refine the Boolean stream model, including uint64 and error/bounds behavior.
-5. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
-6. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
-7. Extend the verified model across all 24 Placement segments and then to the complete Codec pipeline.
+4. **Phase 2-B complete:** prove the single-octet `|` / `&^` mask operation using fixed-width bitvectors.
+5. Prove the Go `byte` / `uint8` bridge and `[]byte` index mapping refine the stream model, including uint64 source-bit extraction and error/bounds behavior.
+6. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
+7. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
+8. Extend the verified model across all 24 Placement segments and then to the complete Codec pipeline.
