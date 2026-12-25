@@ -1,3 +1,5 @@
+import Lean.Elab.Tactic.Omega
+
 namespace PlacementProof
 
 /-- A field occupies a half-open interval of segment-relative bits. -/
@@ -55,7 +57,8 @@ This is a kernel-checked theorem; it does not yet prove whole-segment execution.
 theorem decode_encode_field
     (width value : Nat) (hvalue : value < 2 ^ width) :
     decodeField (encodeField width value) = value := by
-  simp [decodeField, encodeField, Nat.mod_eq_of_lt hvalue]
+  unfold decodeField encodeField
+  exact Nat.mod_eq_of_lt hvalue
 
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
