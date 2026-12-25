@@ -161,7 +161,7 @@ theorem decode_encode_at_offset
   have hscale : 0 < 2 ^ offset := Nat.pow_pos (by decide : 0 < 2)
   have hdiv : value * 2 ^ offset / 2 ^ offset = value := by
     simpa [Nat.mul_comm] using
-      (Nat.mul_div_cancel_left (2 ^ offset) hscale : 2 ^ offset * value / 2 ^ offset = value)
+      (Nat.mul_div_cancel_left (m := value) hscale : 2 ^ offset * value / 2 ^ offset = value)
   rw [hdiv, Nat.mod_eq_of_lt hvalue]
 
 #print axioms segment_has_unique_owner
