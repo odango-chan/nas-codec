@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87 and #88 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88 and #89 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -331,7 +331,8 @@ round trip (Phase 7-G PR #84), and failure propagation for a failing element
 step (Phase 8-F PR #85), and an exact characterization of bounded traversal
 failure (Phase 8-G PR #86), and an exact characterization of bounded traversal
 success (Phase 8-H PR #87), and a byte-aligned field-list encoded-length
-property (Phase 7-I PR #88). It has
+property (Phase 7-I PR #88), and a constructor-composed dispatch consistency
+corollary (Phase 6-H PR #89). It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, actual
 Runtime length derivation/counts, runtime named-field lookup, actual Descriptor
 condition/branch evaluation, actual ProtoBuf graph construction, real reference evaluator,
