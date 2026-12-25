@@ -292,8 +292,8 @@ func TestNewNASExampleRegistryVersionProvenance(t *testing.T) {
 	if manifest.ExampleRegistry.RuleCount != newNASExtractedRuleCount {
 		t.Fatalf("example registry rule count = %d, want %d", manifest.ExampleRegistry.RuleCount, newNASExtractedRuleCount)
 	}
-	if manifest.ExampleRegistry.EngineRegistrySupport != "v5 only" {
-		t.Fatalf("example registry engine support = %q, want %q", manifest.ExampleRegistry.EngineRegistrySupport, "v5 only")
+	if manifest.ExampleRegistry.EngineRegistrySupport != "v8 only" {
+		t.Fatalf("example registry engine support = %q, want %q", manifest.ExampleRegistry.EngineRegistrySupport, "v8 only")
 	}
 	if manifest.ExampleRegistry.EngineLoad != string(ErrUnsupportedRegistryVersion) {
 		t.Fatalf("example registry engine load = %q, want %q", manifest.ExampleRegistry.EngineLoad, ErrUnsupportedRegistryVersion)
