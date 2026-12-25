@@ -23,9 +23,10 @@ main
                                                                    └─ #57 Phase 6-A MessageDispatch  9ee0ff1
                                                                         └─ #58 Phase 7-A MessageRoundTrip  efa297d
                                                                              └─ #59 Phase 7-B MessageReverseRoundTrip  89e4b4a
+                                                                                  └─ #60 Phase 8-A ErrorBoundary  4d776f8
 ```
 
-All sixteen are OPEN / Draft proof PRs. They change only the isolated
+All seventeen are OPEN / Draft proof PRs. They change only the isolated
 `formal/lean` proof package and its workflow; none changes production Go code,
 the Descriptor contract or the public API. The formal chain is independent of
 the Codec PR stack and is not an ancestor of the integration candidate.
@@ -50,11 +51,12 @@ the Codec PR stack and is not an ancestor of the integration candidate.
 | #57 | 6-A — MessageDispatchProof | `9ee0ff125336c4c8e4761d94d93a929c13c9ebea` | [51811418321](https://github.com/odango-chan/nas-codec/actions/runs/51811418321) — SUCCESS |
 | #58 | 7-A — MessageRoundTripProof | `efa297d96bd41879c15586c9c6fe06e9b59919b0` | [51812574880](https://github.com/odango-chan/nas-codec/actions/runs/51812574880) — SUCCESS |
 | #59 | 7-B — MessageReverseRoundTripProof | `89e4b4a2de1a88765d051025c2a99f4f960e1f3a` | [51813828777](https://github.com/odango-chan/nas-codec/actions/runs/51813828777) — SUCCESS |
+| #60 | 8-A — ErrorBoundaryProof | `4d776f865b9d251ca0343152c2310f9f6b3d61fe` | [51814978099](https://github.com/odango-chan/nas-codec/actions/runs/51814978099) — SUCCESS |
 
-The Lean workflow builds all sixteen proof modules, requires an explicit axiom
-audit for each of 141 named theorems, rejects `sorryAx`, and allows only
+The Lean workflow builds all seventeen proof modules, requires an explicit axiom
+audit for each of 150 named theorems, rejects `sorryAx`, and allows only
 reviewed Lean core axioms (`propext`, `Classical.choice`, `Quot.sound`). The
-snapshot contains 151 theorem declarations in sixteen modules; the remaining
+snapshot contains 160 theorem declarations in seventeen modules; the remaining
 helper theorems are still kernel-checked by the module build.
 
 ## Relation to the unified candidate
@@ -94,6 +96,7 @@ not a proof of the whole Codec.
 | Phase 6-A `MessageDispatchProof.lean` | EPD/message-type dispatch lookup, unknown EPD/selector rejection, unique found message, duplicate ambiguity, nonempty group/selector invariants | Abstract dispatch table; no selector-offset agreement, registry construction, header parsing, full descriptor-to-execution-path coverage or Go source refinement. |
 | Phase 7-A `MessageRoundTripProof.lean` | `Decode(Encode(x)) = x` for a generic micro-message with one header octet and optional one-octet length-delimited payload below 256 bytes; supporting one-octet length-prefix lemma | Micro-message model only; no reverse `Encode(Decode(b)) = b`, full Descriptor-driven layout, conditions/Placement or Go source refinement. |
 | Phase 7-B `MessageReverseRoundTripProof.lean` | `Encode(Decode(b)) = b` for valid canonical bytes of the same simple micro-message; cursor-advance and zero-cursor one-octet value lemmas | Micro-message model only; no full Descriptor-driven layout, multiple/variable/conditional fields, Placement, semantic normalization or Go source refinement. |
+| Phase 8-A `ErrorBoundaryProof.lean` | Checked UInt64 addition rejects overflow and returns exact sums; bounded slice success/rejection, result length and bounds postconditions, zero-length read | Generic abstract error model; no Go `int` implementation, complete Runtime error propagation, termination/resource bounds or Go source refinement. |
 
 ## Coverage against the required properties
 
@@ -116,7 +119,7 @@ Legend:
 | Message dispatch coverage | **Partial (abstract dispatch lookup) + tested** | Phase 6-A proves EPD/message-type lookup, unknown EPD/selector rejection, unique found message and duplicate ambiguity for an abstract dispatch table. It does not prove selector-offset agreement, actual descriptor registry construction, header parsing or full descriptor-to-execution-path coverage. |
 | Conditional rule execution consistency | **Partial (abstract presence truth table) + tested** | Phase 4-A proves three-valued condition evaluation for an abstract AST, unknown short-circuit boundaries, determinism, and the three presence-relation truth tables. No Lean proof yet of the actual Descriptor evaluator, reference/scope resolution, readiness classification or Decode/Encode evaluator equivalence; candidate scope and formal-descriptor tests remain empirical. |
 | Completeness for the valid input domain | **Not proved** | The abstract field encoder accepts all in-range values for its fixed-width model, but no theorem states that every valid NAS/3GPP message in the full domain decodes and round-trips. The actual samples-only PR #52-head replay at integration head `030d5aa` gives 244/299 unique MATCH; that empirical rate is not a completeness result. |
-| Explicit rejection of invalid input | **Partial** | Lean proves out-of-range checked field encoding rejection and empty ByteArray rejection. Candidate negative/CHECK tests cover malformed/truncated/unknown/comprehension-required/security-wrapped inputs and fail-closed conditions. No theorem proves every malformed full message is rejected with a defined error rather than merely failing later. |
+| Explicit rejection of invalid input | **Partial** | Lean proves out-of-range checked field encoding rejection, empty ByteArray rejection, and Phase 8-A checked UInt64 overflow/bounded-slice rejection. Candidate negative/CHECK tests cover malformed/truncated/unknown/comprehension-required/security-wrapped inputs and fail-closed conditions. No theorem proves every malformed full message is rejected with a defined error rather than merely failing later. |
 
 ## Assumptions and unproved obligations
 
