@@ -479,6 +479,58 @@ theorem decode_encode_msb_field_at_offset
   simp only [decodeMSBFieldAtOffsetOctets, if_pos hlength]
   rw [hencoded', hdivide']
 
+/-- Materialize an arbitrary-offset MSB-first field as a Lean ByteArray. -/
+def encodeMSBFieldAtOffsetByteArray
+    (octetCount start width value : Nat) : ByteArray :=
+  ByteArray.mk
+    ((encodeMSBFieldAtOffsetOctets octetCount start width value).toArray.map
+      UInt8.ofNat)
+
+/-- Decode an arbitrary-offset MSB-first field from a Lean ByteArray. -/
+def decodeMSBFieldAtOffsetByteArray
+    (octetCount start width : Nat) (bytes : ByteArray) : Option Nat :=
+  decodeMSBFieldAtOffsetOctets octetCount start width
+    (bytes.data.toList.map UInt8.toNat)
+
+/--
+The arbitrary-offset field theorem also holds over a concrete Lean ByteArray,
+including UInt8 conversion and the fixed segment length.
+-/
+theorem byte_array_msb_field_at_offset_round_trip
+    (octetCount start width value : Nat)
+    (hfit : start + width ≤ octetCount * 8)
+    (hvalue : value < 2 ^ width) :
+    decodeMSBFieldAtOffsetByteArray octetCount start width
+      (encodeMSBFieldAtOffsetByteArray octetCount start width value) =
+      some value := by
+  have hvalid :
+      ∀ octet,
+        octet ∈ encodeMSBFieldAtOffsetOctets octetCount start width value →
+          octet < 256 := by
+    intro octet hmem
+    apply encode_octets_byte_bounds octetCount
+      (value * 2 ^ fieldTailPadding octetCount start width) octet
+    simpa [encodeMSBFieldAtOffsetOctets, encodeBigEndianOctets] using hmem
+  have hmap := uint8_octet_list_round_trip
+    (encodeMSBFieldAtOffsetOctets octetCount start width value) hvalid
+  simp [decodeMSBFieldAtOffsetByteArray, encodeMSBFieldAtOffsetByteArray,
+    decode_encode_msb_field_at_offset octetCount start width value hfit hvalue,
+    hmap]
+
+/-- Apply the segment theorem at the exact descriptor octet/MSB coordinate. -/
+theorem descriptor_coordinate_field_round_trip
+    (octetCount octet msb width value : Nat)
+    (hoctet : 1 ≤ octet) (hmsb : 1 ≤ msb) (hmsb8 : msb ≤ 8)
+    (hfit :
+      descriptorBitOffset octet msb + width ≤ octetCount * 8)
+    (hvalue : value < 2 ^ width) :
+    decodeMSBFieldAtOffsetOctets octetCount
+      (descriptorBitOffset octet msb) width
+      (encodeMSBFieldAtOffsetOctets octetCount
+        (descriptorBitOffset octet msb) width value) = some value := by
+  exact decode_encode_msb_field_at_offset octetCount
+    (descriptorBitOffset octet msb) width value hfit hvalue
+
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
   ByteArray.mk #[UInt8.ofNat wire.val]
