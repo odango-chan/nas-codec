@@ -38,6 +38,29 @@ def goByteArrayBits (octets : List (BitVec 8)) : List Bool :=
   (List.range (octets.length * 8)).map fun i =>
     (octets.getD (i / 8) 0#8).getLsbD (7 - i % 8)
 
+/-- A bit lookup before the end of a list is unaffected by appending a suffix. -/
+theorem get_stream_bit_append_left
+    (xs ys : List Bool) (index : Nat) (hfit : index < xs.length) :
+    getStreamBit (xs ++ ys) index = getStreamBit xs index := by
+  induction xs generalizing index with
+  | nil => simp at hfit
+  | cons head tail ih =>
+      cases index with
+      | zero => rfl
+      | succ index =>
+          simp only [List.length_cons] at hfit
+          simp only [getStreamBit, List.cons_append]
+          exact ih index (by omega)
+
+/-- The appended final element is found at the original list length. -/
+theorem get_stream_bit_append_singleton
+    (xs : List Bool) (value : Bool) :
+    getStreamBit (xs ++ [value]) xs.length = value := by
+  induction xs with
+  | nil => rfl
+  | cons head tail ih =>
+      simp [getStreamBit]
+
 /-- Indexing a mapped finite range returns the mapped value at that index. -/
 theorem get_stream_bit_map_range
     (f : Nat → Bool) (count index : Nat) (hfit : index < count) :
@@ -45,14 +68,15 @@ theorem get_stream_bit_map_range
   induction count generalizing index with
   | zero => omega
   | succ count ih =>
-      cases index with
-      | zero =>
-          simp [getStreamBit, List.range_succ]
-      | succ index =>
-          have htail : index < count := by omega
-          simp only [List.range_succ, List.map_append, List.map_cons,
-            List.map_nil, getStreamBit]
-          simp [ih index htail]
+      rw [List.range_succ, List.map_append]
+      have hlen : ((List.range count).map f).length = count := by simp
+      by_cases hlt : index < count
+      · rw [get_stream_bit_append_left _ _ _ (by omega)]
+        exact ih index hlt
+      · have heq : index = count := by omega
+        subst index
+        simpa [hlen] using
+          get_stream_bit_append_singleton ((List.range count).map f) (f count)
 
 /--
 For every in-range stream bit, the byte-list stream view selects the exact
