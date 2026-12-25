@@ -25,4 +25,11 @@ jobs:
           use-mathlib-cache: false
       - name: Build and kernel-check proofs
         working-directory: formal/lean
-        run: lake build PlacementProof
+        run: |
+          lake build PlacementProof
+          set -o pipefail
+          lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
+          if grep -q 'sorryAx' proof-audit.log; then
+            echo "Forbidden sorryAx dependency detected"
+            exit 1
+          fi
