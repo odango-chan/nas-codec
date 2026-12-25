@@ -92,7 +92,23 @@ theorem segment_3_2_3_fits_octet
 
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
+
+/-- The concrete segment encoding is injective over its valid field domain. -/
+theorem segment_3_2_3_injective
+    (a₁ b₁ c₁ a₂ b₂ c₂ : Nat)
+    (ha₁ : a₁ < 8) (hb₁ : b₁ < 4) (hc₁ : c₁ < 8)
+    (ha₂ : a₂ < 8) (hb₂ : b₂ < 4) (hc₂ : c₂ < 8)
+    (heq : packSegment a₁ b₁ c₁ = packSegment a₂ b₂ c₂) :
+    a₁ = a₂ ∧ b₁ = b₂ ∧ c₁ = c₂ := by
+  have h₁ := segment_3_2_3_round_trip a₁ b₁ c₁ ha₁ hb₁ hc₁
+  have h₂ := segment_3_2_3_round_trip a₂ b₂ c₂ ha₂ hb₂ hc₂
+  rw [heq] at h₁
+  exact ⟨(h₁.1.trans h₂.1.symm),
+    (h₁.2.1.trans h₂.2.1.symm),
+    (h₁.2.2.trans h₂.2.2.symm)⟩
+
 #print axioms segment_3_2_3_round_trip
 #print axioms segment_3_2_3_fits_octet
+#print axioms segment_3_2_3_injective
 
 end PlacementProof
