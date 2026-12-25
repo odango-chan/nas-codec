@@ -209,7 +209,8 @@ def main():
     ap.add_argument("--baseline-ref", required=True)
     ap.add_argument("--new-repo", required=True)
     ap.add_argument("--new-ref", default="HEAD")
-    ap.add_argument("--driver", default=str(HERE / "driver" / "main.go"))
+    ap.add_argument("--baseline-driver", default=str(HERE / "driver" / "baseline.go"))
+    ap.add_argument("--new-driver", default=str(HERE / "driver" / "main.go"))
     ap.add_argument("--include-new-code-old-descriptor", action="store_true")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -236,16 +237,16 @@ def main():
     cases = build_cases(samples, rows)
 
     groups = {
-        "a": (args.baseline_repo, args.baseline_ref, old_descriptor),
-        "b": (args.baseline_repo, args.baseline_ref, new_descriptor),
-        "c": (args.new_repo, args.new_ref, new_descriptor),
+        "a": (args.baseline_repo, args.baseline_ref, args.baseline_driver, old_descriptor),
+        "b": (args.baseline_repo, args.baseline_ref, args.baseline_driver, new_descriptor),
+        "c": (args.new_repo, args.new_ref, args.new_driver, new_descriptor),
     }
     if args.include_new_code_old_descriptor:
-        groups["d"] = (args.new_repo, args.new_ref, old_descriptor)
+        groups["d"] = (args.new_repo, args.new_ref, args.new_driver, old_descriptor)
 
     results = {}
-    for label, (repo, ref, descriptor) in groups.items():
-        results[label] = run_revision(label, repo, ref, args.driver, descriptor, cases)
+    for label, (repo, ref, driver, descriptor) in groups.items():
+        results[label] = run_revision(label, repo, ref, driver, descriptor, cases)
         with (outdir / f"{label}.jsonl").open("w", encoding="utf-8") as f:
             for result in results[label]:
                 f.write(json.dumps(result, ensure_ascii=False) + "\n")
