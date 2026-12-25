@@ -58,7 +58,7 @@ func check(err error) {
 func main() {
 	pb, err := os.ReadFile(os.Args[1])
 	check(err)
-	s, err := n.Load(pb)
+	s, err := n.Load(pb, n.LoadOptions{})
 	check(err)
 	var cases []cas
 	check(json.NewDecoder(os.Stdin).Decode(&cases))
