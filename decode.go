@@ -1103,6 +1103,11 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			if skip {
 				continue
 			}
+			// An optional field at the end of a length-bounded element is
+			// absent when the element boundary has already been reached.
+			if f.Meta.Presence == presenceOptional && f.Condition == nil && terminal && d.cursor == d.limit {
+				continue
+			}
 			if f.Desc.IsList() {
 				if err := s.decodeLayoutRepeatedField(step, f, md, msg, d, ctx, terminal); err != nil {
 					return err

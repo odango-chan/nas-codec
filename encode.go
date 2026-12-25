@@ -939,6 +939,11 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			if skip {
 				continue
 			}
+			// An absent optional tail contributes no bytes. Non-tail optional
+			// fields still require an explicit structural condition/boundary.
+			if f.Meta.Presence == presenceOptional && f.Condition == nil && terminal && !fieldIsPresent(msg, f.Desc) {
+				continue
+			}
 			if f.Desc.IsList() {
 				if err := s.encodeLayoutRepeatedField(step, f, md, msg, e, ctx, terminal); err != nil {
 					return false, err
