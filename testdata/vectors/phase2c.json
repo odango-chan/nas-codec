@@ -41,7 +41,7 @@
       "source_path": "testdata/fuzz/FuzzGmmMessageDecode/msgAuthenticationRequest",
       "wire_hex": "7e00560002000121000102030405060708090a0b0c0d0e0f2010000102030405060708090a0b0c0d0e0f78000400010203",
       "expect": "accept",
-      "message": "ca.protocol.nas.v1.RegistrationAccept",
+      "message": "ca.protocol.nas.v1.AuthenticationRequest",
       "context": {
         "procedure_is_5g_aka_authentication": true,
         "procedure_is_eap_based_primary_authentication": true
@@ -368,7 +368,7 @@
       "source_path": "test/lib/nas/encode.cpp:64-72",
       "wire_hex": "7e004201015e01065e0107",
       "expect": "accept",
-      "message": "ca.protocol.nas.v1.AuthenticationRequest"
+      "message": "ca.protocol.nas.v1.RegistrationAccept"
     },
     {
       "id": "oxirush-service-level-authentication-command-device-id",
