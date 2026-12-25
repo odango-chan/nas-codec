@@ -22,20 +22,25 @@ The 408/299/848 denominators are distinct and must not be conflated.
 
 ## Descriptor selection
 
-Use the descriptor generated from the R1 integration dependency when validating
-Placement behavior:
+CI publishes three descriptor snapshots with the standalone replay binary
+as `nas-replay-linux-amd64` so the R4 comparison does not attribute unrelated
+mainline changes to PR #52:
 
-- `nas_schema.placement-pr52.descriptor.pb`: descriptor from
-  `odango-chan/ca-schemas` PR #52, commit
-  `22fd70e24eaac91cd57472427d985d8afea0bc40`.
-- `nas_schema.descriptor.pb`: pinned mainline descriptor used for the separate
-  baseline run. It predates the PR #52 QoS Placement additions and is not a
-  substitute for the integration descriptor when assessing those rules.
+- `nas_schema.descriptor.pb`: the historical pinned baseline at ca-schemas
+  commit `f71a0991206a4e002bfc4fb02121ecb387aeb22d`. Keep this run to reproduce
+  the earlier R1 baseline result.
+- `nas_schema.main-base.descriptor.pb`: the exact `main` base of ca-schemas
+  PR #52, commit `73b5a7cba27c92217933cec87d414cf408812888`. This is the
+  correct pre-PR52 comparison point.
+- `nas_schema.placement-pr52.descriptor.pb`: ca-schemas PR #52 head,
+  commit `be93b0e826e3b5a890b65d1e3ef0a8af444ba605`. This is the current
+  Placement integration descriptor.
 
-CI publishes both descriptors with the standalone replay binary as
-`nas-replay-linux-amd64`. No Descriptor SHA-256 is used as a Codec runtime
-identity pin; the workflow artifact's ordinary file checksums are integrity
-metadata only.
+Run all three separately. The main-base versus PR52-head delta isolates the
+actual PR #52 schema changes; historical pinned-baseline versus main-base
+captures intervening mainline schema changes. No Descriptor SHA-256 is used as
+a Codec runtime identity pin; the workflow's ordinary file checksums are
+integrity metadata only.
 
 ## Run
 
