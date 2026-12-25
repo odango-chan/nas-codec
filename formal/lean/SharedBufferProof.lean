@@ -50,7 +50,7 @@ theorem byte_array_composed_segment_round_trip
     simp [encodeBigEndianOctets, encode_octets_length]
   have hround := decode_encode_big_endian_octets octetCount wire hfit
   simp [decodePlacedFieldsByteArray, encodePlacedFieldsByteArray,
-    wire, hlength, hround, hmap, List.map_map, Function.comp_def]
+    wire, hlength, hround, hmap]
 
 /--
 The field-list concatenation is exactly the sum of its higher fields, the
