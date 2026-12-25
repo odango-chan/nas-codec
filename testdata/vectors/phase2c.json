@@ -367,8 +367,8 @@
       "source": "ueransim",
       "source_path": "test/lib/nas/encode.cpp:64-72",
       "wire_hex": "7e004201015e01065e0107",
-      "expect": "reject",
-      "error": "DUPLICATE_IE"
+      "expect": "accept",
+      "message": "ca.protocol.nas.v1.RegistrationAccept"
     },
     {
       "id": "oxirush-service-level-authentication-command-device-id",

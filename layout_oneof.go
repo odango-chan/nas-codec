@@ -695,6 +695,37 @@ func (s *Schema) decodeOneofMessageMember(step LayoutStep, md protoreflect.Messa
 		}
 		return s.decodeOneofMessageSub(step, md, f, msg, d, ctx, rule, d.cursor, n)
 	}
+	// Resolve a contract-fixed child boundary before treating a terminal
+	// oneof variant as consuming the rest of its enclosing container. A
+	// terminal variant can still be followed by sibling elements in an outer
+	// repeated-element layout; "terminal" is local to this layout program.
+	if !step.SharesDiscriminatorOctet {
+		if rule == nil {
+			width, fixed := s.fixedMessageValueOctets(f.Desc.Message())
+			if fixed {
+				if d.cursor+width > d.limit {
+					return &Error{Code: ErrTruncated, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
+						Message: "fixed oneof message member exceeds the available octets"}
+				}
+				return s.decodeOneofMessageSub(step, md, f, msg, d, ctx, nil, d.cursor, width)
+			}
+		} else if !mayConsume {
+			member := dynamicpb.NewMessage(f.Desc.Message())
+			consumed, err := s.decodeLayout(rule, f.Desc.Message(), member, d.data[d.cursor:d.limit], ctx)
+			if err != nil {
+				return err
+			}
+			if err := validateValueOctets(f, consumed); err != nil {
+				return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()); e.MessageTy = string(md.FullName()) })
+			}
+			msg.Set(f.Desc, protoreflect.ValueOfMessage(member))
+			d.cursor += consumed
+			if d.cursor > d.maxEnd {
+				d.maxEnd = d.cursor
+			}
+			return nil
+		}
+	}
 	if terminal {
 		start := d.cursor
 		if step.SharesDiscriminatorOctet {
@@ -725,16 +756,8 @@ func (s *Schema) decodeOneofMessageMember(step LayoutStep, md protoreflect.Messa
 		}
 		return nil
 	}
-	width, fixed := s.fixedMessageValueOctets(f.Desc.Message())
-	if !fixed {
-		return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: "variable oneof message member has no length boundary"}
-	}
-	if d.cursor+width > d.limit {
-		return &Error{Code: ErrTruncated, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: "fixed oneof message member exceeds the available octets"}
-	}
-	return s.decodeOneofMessageSub(step, md, f, msg, d, ctx, nil, d.cursor, width)
+	return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
+		Message: "variable oneof message member has no length boundary"}
 }
 
 func (s *Schema) decodeOneofMessageSub(step LayoutStep, md protoreflect.MessageDescriptor, f *Field, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, rule *Rule, offset, n int) error {

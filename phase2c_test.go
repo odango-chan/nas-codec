@@ -125,8 +125,21 @@ func TestWireFixtureRepeatedIE(t *testing.T) {
 	}
 
 	duplicate := mustHex(t, "7d060281730103730104")
-	if _, err := schema.Decode(duplicate, DecodeOptions{}); !IsCode(err, ErrDuplicateIE) {
-		t.Errorf("duplicate non-repeatable IE error = %v, want DUPLICATE_IE", err)
+	duplicateDecoded, err := schema.Decode(duplicate, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("decode repeated non-repeatable IE: %v", err)
+	}
+	duplicateM := duplicateDecoded.Message.ProtoReflect()
+	duplicateSingle := duplicateM.Get(wireField(duplicateM, "single_ie")).Message()
+	if got := duplicateSingle.Get(duplicateSingle.Descriptor().Fields().ByName("value")).Uint(); got != 3 {
+		t.Fatalf("single_ie.value = %d, want first occurrence value 3", got)
+	}
+	canonical, err := schema.Encode(duplicateDecoded.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("encode after ignoring repeated non-repeatable IE: %v", err)
+	}
+	if want := mustHex(t, "7d060281730103"); !bytes.Equal(canonical, want) {
+		t.Fatalf("canonical encoding after duplicate = %x, want %x", canonical, want)
 	}
 }
 
@@ -169,12 +182,41 @@ func TestWireFixtureMalformedIE(t *testing.T) {
 	}{
 		{"truncated TLV value", "7d0602817201", ErrTruncated},
 		{"truncated TLV length", "7d06028172", ErrTruncated},
-		{"unknown IEI", "7d06028175", ErrUnknownIEI},
+		{"truncated unknown TLV-E length", "7d06028175", ErrTruncated},
+		{"unknown comprehension-required IEI", "7d0602810f", ErrUnknownIEI},
 		{"unknown message type", "7d060282", ErrUnknownMessageType},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := schema.Decode(mustHex(t, tc.wire), DecodeOptions{}); !IsCode(err, tc.code) {
 				t.Errorf("decode error = %v, want %s", err, tc.code)
+			}
+		})
+	}
+}
+
+func TestUnknownIEIFramingUses5GSRangeBoundaries(t *testing.T) {
+	schema := loadWireFixture(t)
+	cases := []struct {
+		name string
+		wire string
+	}{
+		{"type 4 IEI 0x6F uses one-octet length", "7d0602816f01aa720101"},
+		{"type 6 IEI 0x70 uses two-octet length", "7d060281700001aa720101"},
+		{"type 1/T IEI 0xFF is one octet", "7d060281ff720101"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			decoded, err := schema.Decode(mustHex(t, tc.wire), DecodeOptions{})
+			if err != nil {
+				t.Fatalf("decode unknown IEI followed by known IE: %v", err)
+			}
+			list := decoded.Message.ProtoReflect().Get(wireField(decoded.Message.ProtoReflect(), "repeated_ie")).List()
+			if list.Len() != 1 {
+				t.Fatalf("known repeated_ie count = %d, want 1", list.Len())
+			}
+			value := list.Get(0).Message()
+			if got := value.Get(value.Descriptor().Fields().ByName("value")).Uint(); got != 1 {
+				t.Fatalf("known repeated_ie value = %d, want 1", got)
 			}
 		})
 	}
