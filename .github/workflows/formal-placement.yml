@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -41,6 +41,7 @@ jobs:
           lake env lean LengthWidthProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ConditionPresenceProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ScopeResolutionProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceScopeProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageDispatchProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageReverseRoundTripProof.lean 2>&1 | tee -a proof-audit.log
@@ -232,6 +233,13 @@ jobs:
               "check_contiguous_accepts_sound",
               "check_contiguous_unique_owner",
               "check_contiguous_rejects_gap",
+              "resolve_instance_empty",
+              "resolve_instance_nearest",
+              "resolve_instance_fallback",
+              "resolve_instance_shadows_outer",
+              "resolve_instance_member",
+              "resolve_instance_type_matches",
+              "resolve_instance_not_sibling",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

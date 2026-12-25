@@ -4,4 +4,4 @@ open Lake DSL
 package placementProof
 
 lean_lib PlacementProof where
-  roots := #[`PlacementProof, `SharedBufferProof, `GoBitLoopProof, `GoByteMaskProof, `GoByteIndexProof, `GoUInt8BridgeProof, `GoByteUpdateProof, `GoByteLoopProof, `LengthBoundaryProof, `LengthMeasureProof, `LengthWidthProof, `ConditionPresenceProof, `ScopeResolutionProof, `MessageDispatchProof, `MessageRoundTripProof, `MessageReverseRoundTripProof, `ErrorBoundaryProof, `DispatchOffsetProof, `HeaderSelectorProof, `MessageRejectionProof, `PlacementValidationProof]
+  roots := #[`PlacementProof, `SharedBufferProof, `GoBitLoopProof, `GoByteMaskProof, `GoByteIndexProof, `GoUInt8BridgeProof, `GoByteUpdateProof, `GoByteLoopProof, `LengthBoundaryProof, `LengthMeasureProof, `LengthWidthProof, `ConditionPresenceProof, `ScopeResolutionProof, `InstanceScopeProof, `MessageDispatchProof, `MessageRoundTripProof, `MessageReverseRoundTripProof, `ErrorBoundaryProof, `DispatchOffsetProof, `HeaderSelectorProof, `MessageRejectionProof, `PlacementValidationProof]
