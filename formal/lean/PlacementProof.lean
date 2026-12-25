@@ -267,6 +267,67 @@ theorem encode_decode_big_endian_octets
   simpa [encodeBigEndianOctets, decodeBigEndianOctets,
     List.reverse_reverse] using congrArg List.reverse h
 
+/-- Number of octets needed to hold a field of the requested bit width. -/
+def bitFieldOctetCount (width : Nat) : Nat :=
+  (width + 7) / 8
+
+/-- Low-order zero padding needed to align a field to the final octet boundary. -/
+def bitFieldPadding (width : Nat) : Nat :=
+  bitFieldOctetCount width * 8 - width
+
+/--
+Encode a field exactly as the Go writeBitsAt primitive does when the field
+starts at bit offset zero: field bits are most-significant-bit first and any
+unused low bits in the final octet remain zero.
+-/
+def encodeMSBFieldOctets (width value : Nat) : List Nat :=
+  encodeBigEndianOctets (bitFieldOctetCount width)
+    (value * 2 ^ bitFieldPadding width)
+
+/-- Read the first width MSB-first bits from an octet sequence. -/
+def decodeMSBFieldOctets (width : Nat) (octets : List Nat) : Option Nat :=
+  if octets.length = bitFieldOctetCount width then
+    some (decodeBigEndianOctets octets / 2 ^ bitFieldPadding width)
+  else
+    none
+
+/--
+The MSB-first byte representation round-trips every value that fits the
+declared bit width, including widths that are not multiples of eight.
+-/
+theorem decode_encode_msb_field_octets
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    decodeMSBFieldOctets width (encodeMSBFieldOctets width value) =
+      some value := by
+  let count := bitFieldOctetCount width
+  let padding := bitFieldPadding width
+  have hpad : width + padding = 8 * count := by
+    dsimp [padding, count, bitFieldPadding, bitFieldOctetCount]
+    omega
+  have hpower :
+      2 ^ width * 2 ^ padding = 256 ^ count := by
+    calc
+      2 ^ width * 2 ^ padding = 2 ^ (width + padding) := by
+        rw [Nat.pow_add]
+      _ = 2 ^ (8 * count) := by rw [hpad]
+      _ = (2 ^ 8) ^ count := by rw [Nat.pow_mul]
+      _ = 256 ^ count := by norm_num
+  have hscaled : value * 2 ^ padding < 256 ^ count := by
+    calc
+      value * 2 ^ padding < 2 ^ width * 2 ^ padding :=
+        Nat.mul_lt_mul_of_pos_right hvalue (Nat.pow_pos (by decide) _)
+      _ = 256 ^ count := hpower
+  have hround := decode_encode_big_endian_octets count
+    (value * 2 ^ padding) hscaled
+  have hlength :
+      (encodeMSBFieldOctets width value).length = count := by
+    simp [encodeMSBFieldOctets, encodeBigEndianOctets, count,
+      bitFieldOctetCount, encode_octets_length]
+  have hdivide : value * 2 ^ padding / 2 ^ padding = value :=
+    Nat.mul_div_cancel_right value (Nat.pow_pos (by decide) _)
+  simp [decodeMSBFieldOctets, encodeMSBFieldOctets, count, padding,
+    hlength, hround, hdivide]
+
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
   ByteArray.mk #[UInt8.ofNat wire.val]
