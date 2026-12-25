@@ -165,7 +165,38 @@ theorem decode_encode_at_offset
   rw [hdiv, Nat.mod_eq_of_lt hvalue]
 
 /--
-A higher field whose start is at or beyond the end of the selected field
+Adding any multiple of the selected field's modulus at the same bit offset
+does not change the selected field's decoded value. This abstracts the
+contribution of one or more fields placed entirely above the selected field.
+-/
+theorem decode_at_offset_ignores_width_multiple
+    (offset width value multiple : Nat)
+    (hvalue : value < 2 ^ width) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value +
+        encodeAtOffset offset (multiple * 2 ^ width)) = value := by
+  unfold decodeAtOffset encodeAtOffset
+  have hscale : 0 < 2 ^ offset := Nat.pow_pos (by decide : 0 < 2)
+  have hfactor :
+      value * 2 ^ offset + (multiple * 2 ^ width) * 2 ^ offset =
+        2 ^ offset * (value + multiple * 2 ^ width) := by
+    calc
+      value * 2 ^ offset + (multiple * 2 ^ width) * 2 ^ offset =
+          (value + multiple * 2 ^ width) * 2 ^ offset := by
+            rw [← Nat.add_mul]
+      _ = 2 ^ offset * (value + multiple * 2 ^ width) := by
+            rw [Nat.mul_comm]
+  rw [hfactor]
+  rw [Nat.mul_div_cancel_left (value + multiple * 2 ^ width) hscale]
+  rw [Nat.add_mod]
+  have hmultiple : 2 ^ width ∣ multiple * 2 ^ width := by
+    exact ⟨multiple, by rw [Nat.mul_comm]⟩
+  have hmod : multiple * 2 ^ width % 2 ^ width = 0 :=
+    Nat.mod_eq_zero_of_dvd hmultiple
+  simp [hmod, Nat.mod_eq_of_lt hvalue]
+
+/--
+A higher field whose start is exactly at the end of the selected field
 does not change the selected field's decoded value. This is the first
 compositional non-interference lemma for disjoint adjacent placements.
 -/
@@ -198,6 +229,7 @@ theorem decode_at_offset_ignores_higher_field
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
+#print axioms decode_at_offset_ignores_width_multiple
 #print axioms decode_at_offset_ignores_higher_field
 #print axioms checked_field_encode_accepts_valid
 #print axioms checked_field_encode_rejects_invalid
