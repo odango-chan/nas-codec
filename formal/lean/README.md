@@ -6,6 +6,7 @@ This isolated Lean 4 experiment does not change the Go codec, Descriptor contrac
 
 - **Unique bit ownership:** coverage plus pairwise disjointness gives exactly one owner for each in-range bit.
 - **Bounded field round trip:** an in-range field value is recovered from its finite-width representation.
+- **Generic offset field:** for arbitrary natural-number bit offset and width, a field placed at that offset is recovered exactly when its value fits the declared width.
 - **Checked field encoding:** for arbitrary natural-number width and value, in-range values are accepted, out-of-range values are rejected, and accepted values decode to the original value. This explicitly models overflow rejection rather than silent modulo truncation.
 - **Concrete 8-bit segment:** the 3|2|3 layout round-trips in both directions, fits in one octet, and is injective over its valid field domain.
 - **ByteArray boundary:** a bounded octet is converted to a Lean `ByteArray` and decoded back exactly; empty input is rejected.
