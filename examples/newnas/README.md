@@ -32,7 +32,7 @@ explicitly not described as:
 
 - the complete generation-6 registry (it has 8 of 496 rules);
 - a new formal registry generation;
-- the formal CA v5 registry (the CA-wide v5 registry does not contain these
+- the formal CA v8 registry (the CA-wide v8 registry does not contain these
   eight NewNAS rules).
 
 The engine supports registry generation 8 only. It therefore rejects this
