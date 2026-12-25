@@ -594,7 +594,8 @@ theorem packed_layout_values_unique
               [] [] leftRest rightRest
               field.offset field.width field.value other.value
               hvalue hotherValue' htailPacked hotherPacked'
-              (by simp [FieldsAbove]) (by simp [FieldsAbove]) hwire'
+              (by simp [FieldsAbove]) (by simp [FieldsAbove])
+              (by simpa [encodePlacedFields] using hwire')
           have hwire'' :
               field.value * 2 ^ field.offset +
                   encodePlacedFields leftRest =
