@@ -209,7 +209,7 @@ def main():
     ap.add_argument("--baseline-ref", required=True)
     ap.add_argument("--new-repo", required=True)
     ap.add_argument("--new-ref", default="HEAD")
-    ap.add_argument("--baseline-driver", default=str(HERE / "driver" / "baseline.go"))
+    ap.add_argument("--baseline-driver", default=str(HERE / "driver" / "legacy" / "baseline.go"))
     ap.add_argument("--new-driver", default=str(HERE / "driver" / "main.go"))
     ap.add_argument("--include-new-code-old-descriptor", action="store_true")
     ap.add_argument("--out", required=True)
