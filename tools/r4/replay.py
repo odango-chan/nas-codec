@@ -37,6 +37,10 @@ def status_counts(rows: list[dict]) -> dict[str, int]:
     return dict(sorted(collections.Counter(row["status"] for row in rows).items()))
 
 
+def attribution_counts(rows: list[dict]) -> dict[str, int]:
+    return dict(sorted(collections.Counter(row["attribution"] for row in rows).items()))
+
+
 def jsonl_write(path: Path, rows: list[dict]) -> None:
     with path.open("w", encoding="utf-8") as stream:
         for row in rows:
@@ -72,6 +76,19 @@ def run_cases(driver: Path, descriptor: Path, cases: list[dict]) -> list[dict]:
 
 def mapped_result(sample: dict, row_number: int, result: dict) -> dict:
     error = result.get("decode_error") or result.get("encode_error") or {}
+    semantic_error = result.get("semantic_round_trip_error") or {}
+    byte_equal = result.get("round_trip_equal", False)
+    semantic_equal = result.get("semantic_round_trip_equal", False)
+    if error:
+        attribution = "UNCLASSIFIED_NEEDS_REVIEW"
+    elif byte_equal:
+        attribution = "BYTE_EQUAL"
+    elif semantic_error:
+        attribution = "SEMANTIC_REDECODE_ERROR"
+    elif semantic_equal:
+        attribution = "BYTE_DIFFERENT_SEMANTIC_EQUAL"
+    else:
+        attribution = "SEMANTIC_ROUND_TRIP_MISMATCH"
     return {
         "row": row_number,
         "source": sample.get("source", ""),
@@ -91,10 +108,11 @@ def mapped_result(sample: dict, row_number: int, result: dict) -> dict:
         "message_type": error.get("message_type", ""),
         "error_text": error.get("text", ""),
         "encode_hex": result.get("encode_hex", ""),
-        "round_trip_equal": result.get("round_trip_equal", False),
-        "attribution": "UNCLASSIFIED_NEEDS_REVIEW" if error else (
-            "BYTE_EQUAL" if result.get("round_trip_equal") else "BYTE_DIFFERENT"
-        ),
+        "round_trip_equal": byte_equal,
+        "semantic_round_trip_equal": semantic_equal,
+        "semantic_round_trip_error_code": semantic_error.get("code", ""),
+        "semantic_round_trip_error_text": semantic_error.get("text", ""),
+        "attribution": attribution,
     }
 
 
@@ -197,6 +215,14 @@ def main() -> int:
             "candidate_unique_283": status_counts(candidate_mapped),
             "CHECK_unique_16": status_counts([r for r in unique_mapped if r["review"] == "CHECK"]),
         },
+        "attribution_counts": {
+            "raw_408": attribution_counts(raw_mapped),
+            "candidate_raw_391": attribution_counts([r for r in raw_mapped if r["review"] != "CHECK"]),
+            "CHECK_raw_17": attribution_counts([r for r in raw_mapped if r["review"] == "CHECK"]),
+            "unique_299": attribution_counts(unique_mapped),
+            "candidate_unique_283": attribution_counts(candidate_mapped),
+            "CHECK_unique_16": attribution_counts([r for r in unique_mapped if r["review"] == "CHECK"]),
+        },
         "context_trials": {"status": "NOT_RUN", "reason": "no contexts.csv supplied"},
         "limitations": [
             "Empty-context results are not the 848-row historical context-trial results.",
@@ -245,6 +271,11 @@ def main() -> int:
                 "all_848": status_counts(context_mapped),
                 "empty_408": status_counts([r for r in context_mapped if r["mode"] == "empty"]),
                 "candidate_440": status_counts([r for r in context_mapped if r["mode"] == "candidate"]),
+            },
+            "attribution_counts": {
+                "all_848": attribution_counts(context_mapped),
+                "empty_408": attribution_counts([r for r in context_mapped if r["mode"] == "empty"]),
+                "candidate_440": attribution_counts([r for r in context_mapped if r["mode"] == "candidate"]),
             },
             "interpretation": "historical context candidates are diagnostic only, not real procedure-state evidence",
         }
