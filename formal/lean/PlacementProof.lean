@@ -196,14 +196,7 @@ theorem encode_decode_octets
       have hdiv :
           (octet + 256 * decodeOctets rest) / 256 =
             decodeOctets rest := by
-        apply Nat.div_eq_of_lt_le
-        · calc
-            decodeOctets rest * 256 =
-                256 * decodeOctets rest := by omega
-            _ ≤ octet + 256 * decodeOctets rest := by omega
-        · calc
-            octet + 256 * decodeOctets rest <
-                (decodeOctets rest + 1) * 256 := by omega
+        apply Nat.div_eq_of_lt_le <;> omega
       simp only [List.length_cons, decodeOctets, encodeOctets]
       rw [hmod, hdiv, htail]
 
