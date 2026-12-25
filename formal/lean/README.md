@@ -19,7 +19,7 @@ This isolated Lean 4 experiment does not change the Go codec, Descriptor contrac
 - **Checked field encoding:** for arbitrary natural-number width and value, in-range values are accepted, out-of-range values are rejected, and accepted values decode to the original value. This explicitly models overflow rejection rather than silent modulo truncation.
 - **Concrete 8-bit segment:** the 3|2|3 layout round-trips in both directions, fits in one octet, and is injective over its valid field domain.
 - **Generic little-endian integer model:** fixed-width octet-list encode/decode round trips in both directions, plus a Lean `ByteArray` bridge. This is an arithmetic representation lemma, not a claim about the Go wire primitive.
-- **Go-aligned MSB-first octet model:** added big-endian fixed-width encode/decode round trips in both directions. This matches the byte order of the Go `readBitsAt` / `writeBitsAt` primitive for octet-aligned fields. An additional arbitrary-width field model now pads unused low bits in the final octet and proves round-trip recovery for widths not divisible by eight. The same model is bridged to Lean `ByteArray`, with an explicit `UInt8` conversion round trip. The descriptor coordinate transform `(octet - 1) * 8 + (8 - msb)` is now defined and bounded to its declared octet. A fixed-size MSB-first segment field round trip is also proved for arbitrary bit offsets, provided the field fits the segment. Composition of multiple adjacent/disjoint fields remains to be proved.
+- **Go-aligned MSB-first octet model:** added big-endian fixed-width encode/decode round trips in both directions. This matches the byte order of the Go `readBitsAt` / `writeBitsAt` primitive for octet-aligned fields. An additional arbitrary-width field model now pads unused low bits in the final octet and proves round-trip recovery for widths not divisible by eight. The same model is bridged to Lean `ByteArray`, with an explicit `UInt8` conversion round trip. The descriptor coordinate transform `(octet - 1) * 8 + (8 - msb)` is now defined and bounded to its declared octet. A fixed-size MSB-first segment field round trip is also proved for arbitrary bit offsets, provided the field fits the segment. Both this arbitrary-offset theorem and its exact descriptor `(octet, msb)` application are bridged to Lean `ByteArray`. Composition of multiple adjacent/disjoint fields remains to be proved.
 - **ByteArray boundary:** a bounded octet is converted to a Lean `ByteArray` and decoded back exactly; empty input is rejected.
 
 CI builds the explicit Lean target, prints axiom dependencies for every listed theorem, and fails if any audited theorem is missing or sorryAx appears.
@@ -37,9 +37,9 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 
 ## Next proof obligations
 
-1. Bridge the arbitrary-offset MSB-first model to Lean `ByteArray` in both directions.
-2. Prove composition of multiple adjacent/disjoint fields in a shared segment buffer.
-3. Refine the Go `readBitsAt` / `writeBitsAt` implementation to the Lean model.
+1. Prove composition of multiple adjacent/disjoint fields in a shared segment buffer, including preservation of neighboring fields.
+2. Connect the shared-buffer composition theorem to the Go `writeBitsAt` / `readBitsAt` loops.
+3. Extend the refinement from one fixed segment to the sequential Element Layout and all 24 Placement segments.
 3. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
 4. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
 5. Establish a refinement relation to Go implementation before claiming implementation-level correctness.
