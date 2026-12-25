@@ -116,6 +116,28 @@ theorem checked_field_round_trip
     (encodeFieldChecked width value).map Fin.val = some value := by
   simp [encodeFieldChecked, hvalue]
 
+
+/-- Convert one bounded octet into an actual Lean ByteArray value. -/
+def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
+  ByteArray.mk #[UInt8.ofNat wire.val]
+
+/-- Decode exactly one byte; byte arrays of other lengths are rejected. -/
+def decodeOctetByteArray (bytes : ByteArray) : Option (Fin 256) :=
+  if h : bytes.size = 1 then
+    some (Fin.ofNat (bytes.get! 0).toNat)
+  else
+    none
+
+/-- A one-octet ByteArray round trip preserves every 8-bit value. -/
+theorem byte_array_octet_round_trip (wire : Fin 256) :
+    decodeOctetByteArray (encodeOctetByteArray wire) = some wire := by
+  simp [decodeOctetByteArray, encodeOctetByteArray, Fin.ofNat, Nat.mod_eq_of_lt wire.isLt]
+
+/-- ByteArray decoding rejects empty input. -/
+theorem byte_array_rejects_empty :
+    decodeOctetByteArray ByteArray.empty = none := by
+  simp [decodeOctetByteArray]
+
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms checked_field_encode_accepts_valid
@@ -164,5 +186,7 @@ theorem segment_3_2_3_decode_encode
 #print axioms segment_3_2_3_injective
 #print axioms segment_3_2_3_decode_bounds
 #print axioms segment_3_2_3_decode_encode
+#print axioms byte_array_octet_round_trip
+#print axioms byte_array_rejects_empty
 
 end PlacementProof
