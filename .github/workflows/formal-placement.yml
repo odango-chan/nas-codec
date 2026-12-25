@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -40,6 +40,7 @@ jobs:
           lake env lean LengthMeasureProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthWidthProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ConditionPresenceProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ScopeResolutionProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -167,6 +168,17 @@ jobs:
               "check_presence_necessary_only_present_iff",
               "check_presence_sufficient_only_true_iff",
               "check_presence_sufficient_only_false_optional",
+              "lookup_scope_missing",
+              "lookup_scope_unique",
+              "lookup_scope_ambiguous",
+              "resolve_nearest_empty",
+              "resolve_nearest_first_found",
+              "resolve_nearest_first_ambiguous",
+              "resolve_nearest_first_missing",
+              "resolve_nearest_shadows_outer",
+              "resolve_nearest_outer_fallback",
+              "resolve_nearest_ambiguous_blocks_outer",
+              "resolve_nearest_missing_of_all_missing",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
