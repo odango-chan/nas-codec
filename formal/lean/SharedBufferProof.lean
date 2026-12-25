@@ -97,12 +97,7 @@ theorem byte_array_composed_field_round_trip
   have _hfieldFits := hfieldFits
   unfold decodePlacedFieldByteArray
   rw [hbuffer]
-  simpa [hcompose] using congrArg (fun decoded => some (decodeAtOffset offset width decoded))
-    (show encodePlacedFields
-        (higher ++ ({ offset := offset, width := width, value := value } :: lower)) =
-        encodePlacedFields higher + encodeAtOffset offset value +
-          encodePlacedFields lower by exact hcompose) |>.trans (by
-            simp [hextract])
+  simp [hcompose, hextract]
 
 /--
 Translate a one-based (octet, MSB) descriptor coordinate into the
@@ -118,7 +113,6 @@ whenever the declared field ends within the segment.
 -/
 theorem descriptor_lsb_offset_fits
     (octetCount octet msb width : Nat)
-    (hoctet : 1 ≤ octet) (hmsb : 1 ≤ msb) (hmsb8 : msb ≤ 8)
     (hfit : descriptorBitOffset octet msb + width ≤ octetCount * 8) :
     descriptorLsbOffset octetCount octet msb width + width ≤
       octetCount * 8 := by
