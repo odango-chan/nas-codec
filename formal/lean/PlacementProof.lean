@@ -615,6 +615,7 @@ theorem packed_layout_values_unique
 #print axioms fields_above_are_boundary_multiple
 #print axioms decode_field_from_packed_sides
 #print axioms selected_field_value_unique_of_equal_wire
+#print axioms packed_layout_values_unique
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
