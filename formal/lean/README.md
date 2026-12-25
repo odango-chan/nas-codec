@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E, 4-B, 5-B, 6-B/6-C/6-D)
+# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E/3-F, 4-B, 5-B, 6-B/6-C/6-D)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -251,6 +251,25 @@ Phase 3-E adds `LengthCountProof.lean`:
 This is abstract arithmetic for a count derivation. It does not prove the
 actual Runtime length derivation/count parser, malformed-length policy,
 variable element widths, conditional blocks or Go source refinement.
+
+## Phase 3-F — sequential placement composition
+
+Phase 3-F adds `PlacementCompositionProof.lean`:
+
+- `shiftFields` shifts every field of a layout by a fixed bit offset;
+  `FieldsWithin` states that a layout's fields lie inside its segment length.
+- `shift_fields_pairwiseDisjoint` preserves pairwise disjointness under a
+  uniform offset.
+- `covers_append_shift` composes coverage of two consecutive segments into
+  coverage of the concatenated layout.
+- `pairwise_disjoint_append_shift` composes disjointness across the two
+  segments, provided the left layout stays within its length.
+- `composed_layout_unique_owner` composes the two results into unique bit
+  ownership for the combined segment via `segment_has_unique_owner`.
+
+This is fixed-width sequential segment composition. It does not prove the R1
+Element Layout interpreter, variable/conditional/repeated/nested blocks, all
+24 Placement segments or Go source refinement.
 
 ## Phase 4-A — Condition presence, branch and unknown handling (F04)
 
@@ -528,6 +547,9 @@ Go source refinement.
 - Phase 3-E proves arithmetic soundness of a count derived from total/header/
   element bit widths, including remainder < element width; it is not the
   Runtime length derivation or a malformed-length policy.
+- Phase 3-F proves fixed-width sequential segment coverage/disjointness
+  composition and unique ownership; it is not the R1 Element Layout
+  interpreter or variable/conditional/repeated/nested blocks.
 - Phase 4-A models condition AST presence/unknown truth tables and the three
   presence relations, but not the real descriptor evaluator, reference/scope
   resolution, readiness classification, Decode/Encode evaluator equivalence or
@@ -582,7 +604,7 @@ Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -601,12 +623,13 @@ lake env lean DispatchOffsetProof.lean
 lake env lean HeaderSelectorProof.lean
 lake env lean MessageRejectionProof.lean
 lake env lean PlacementValidationProof.lean
+lake env lean PlacementCompositionProof.lean
 lake env lean RegistryValidationProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/4-B/5-B/6-B/6-C/6-D) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/3-F/4-B/5-B/6-B/6-C/6-D) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -620,7 +643,8 @@ lake env lean RegistryValidationProof.lean
    invalid-input rejection, contiguous-layout validator soundness, and
    dynamic instance-stack resolution, fail-closed error propagation, and
    registry well-formedness/unambiguous dispatch, and conditional branch
-   selection/unknown-guard handling, and length-derived count arithmetic.
+   selection/unknown-guard handling, length-derived count arithmetic, and
+   sequential placement composition.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
@@ -641,8 +665,9 @@ lake env lean RegistryValidationProof.lean
 7. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
-8. Complete F03: connect the contiguous validator soundness result to the
-   actual Placement compiler, variable/conditional fields and all 24 segments.
+8. Complete F03: connect the contiguous validator soundness and sequential
+   composition results to the actual Placement compiler, variable/conditional
+   fields and all 24 segments.
 9. Model sequential Element Layout steps (length-delimited, repeated, nested,
    oneof, conditional blocks) and prove compositional round trips.
 10. Extend the verified model across all 24 Placement segments and then to the
