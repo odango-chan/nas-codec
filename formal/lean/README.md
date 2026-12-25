@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 2-E
+# Formal Placement proof experiment — Phase 0 through Phase 3-A
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -125,10 +125,43 @@ refinement of Go `[]byte` memory operations. Go `int` overflow, negative
 offsets, slice bounds checks, error returns, and caller width limits remain
 outside this proof.
 
+## Phase 3-A — Length-prefix decoding and consumption boundaries (F02)
+
+Phase 3-A adds `LengthBoundaryProof.lean` and starts the F02 length/boundary
+model:
+
+- `decode_octets_lt` and `decode_big_endian_octets_lt`: a valid octet list
+  decodes below `256 ^ length`.
+- `readLengthAt` reads a big-endian length prefix at a cursor and returns
+  `(value, cursorAfter)`. `read_length_at_value_lt` proves the value fits the
+  byte width; `read_length_at_truncated` proves an insufficient prefix returns
+  `none`; `read_length_at_encoded` proves a prefix produced by
+  `encodeBigEndianOctets` reads back exactly for an in-range value.
+- `followingOctetsEnd` models the exclusive "following octets" boundary.
+  `following_octets_end_sound` proves a successful check returns
+  `cursorAfter + declared`, stays within the limit, and consumes exactly
+  `declared`; `following_octets_end_rejects` proves an over-limit boundary is
+  rejected.
+- `inclusiveOctetsEnd` models a length that includes its own width.
+  `inclusive_octets_end_sound` proves the exact end, `width ≤ declared`, the
+  limit bound, and payload length `declared - width`;
+  `inclusive_octets_end_rejects_short` / `..._beyond` prove short and
+  over-limit cases are rejected.
+- `read_length_at_encoded_following_boundary` and
+  `read_length_at_encoded_inclusive_boundary` compose prefix decoding with the
+  corresponding boundary checks.
+
+The read function is width-generic in this model; Go's caller restriction to
+one/two octets is an explicit precondition still to be connected. This phase
+does not model `LENGTH_WIDTH` case selection, length derivations, counts,
+named-field lengths, constant-length measures, conditional/overlapping
+boundaries, or Go integer/source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
-- The formal model still does not cover variable-length fields, conditional presence, sequential Element Layout execution, compiler acceptance, or all 24 Placement segments.
+- Phase 3-A proves length-prefix decoding and following/inclusive boundary arithmetic for the abstract model, but not length-width selection, derivations, counts, named-field/constant measures, or conditional/overlapping boundaries.
+- The formal model still does not cover full variable-length fields, conditional presence, sequential Element Layout execution, compiler acceptance, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
 
@@ -137,23 +170,28 @@ outside this proof.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof
 lake env lean GoByteLoopProof.lean
+lake env lean LengthBoundaryProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–2-E) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–3-A) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
-   byte-list write/read loop composition are kernel-checked.
-2. Prove the actual Go source refinement: `[]byte` memory updates, `int`
+   byte-list write/read loop composition, length-prefix decoding and
+   following/inclusive boundary arithmetic are kernel-checked.
+2. Complete F02: model `LENGTH_WIDTH` selection, length derivations, counts,
+   named-field and constant-length measures, conditional/overlapping
+   boundaries, and Go's one/two-octet width restriction.
+3. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
-3. Prove layout compiler acceptance implies coverage, disjointness, width, and
+4. Prove layout compiler acceptance implies coverage, disjointness, width, and
    bounds conditions.
-4. Model sequential Element Layout steps (length-delimited, repeated, nested,
+5. Model sequential Element Layout steps (length-delimited, repeated, nested,
    oneof, conditional blocks) and prove compositional round trips.
-5. Extend the verified model across all 24 Placement segments and then to the
+6. Extend the verified model across all 24 Placement segments and then to the
    complete Codec pipeline, including termination and exhaustive invalid-input
    rejection.
