@@ -4,4 +4,4 @@ open Lake DSL
 package placementProof
 
 lean_lib PlacementProof where
-  roots := #[`PlacementProof]
+  roots := #[`PlacementProof, `SharedBufferProof]

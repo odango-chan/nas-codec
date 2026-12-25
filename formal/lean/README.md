@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0
+# Formal Placement proof experiment — Phase 0 / Phase 1
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -24,10 +24,23 @@ This isolated Lean 4 experiment does not change the Go codec, Descriptor contrac
 
 CI builds the explicit Lean target, prints axiom dependencies for every listed theorem, and fails if any audited theorem is missing or sorryAx appears.
 
+## Phase 1 — shared-buffer composition
+
+Phase 1 adds `SharedBufferProof.lean` and proves the bridge from the generic packed-field composition model to a concrete fixed-size Lean `ByteArray`:
+
+- A finite list of placed fields is serialized into one shared, fixed-size MSB-first octet buffer.
+- The ByteArray / UInt8 conversion preserves the complete packed segment integer.
+- A selected field can be recovered while arbitrary finite higher and lower field contributions coexist in that same buffer, provided the packed-layout, disjointness and segment-bound premises hold.
+- The proof keeps the coordinate conventions explicit: `PlacedField.offset` is an LSB-relative integer offset; descriptor `(octet, msb)` coordinates are translated to it with `descriptorLsbOffset`.
+
+This closes the mathematical ByteArray composition gap for the abstract packed-field model. It does **not** yet prove that Go's in-place `writeBitsAt` loop preserves neighboring fields, nor that the Go `readBitsAt` loop refines the Lean decoder.
+
+CI builds both Lean modules and checks the axiom audit for the Phase 0 and Phase 1 theorem sets. `sorryAx` remains forbidden.
+
 ## Important limitations
 
-- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. The new big-endian model matches this primitive for octet-aligned fields; it does not yet prove the arbitrary-width case or the descriptor coordinate transform `bitOffset(octet, msb) = (octet - 1) * 8 + (8 - msb)`.
-- The general packed-field theorem covers fixed ordered layouts with arbitrary gaps, but does not yet model variable-length fields, conditional-presence, sequential Element Layout execution, or all 24 Placement segments.
+- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. The Lean model proves arbitrary-width field extraction, descriptor coordinate conversion, and abstract multi-field ByteArray composition; the source-level refinement to the concrete Go loops remains open.
+- The formal model still does not cover variable-length fields, conditional presence, sequential Element Layout execution, compiler acceptance, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
 
@@ -37,9 +50,8 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 
 ## Next proof obligations
 
-1. Prove composition of multiple adjacent/disjoint fields in a shared segment buffer, including preservation of neighboring fields.
-2. Connect the shared-buffer composition theorem to the Go `writeBitsAt` / `readBitsAt` loops.
-3. Extend the refinement from one fixed segment to the sequential Element Layout and all 24 Placement segments.
+1. **Phase 1 complete:** prove abstract multi-field composition through one shared fixed-size ByteArray, including selected-field recovery.
+2. Prove the in-place Go `writeBitsAt` / `readBitsAt` loops refine the shared-buffer semantics, including neighboring-field preservation.
 3. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
 4. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
-5. Establish a refinement relation to Go implementation before claiming implementation-level correctness.
+5. Extend the verified model across all 24 Placement segments and then to the complete Codec pipeline.
