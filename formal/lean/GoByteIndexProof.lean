@@ -59,7 +59,7 @@ theorem get_stream_bit_append_singleton
   induction xs with
   | nil => rfl
   | cons head tail ih =>
-      simp [getStreamBit]
+      exact ih
 
 /-- Indexing a mapped finite range returns the mapped value at that index. -/
 theorem get_stream_bit_map_range
