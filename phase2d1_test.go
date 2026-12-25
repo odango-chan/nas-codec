@@ -503,13 +503,10 @@ func TestPhase2D1MessageInstanceCandidates(t *testing.T) {
 	schema := loadPhase2D1Fixture(t)
 	scopeTarget := "nascodec.test.p2d1.v1.ScopeTarget"
 
-	newCtx := func(parent, child protoreflect.Message) *evalContext {
+	newCtx := func(scopes ...protoreflect.Message) *evalContext {
 		ctx := &evalContext{schema: schema, direction: directionMSToNetwork, context: p2d1UplinkContext(false)}
-		if parent != nil {
-			ctx.pushScope(parent)
-		}
-		if child != nil {
-			ctx.pushScope(child)
+		for _, scope := range scopes {
+			ctx.pushScope(scope)
 		}
 		return ctx
 	}
@@ -558,18 +555,38 @@ func TestPhase2D1MessageInstanceCandidates(t *testing.T) {
 		}
 	})
 
-	t.Run("ancestor and direct child instances are ambiguous together", func(t *testing.T) {
+	t.Run("current type resolves to the current instance, not its same-type sibling", func(t *testing.T) {
 		root := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1SetScopeTarget(t, schema, root, "scope_target", 1)
 		p2d1SetScopeTarget(t, schema, root, "scope_target_sibling", 1)
 		active := subMessageField(root, "scope_target")
 		ctx := newCtx(root, active)
-		_, _, _, err := schema.resolveMessageInstance(scopeTarget, active, ctx)
-		if !IsCode(err, ErrUnsupportedRule) {
-			t.Fatalf("resolve ancestor plus direct child = %v, want ErrUnsupportedRule", err)
+		got, present, reachable, err := schema.resolveMessageInstance(scopeTarget, active, ctx)
+		if err != nil {
+			t.Fatalf("resolve current instance: %v", err)
 		}
-		if !strings.Contains(err.Error(), "2 distinct active instances") {
-			t.Errorf("ambiguous ancestor/child error does not report the deduplicated count: %v", err)
+		if !present || !reachable || !sameInstance(got, active) {
+			t.Fatalf("resolve current = (present=%v, reachable=%v, same=%v), want the current instance", present, reachable, sameInstance(got, active))
+		}
+	})
+
+	t.Run("nested probe resolves nearest enclosing instance instead of an outer sibling", func(t *testing.T) {
+		root := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
+		active := p2d1SetScopeTarget(t, schema, root, "scope_target", 1)
+		p2d1SetScopeTarget(t, schema, root, "scope_target_sibling", 2)
+		p2d1AddScopeTargetProbe(t, schema, active, 1, 0)
+		probes := repeatedField(active, "probes")
+		if probes.Len() != 1 {
+			t.Fatalf("nested probe count = %d, want 1", probes.Len())
+		}
+		probe := probes.Get(0).Message()
+		ctx := newCtx(root, active, probe)
+		got, present, reachable, err := schema.resolveMessageInstance(scopeTarget, probe, ctx)
+		if err != nil {
+			t.Fatalf("resolve nearest enclosing instance: %v", err)
+		}
+		if !present || !reachable || !sameInstance(got, active) {
+			t.Fatalf("resolve nearest enclosing = (present=%v, reachable=%v, same=%v), want the active ancestor", present, reachable, sameInstance(got, active))
 		}
 	})
 
@@ -584,6 +601,19 @@ func TestPhase2D1MessageInstanceCandidates(t *testing.T) {
 		}
 		if !present || !reachable || !sameInstance(got, active) {
 			t.Fatalf("resolve same instance twice = (present=%v, reachable=%v, same=%v), want that single instance", present, reachable, sameInstance(got, active))
+		}
+	})
+
+	t.Run("multiple present list elements in one scope remain ambiguous", func(t *testing.T) {
+		root := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
+		p2d1AppendTargets(t, schema, root, "required_repeated", 1, 2)
+		ctx := newCtx(root)
+		_, _, _, err := schema.resolveMessageInstance("nascodec.test.p2d1.v1.TargetIE", root, ctx)
+		if !IsCode(err, ErrUnsupportedRule) {
+			t.Fatalf("resolve repeated child instances = %v, want ErrUnsupportedRule", err)
+		}
+		if !strings.Contains(err.Error(), "2 distinct active instances") {
+			t.Errorf("ambiguous repeated-child error does not report the candidate count: %v", err)
 		}
 	})
 
@@ -654,29 +684,44 @@ func TestPhase2D1MessageInstanceDecodeEncodeSymmetry(t *testing.T) {
 		}
 	})
 
-	t.Run("two distinct child instances fail closed in both directions", func(t *testing.T) {
+	t.Run("two distinct direct children remain ambiguous in both directions", func(t *testing.T) {
 		msg := newRoot(t)
 		p2d1SetScopeTarget(t, schema, msg, "scope_target", 1)
 		p2d1SetScopeTarget(t, schema, msg, "scope_target_sibling", 1)
 		p2d1SetScopeProbe(t, schema, msg, "scope_probe", 1, 0)
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
+		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) || !strings.Contains(err.Error(), "ambiguous") {
 			t.Fatalf("encode two child instances = %v, want ErrUnsupportedRule", err)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a146010151010152010153020100"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
+		if _, err := schema.Decode(mustHex(t, "7b0000a146010151010152010153020100"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) || !strings.Contains(err.Error(), "ambiguous") {
 			t.Fatalf("decode two child instances = %v, want ErrUnsupportedRule", err)
 		}
 	})
 
-	t.Run("ancestor and direct child instances fail closed together in both directions", func(t *testing.T) {
+	t.Run("near parent resolves instead of a same-type sibling under an ancestor", func(t *testing.T) {
 		msg := newRoot(t)
 		active := p2d1SetScopeTarget(t, schema, msg, "scope_target", 1)
 		p2d1AddScopeTargetProbe(t, schema, active, 1, 0)
-		p2d1SetScopeTarget(t, schema, msg, "scope_target_sibling", 1)
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
-			t.Fatalf("encode ancestor plus child instances = %v, want ErrUnsupportedRule", err)
+		p2d1SetScopeTarget(t, schema, msg, "scope_target_sibling", 2)
+		wire := p2d1Encode(t, schema, msg, ctx)
+		decoded := p2d1Decode(t, schema, wire, ctx)
+		root := decoded.Message.ProtoReflect()
+		gotActive := subMessageField(root, "scope_target")
+		gotSibling := subMessageField(root, "scope_target_sibling")
+		if got := messageField(gotActive, "value").Uint(); got != 1 {
+			t.Errorf("decoded scope_target.value = %d, want 1", got)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a14601015103010100520101"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
-			t.Fatalf("decode ancestor plus child instances = %v, want ErrUnsupportedRule", err)
+		if got := messageField(gotSibling, "value").Uint(); got != 2 {
+			t.Errorf("decoded scope_target_sibling.value = %d, want 2", got)
+		}
+		probes := repeatedField(gotActive, "probes")
+		if probes.Len() != 1 {
+			t.Fatalf("decoded active probe count = %d, want 1", probes.Len())
+		}
+		if got := messageField(probes.Get(0).Message(), "value").Uint(); got != 1 {
+			t.Errorf("decoded active probe value = %d, want 1", got)
+		}
+		if again := p2d1Encode(t, schema, decoded.Message.ProtoReflect(), ctx); !bytes.Equal(again, wire) {
+			t.Errorf("re-Encode = %x, want %x", again, wire)
 		}
 	})
 
