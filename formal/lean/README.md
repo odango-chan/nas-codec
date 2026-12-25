@@ -14,6 +14,7 @@ This isolated Lean 4 experiment does not change the Go codec, Descriptor contrac
 - **Inductive packed field-list bound:** for a high-to-low ordered list of non-overlapping fields, where every field fits its declared width and every lower field ends before the preceding field begins, the sum of all field contributions is strictly below the enclosing segment limit. This removes the need to assume the aggregate lower-bit bound for this ordered layout class.
 - **Arbitrary packed sides extraction:** for any finite list of valid higher fields whose starts are at or above the selected field's end, and any lower suffix satisfying the packed-layout bound, the selected field is recovered exactly. The higher-field list need not be adjacent, ordered, or fixed in length; the lower suffix is constrained by `PackedBelow`.
 - **Selected-field uniqueness across equal encodings:** if two independently composed layouts have the same selected field offset and width, valid packed lower suffixes, valid higher fields, and equal encoded segment values, then their selected field values must be equal—even when all surrounding fields differ.
+- **Whole ordered-layout value uniqueness:** for any finite fixed ordered layout (corresponding field offsets and widths agree), if both value lists satisfy the packed non-overlap and width constraints and their encoded segment integers are equal, then every corresponding field value is equal. Arbitrary gaps and any finite number of fields are supported.
 - **Width-multiple non-interference:** adding any multiple of the selected field's modulus at its bit offset leaves the decoded field unchanged. This abstracts the combined contribution of fields wholly above it; it is not yet a complete arbitrary multi-field layout proof.
 - **Checked field encoding:** for arbitrary natural-number width and value, in-range values are accepted, out-of-range values are rejected, and accepted values decode to the original value. This explicitly models overflow rejection rather than silent modulo truncation.
 - **Concrete 8-bit segment:** the 3|2|3 layout round-trips in both directions, fits in one octet, and is injective over its valid field domain.
@@ -24,7 +25,7 @@ CI builds the explicit Lean target, prints axiom dependencies for every listed t
 ## Important limitations
 
 - The `ByteArray` theorem currently proves the one-byte container boundary for an octet. It does not yet prove that the Go codec uses the same bit numbering, byte order, offsets, or multi-byte layout.
-- No general multi-field arbitrary-offset layout theorem, variable-length field, conditional-presence, Element Layout, or all-24-Placement theorem is claimed.
+- The general packed-field theorem covers fixed ordered layouts with arbitrary gaps, but does not yet model variable-length fields, conditional-presence, sequential Element Layout execution, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
 
@@ -34,7 +35,7 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 
 ## Next proof obligations
 
-1. Generalize packing/unpacking to a list of fields with arbitrary widths and offsets.
+1. Extend whole-layout uniqueness to a full bidirectional pack/unpack model over byte arrays, including exact segment lengths.
 2. Extend the ByteArray proof to multi-byte values, explicit bit numbering, and endianness.
 3. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
 4. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
