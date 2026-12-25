@@ -514,6 +514,60 @@ theorem decode_field_from_packed_sides
     using hcore
 
 
+/-- Two lists have the same field layout when corresponding offsets and widths agree. -/
+def SameFieldLayout : List PlacedField → List PlacedField → Prop
+  | [], [] => True
+  | left :: leftRest, right :: rightRest =>
+      left.offset = right.offset ∧
+      left.width = right.width ∧
+      SameFieldLayout leftRest rightRest
+  | _, _ => False
+
+/--
+For a fixed ordered field layout, equal packed segment values imply equal
+values at every corresponding field. The layout may contain any finite
+number of fields and arbitrary gaps between fields.
+-/
+theorem packed_layout_values_unique
+    (left right : List PlacedField) (limit : Nat)
+    (hlayout : SameFieldLayout left right)
+    (hleft : PackedBelow left limit)
+    (hright : PackedBelow right limit)
+    (hwire : encodePlacedFields left = encodePlacedFields right) :
+    left.map PlacedField.value = right.map PlacedField.value := by
+  induction left generalizing right limit with
+  | nil =>
+      cases right with
+      | nil => rfl
+      | cons field rest => cases hlayout
+  | cons field leftRest ih =>
+      cases right with
+      | nil => cases hlayout
+      | cons other rightRest =>
+          rcases hlayout with ⟨hoffset, hwidth, htailLayout⟩
+          rcases hleft with ⟨hvalue, hend, htailPacked⟩
+          rcases hright with ⟨hotherValue, hotherEnd, hotherPacked⟩
+          have hselected :=
+            selected_field_value_unique_of_equal_wire
+              [] [] leftRest rightRest
+              field.offset field.width field.value other.value
+              hvalue (by simpa [hoffset] using hotherValue)
+              htailPacked
+              (by simpa [hoffset] using hotherPacked)
+              (by trivial) (by trivial)
+              (by
+                simpa [encodePlacedFields, placedFieldBits, encodeAtOffset,
+                  hoffset] using hwire)
+          have htailWire : encodePlacedFields leftRest =
+              encodePlacedFields rightRest := by
+            apply Nat.add_left_cancel
+            simpa [encodePlacedFields, placedFieldBits, hoffset, hselected]
+              using hwire
+          have htailValues :=
+            ih rightRest field.offset htailLayout htailPacked
+              (by simpa [hoffset] using hotherPacked) htailWire
+          simp [hselected, htailValues]
+
 /--
 For a fixed selected field offset and width, two independently composed
 valid layouts that encode to the same segment must assign the same value to
