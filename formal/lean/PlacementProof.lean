@@ -332,7 +332,8 @@ theorem packed_fields_fit_limit
     encodePlacedFields fields < 2 ^ limit := by
   induction fields generalizing limit with
   | nil =>
-      simp [encodePlacedFields]
+      simpa [encodePlacedFields] using
+        (Nat.pow_pos (by decide : 0 < 2) : 0 < 2 ^ limit)
   | cons field rest ih =>
       rcases hpacked with ⟨hvalue, hend, hrest⟩
       have hrestBound := ih field.offset hrest
