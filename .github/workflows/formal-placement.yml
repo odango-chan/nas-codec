@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -37,6 +37,7 @@ jobs:
           lake env lean GoByteUpdateProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoByteLoopProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthBoundaryProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthMeasureProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -127,6 +128,21 @@ jobs:
               "inclusive_octets_end_rejects_beyond",
               "read_length_at_encoded_following_boundary",
               "read_length_at_encoded_inclusive_boundary",
+              "read_length_at_go_success_width",
+              "read_length_at_go_value_lt",
+              "read_length_at_go_encoded",
+              "read_length_at_go_truncated",
+              "constant_exclusive_end_sound",
+              "constant_exclusive_end_rejects",
+              "constant_inclusive_end_sound",
+              "constant_inclusive_end_rejects_short",
+              "constant_inclusive_end_rejects_beyond",
+              "named_length_boundary_sound",
+              "named_length_boundary_rejects_mismatch",
+              "named_length_boundary_rejects_beyond",
+              "named_length_value_exclusive",
+              "named_length_value_inclusive",
+              "named_length_value_rejects_short",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
