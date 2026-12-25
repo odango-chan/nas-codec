@@ -53,6 +53,8 @@ jobs:
               "byte_array_msb_field_round_trip",
               "descriptor_bit_offset_inside_octet",
               "decode_encode_msb_field_at_offset",
+              "byte_array_msb_field_at_offset_round_trip",
+              "descriptor_coordinate_field_round_trip",
               "encode_decode_octets",
               "byte_array_multi_octet_round_trip",
               "decode_encode_field",
