@@ -53,6 +53,20 @@ When the external context file is available, add:
   --contexts /path/to/contexts.csv
 ```
 
+## Protocol behavior covered by the R4 regression
+
+The current decoder now applies the Release 19 NAS compatibility rules:
+
+- Unknown non-comprehension IEs in the non-imperative part are skipped using
+  their inferred 5GS TV/T, TLV or TLV-E framing (TS 24.007 clause 11.2.4 and
+  TS 24.501 clause 7.6.1). Unknown comprehension-required IEIs remain errors.
+- When repetition is not specified for an IE, the first occurrence is handled
+  and subsequent occurrences are ignored (TS 24.501 clause 7.6.3).
+- Known IEs received out of sequence are decoded according to their declared
+  format; the encoder emits the schema's listed order (TS 24.007 clauses
+  11.2.4 and 11.2.6). Byte differences caused only by this ordering are
+  reported as DIFF until separately classified, not counted as byte-equal.
+
 ## Outputs
 
 - `raw-408.csv` and `results-raw-408.jsonl`: every source row, including
