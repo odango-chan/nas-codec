@@ -168,3 +168,55 @@ func TestPlacementProtocolDescriptionPayloadInformationListRoundTrip(t *testing.
 		})
 	}
 }
+
+func TestPlacementPduAddressFixedWidthLinkLocalTrailer(t *testing.T) {
+	path := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
+	if path == "" {
+		t.Skip("NAS_PLACEMENT_DESCRIPTOR is not set")
+	}
+	t.Setenv("NAS_CODEC_FULL_DESCRIPTOR", path)
+	t.Setenv("CA_NAS_DESCRIPTOR", path)
+	schema := loadExternalFullDescriptor(t)
+	md, err := schema.resolveMessage("ca.protocol.nas.v1.PduAddress")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := schema.placementPlan(md, "R-PDU-ADDRESS-SMF-LINK-LOCAL-PLACEMENT"); !ok {
+		t.Fatal("formal PDU address link-local Placement plan is missing")
+	}
+
+	linkLocal := []byte{0xfe, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}
+	newMessage := func() protoreflect.Message {
+		msg := dynamicpb.NewMessage(md)
+		msg.Set(md.Fields().ByName("si6lla"), protoreflect.ValueOfBool(true))
+		msg.Set(md.Fields().ByName("pdu_session_type_value"), protoreflect.ValueOfEnum(2))
+		variantField := md.Fields().ByName("pdu_address_ipv6")
+		variant := dynamicpb.NewMessage(variantField.Message())
+		variant.Set(variant.Descriptor().Fields().ByName("interface_identifier"),
+			protoreflect.ValueOfBytes([]byte{0, 1, 2, 3, 4, 5, 6, 7}))
+		msg.Set(variantField, protoreflect.ValueOfMessage(variant))
+		return msg
+	}
+	ctx := &evalContext{schema: schema, direction: directionNetworkToMS, context: map[string]bool{}}
+	encodedMessage := newMessage()
+	encodedMessage.Set(md.Fields().ByName("smf_ipv6_link_local_address"), protoreflect.ValueOfBytes(linkLocal))
+	encoder := &layoutEncoder{}
+	if err := schema.encodePlacementAfterAnchor(md, "", "pdu_address_information", encodedMessage, ctx, encoder); err != nil {
+		t.Fatalf("encode fixed-width PDU address trailer: %v", err)
+	}
+	if !bytes.Equal(encoder.data, linkLocal) {
+		t.Fatalf("encoded link-local trailer = % X, want % X", encoder.data, linkLocal)
+	}
+
+	decodedMessage := newMessage()
+	decoder := &layoutDecoder{data: linkLocal, limit: len(linkLocal)}
+	if err := schema.decodePlacementAfterLayoutAnchor(md, "", "pdu_address_information", decodedMessage, decoder, ctx); err != nil {
+		t.Fatalf("decode fixed-width PDU address trailer: %v", err)
+	}
+	if decoder.cursor != len(linkLocal) {
+		t.Fatalf("decoded %d/%d link-local octets", decoder.cursor, len(linkLocal))
+	}
+	if got := decodedMessage.Get(md.Fields().ByName("smf_ipv6_link_local_address")).Bytes(); !bytes.Equal(got, linkLocal) {
+		t.Fatalf("decoded link-local address = % X, want % X", got, linkLocal)
+	}
+}
