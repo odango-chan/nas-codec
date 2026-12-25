@@ -18,7 +18,7 @@ func Example() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	schema, err := nascodec.Load(descriptorSet, nascodec.LoadOptions{})
+	schema, err := nascodec.Load(descriptorSet)
 	if err != nil {
 		log.Fatal(err)
 	}
