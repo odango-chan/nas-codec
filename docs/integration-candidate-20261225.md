@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66 and #67 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67 and #68 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -310,10 +310,11 @@ also modelled bounded wire-selector extraction and dispatch consistency
 (Phase 8-B PR #63). It has also proved contiguous-layout validator soundness
 (Phase 3-D PR #64), and modelled dynamic instance-stack resolution
 (Phase 5-B PR #65), fail-closed error propagation (Phase 8-C PR #66), and
-registry well-formedness ⇒ unambiguous dispatch (Phase 6-D PR #67). It has
+registry well-formedness ⇒ unambiguous dispatch (Phase 6-D PR #67), and
+conditional branch selection/unknown-guard handling (Phase 4-B PR #68). It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, length
-derivations, runtime named-field lookup, counts, conditional presence
-evaluation, actual ProtoBuf graph construction, real reference evaluator,
+derivations, runtime named-field lookup, counts, actual Descriptor
+condition/branch evaluation, actual ProtoBuf graph construction, real reference evaluator,
 full descriptor-to-execution-path coverage, Decode/Encode evaluator equivalence,
 descriptor-derived selector offsets, complete Runtime error propagation,
 termination/resource bounds, sequential Element Layout execution, all 24
