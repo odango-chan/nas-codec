@@ -70,7 +70,9 @@ jobs:
             exit 1
           fi
       - name: Compile replay tooling
-        run: python -m py_compile tools/phase2e/replay.py tools/phase2f1/replay.py tools/phase2f2/replay.py
+        run: |
+          PYTHONPYCACHEPREFIX="$RUNNER_TEMP/python-cache" python -m py_compile \
+            tools/phase2e/replay.py tools/phase2f1/replay.py tools/phase2f2/replay.py
       - name: Provision pinned ca-schemas NAS descriptor
         run: |
           set -euo pipefail
