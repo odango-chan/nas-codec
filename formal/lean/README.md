@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E/3-F, 4-B, 5-B, 6-B/6-C/6-D, 7-C)
+# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E/3-F, 4-B/4-C, 5-B, 6-B/6-C/6-D, 7-C)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -314,6 +314,24 @@ This is an abstract branch-selection model. It does not prove the actual
 Descriptor branch evaluator, readiness classification, Decode/Encode evaluator
 equivalence or Go source refinement.
 
+## Phase 4-C — presence-readiness classification
+
+Phase 4-C adds `ReadinessClassificationProof.lean`:
+
+- `PresenceReadiness` is `ready`, `notReady`, or `unknown`;
+  `classifyPresence` maps `checkPresence` into that three-valued outcome.
+- `classify_presence_unknown_of_check_none` proves a failed presence check
+  yields unknown readiness.
+- `classify_presence_ready_iff`, `classify_presence_not_ready_iff` and
+  `classify_presence_unknown_iff` characterize the three outcomes exactly.
+- `classify_presence_unknown_condition` proves an unknown condition is unknown
+  readiness; `classify_presence_biconditional_ready_iff` links the
+  biconditional readiness outcome to `present = expr`.
+
+This is an abstract readiness classification over the condition model. It does
+not prove the actual Descriptor rule readiness walk, complete message
+readiness, Decode/Encode evaluator equivalence or Go source refinement.
+
 ## Phase 5-A — lexical scope resolution and ambiguity (F05)
 
 Phase 5-A adds `ScopeResolutionProof.lean`:
@@ -575,6 +593,9 @@ Go source refinement.
 - Phase 4-B adds first-true branch selection and fail-closed unknown guards;
   the actual Descriptor branch evaluator and readiness classification remain
   outside the model.
+- Phase 4-C classifies abstract presence outcomes into ready/notReady/unknown;
+  the actual Descriptor readiness walk and complete message readiness remain
+  outside the model.
 - Phase 5-A models lexical scope lookup, nearest-hit resolution, outer
   fallback and same-scope ambiguity, but not dynamic ProtoBuf instance
   identity, the real descriptor reference evaluator, sibling discovery,
@@ -624,7 +645,7 @@ Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -632,6 +653,7 @@ lake env lean LengthWidthProof.lean
 lake env lean LengthCountProof.lean
 lake env lean ConditionPresenceProof.lean
 lake env lean BranchSelectionProof.lean
+lake env lean ReadinessClassificationProof.lean
 lake env lean ScopeResolutionProof.lean
 lake env lean InstanceScopeProof.lean
 lake env lean MessageDispatchProof.lean
@@ -650,7 +672,7 @@ lake env lean RegistryValidationProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/3-F/4-B/5-B/6-B/6-C/6-D/7-C) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/3-F/4-B/4-C/5-B/6-B/6-C/6-D/7-C) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -665,14 +687,15 @@ lake env lean RegistryValidationProof.lean
    dynamic instance-stack resolution, fail-closed error propagation, and
    registry well-formedness/unambiguous dispatch, and conditional branch
    selection/unknown-guard handling, length-derived count arithmetic, and
-   sequential placement composition, and a two-field fixed-width round trip.
+   sequential placement composition, a two-field fixed-width round trip, and
+   abstract presence-readiness classification.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
    refinement.
 3. Connect F04/F05 to the actual descriptor condition/branch evaluator,
-   dynamic ProtoBuf graph construction, repeated/nested traversal, readiness
-   classification and Decode/Encode evaluator equivalence.
+   actual Descriptor readiness walk, dynamic ProtoBuf graph construction,
+   repeated/nested traversal and Decode/Encode evaluator equivalence.
 4. Complete F06: actual descriptor registry construction and full
    descriptor-to-execution-path coverage (selector-offset agreement, bounded
    header-selector extraction and registry well-formedness are now modelled by
