@@ -69,6 +69,8 @@ jobs:
             done <<< "${unformatted}"
             exit 1
           fi
+      - name: Check R4 external replay tool syntax
+        run: python3 -m py_compile tools/r4/replay.py
       - name: Provision pinned ca-schemas NAS descriptor
         run: |
           set -euo pipefail
