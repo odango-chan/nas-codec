@@ -122,21 +122,21 @@ def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
   ByteArray.mk #[UInt8.ofNat wire.val]
 
 /-- Decode exactly one byte; byte arrays of other lengths are rejected. -/
-def decodeOctetByteArray (bytes : ByteArray) : Option (Fin 256) :=
+def decodeOctetByteArray (bytes : ByteArray) : Option Nat :=
   if h : bytes.size = 1 then
-    some (Fin.ofNat (bytes.get! 0).toNat)
+    some (bytes.get! 0).toNat
   else
     none
 
 /-- A one-octet ByteArray round trip preserves every 8-bit value. -/
 theorem byte_array_octet_round_trip (wire : Fin 256) :
-    decodeOctetByteArray (encodeOctetByteArray wire) = some wire := by
-  simp [decodeOctetByteArray, encodeOctetByteArray, Fin.ofNat, Nat.mod_eq_of_lt wire.isLt]
+    decodeOctetByteArray (encodeOctetByteArray wire) = some wire.val := by
+  simp [decodeOctetByteArray, encodeOctetByteArray, Nat.mod_eq_of_lt wire.isLt]
 
 /-- ByteArray decoding rejects empty input. -/
 theorem byte_array_rejects_empty :
     decodeOctetByteArray ByteArray.empty = none := by
-  simp [decodeOctetByteArray]
+  simp [decodeOctetByteArray, ByteArray.empty]
 
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
