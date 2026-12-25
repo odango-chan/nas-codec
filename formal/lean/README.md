@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 / Phase 1 / Phase 2-A / Phase 2-B
+# Formal Placement proof experiment — Phase 0 through Phase 2-E
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -35,7 +35,7 @@ Phase 1 adds `SharedBufferProof.lean` and proves the bridge from the generic pac
 
 This closes the mathematical ByteArray composition gap for the abstract packed-field model. It does **not** yet prove that Go's in-place `writeBitsAt` loop preserves neighboring fields, nor that the Go `readBitsAt` loop refines the Lean decoder.
 
-CI builds both Lean modules and checks the axiom audit for the Phase 0 and Phase 1 theorem sets. `sorryAx` remains forbidden.
+CI builds all Lean proof modules and checks the axiom audit for the registered theorem sets. `sorryAx` remains forbidden.
 
 ## Phase 2-A — imperative-style Go bit-loop model
 
@@ -49,7 +49,7 @@ Phase 2-A adds `GoBitLoopProof.lean`. It models the bit-by-bit control flow used
 
 This is an algorithm-level model of the loop structure and establishes the neighboring-bit preservation invariant. It is not yet a full machine-level refinement of the Go source: the remaining bridge must formalize the Go byte mask / bitwise OR / AND-NOT operations, the mapping between `[]byte` and the Boolean stream, the `uint64` domain and width constraints, and the Go bounds/error behavior. No production Go code is modified.
 
-The formal CI builds all three modules and checks the Phase 0, Phase 1 and Phase 2-A theorem axiom audits; `sorryAx` is forbidden.
+The formal CI builds all proof modules and checks the Phase 0, Phase 1 and Phase 2-A theorem axiom audits; `sorryAx` is forbidden.
 
 ## Phase 2-B — Go byte mask operation
 
@@ -75,24 +75,85 @@ Phase 2-C adds `GoByteIndexProof.lean` and proves the arithmetic and fixed-width
 
 These results make the quotient/remainder coordinate transform, bounded byte-list stream view, and uint64 mask semantics explicit. The byte-list theorem is a mathematical model of the Go slice indexing pattern; it is not yet a proof that Go `[]byte` / `byte` values refine Lean `BitVec 8`. The UInt8/ByteArray representation bridge, in-place byte-array update relation, width restrictions at callers, and multi-octet read/write loop composition remain separate obligations.
 
+## Phase 2-D.1 — UInt8 representation bridge
+
+Phase 2-D.1 adds `GoUInt8BridgeProof.lean`:
+
+- `goByteView` views a Lean `UInt8` as a fixed-width `BitVec 8`.
+- `go_uint8_view_roundtrip` and `go_uint8_view_reverse` prove both conversion directions are exact.
+- `goUInt8SliceView` maps a byte list pointwise, preserves length, and round-trips back to `UInt8`.
+
+This is a representation bridge for the mathematical model, not a proof of Go memory semantics.
+
+## Phase 2-D.2 — indexed octet update
+
+Phase 2-D.2 adds `GoByteUpdateProof.lean` and proves the functional list model of Go's indexed byte update:
+
+- `go_update_octet_length`: updating an octet preserves list length.
+- `go_update_octet_selected`: the selected octet is updated.
+- `go_update_octet_other`: every other octet is unchanged.
+- `go_update_octet_selected_bit`: the selected bit is set to the source bit.
+- `go_update_octet_other_bit`: all other bits in the selected octet are preserved.
+
+These results still do not compose the multi-octet read/write loop.
+
+## Phase 2-E — Go byte-list loop composition
+
+Phase 2-E adds `GoByteLoopProof.lean` and closes the byte-list loop-composition
+gap for the abstract model:
+
+- `go_byte_array_bits_update_octet`: one indexed octet update corresponds
+  exactly to setting the same bit in the flattened MSB-first stream
+  `goByteArrayBits`.
+- `goWriteBitsOctets` mirrors the Go `writeBitsAt` loop's cursor, quotient/
+  remainder coordinates, source-bit selection and byte-mask update. It
+  preserves the byte-list length, and `go_write_bits_octets_stream` proves its
+  flattened stream is exactly `writeBitsLoop`.
+- `goReadBitsOctets` is the direct byte-indexed read loop; it equals
+  `readBitsLoop` on the flattened stream under the explicit fit premise
+  `start + width ≤ octets.length * 8`.
+- `go_read_after_write_bits_octets`: reading the written range through the
+  byte-indexed loop recovers `valueBitsMSB width value`.
+- `go_write_bits_octets_preserves_outside` and
+  `go_read_bit_at_octets_outside_after_write`: every bit outside the written
+  interval is preserved, including when observed through the direct
+  byte-indexed read.
+
+The fit premise and the MSB-first coordinate convention are explicit. This is
+still a mathematical model over `List (BitVec 8)`, not a machine-level
+refinement of Go `[]byte` memory operations. Go `int` overflow, negative
+offsets, slice bounds checks, error returns, and caller width limits remain
+outside this proof.
+
 ## Important limitations
 
-- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-C prove the abstract loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, and fixed-width uint64 source-mask selection. The concrete Go `[]byte` / `byte` to Lean `ByteArray` / `BitVec 8` refinement and complete loop composition remain open.
+- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
 - The formal model still does not cover variable-length fields, conditional presence, sequential Element Layout execution, compiler acceptance, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
 
 ## Run locally
 
-From this directory run: lake build PlacementProof; lake env lean PlacementProof.lean
+From this directory run:
+
+```sh
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof
+lake env lean GoByteLoopProof.lean
+```
 
 ## Next proof obligations
 
-1. **Phase 1 complete:** prove abstract multi-field composition through one shared fixed-size ByteArray, including selected-field recovery.
-2. Prove the in-place Go `writeBitsAt` / `readBitsAt` loops refine the shared-buffer semantics, including neighboring-field preservation.
-3. **Phase 2-A complete:** prove the imperative-style MSB-first bit loop's read-after-write property and neighboring-bit preservation in the Boolean stream model.
-4. **Phase 2-B complete:** prove the single-octet `|` / `&^` mask operation using fixed-width bitvectors.
-5. **Phase 2-C partial:** prove the `i/8`, `i%8` coordinate decomposition, octet-range bound, bounded byte-list stream indexing, and valid uint64 source-bit mask extraction. Still prove the actual Go `byte` / `uint8` and `[]byte` update/read refinement, width restrictions, and error/bounds behavior.
-6. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
-7. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
-8. Extend the verified model across all 24 Placement segments and then to the complete Codec pipeline.
+1. **Abstract primitive model (Phases 0–2-E) is established:** fixed-width
+   composition, Boolean-stream loops, single-octet masks, coordinates,
+   `uint64` source masks, UInt8 representation, indexed octet update, and
+   byte-list write/read loop composition are kernel-checked.
+2. Prove the actual Go source refinement: `[]byte` memory updates, `int`
+   arithmetic/overflow, negative offsets, slice bounds checks, error returns,
+   caller width limits, and the source-to-model relation.
+3. Prove layout compiler acceptance implies coverage, disjointness, width, and
+   bounds conditions.
+4. Model sequential Element Layout steps (length-delimited, repeated, nested,
+   oneof, conditional blocks) and prove compositional round trips.
+5. Extend the verified model across all 24 Placement segments and then to the
+   complete Codec pipeline, including termination and exhaustive invalid-input
+   rejection.

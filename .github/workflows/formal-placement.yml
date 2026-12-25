@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -35,6 +35,7 @@ jobs:
           lake env lean GoByteIndexProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoUInt8BridgeProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoByteUpdateProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoByteLoopProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -104,6 +105,15 @@ jobs:
               "go_update_octet_other",
               "go_update_octet_selected_bit",
               "go_update_octet_other_bit",
+              "go_byte_array_bits_update_octet",
+              "go_write_bits_octets_length",
+              "go_write_bits_octets_stream",
+              "go_read_after_write_bits_octets_stream",
+              "go_write_bits_octets_preserves_outside",
+              "go_read_bit_at_octets_eq_stream",
+              "go_read_bits_octets_eq_readBitsLoop",
+              "go_read_after_write_bits_octets",
+              "go_read_bit_at_octets_outside_after_write",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
