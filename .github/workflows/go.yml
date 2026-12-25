@@ -73,9 +73,9 @@ jobs:
           set -euo pipefail
           descriptor="$RUNNER_TEMP/nas_schema.descriptor.pb"
           curl --fail --location --silent --show-error --retry 3 --max-time 90 \
-            https://raw.githubusercontent.com/odango-chan/ca-schemas/22fd70e24eaac91cd57472427d985d8afea0bc40/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/f71a0991206a4e002bfc4fb02121ecb387aeb22d/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
             --output "$descriptor"
-          echo "358028e28380f468d3fe24177c68c0d530d4cdd4cb87b4eeab190ac988c52e84  $descriptor" | sha256sum --check
+          echo "9cd48e67cc3eeab6c0049aefefcec541a83a530bce424ea1174ead888c676ff5  $descriptor" | sha256sum --check
           echo "NAS_CODEC_FULL_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
           echo "CA_NAS_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
       - name: Verify QoS placement on ca-schemas PR 52 separately from R1
