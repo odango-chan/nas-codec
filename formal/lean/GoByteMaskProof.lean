@@ -1,4 +1,4 @@
-import Std.Tactic.BVDecide
+import Lean.Elab.Tactic.BVDecide
 import GoBitLoopProof
 
 namespace PlacementProof
