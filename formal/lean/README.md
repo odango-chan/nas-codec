@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-H (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F/6-G, 7-C/7-D/7-E/7-F/7-G/7-I)
+# Formal Placement proof experiment — Phase 0 through Phase 8-H (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -548,6 +548,19 @@ header-selector models. It does not prove the actual descriptor registry
 construction, descriptor-derived offsets, full descriptor-to-execution-path
 coverage or Go source refinement.
 
+## Phase 6-H — registry constructor composed with dispatch consistency
+
+Phase 6-H adds `RegistryBuildDispatchProof.lean`:
+
+- `build_registry_dispatch_wire_consistent` composes the executable registry
+  constructor with end-to-end dispatch/wire consistency: any accepted registry
+  result supports the same offset/type/message agreement.
+
+This is an abstract composition theorem over the constructor and dispatch
+models. It does not prove the actual descriptor registry construction,
+descriptor-derived offsets, full descriptor-to-execution-path coverage or Go
+source refinement.
+
 ## Phase 7-A — micro-message Decode(Encode(x)) round trip (F07)
 
 Phase 7-A adds `MessageRoundTripProof.lean` and starts the F07 message-level
@@ -878,6 +891,9 @@ refinement.
 - Phase 6-G composes registry well-formedness, dispatch and wire-selector
   consistency into one entry; actual descriptor registry construction remains
   outside the model.
+- Phase 6-H composes the accepted registry constructor result with end-to-end
+  dispatch/wire consistency; actual descriptor registry construction remains
+  outside the model.
 - Phase 7-A proves `Decode(Encode(x)) = x` for a generic micro-message with one
   header octet and an optional one-octet length-delimited payload; it does not
   prove the reverse direction, full message layouts, Descriptor-driven
@@ -933,7 +949,7 @@ refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -972,11 +988,12 @@ lake env lean RegistryValidationProof.lean
 lake env lean RegistryCheckerProof.lean
 lake env lean RegistryConstructionProof.lean
 lake env lean RegistryDispatchProof.lean
+lake env lean RegistryBuildDispatchProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-H + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/6-B/6-C/6-D/6-E/6-F/6-G/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-H + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -1012,8 +1029,9 @@ lake env lean RegistryDispatchProof.lean
 4. Complete F06: actual descriptor registry construction and full
    descriptor-to-execution-path coverage (selector-offset agreement, bounded
    header-selector extraction, registry well-formedness, a sound/complete
-   checker, accept/reject constructor contract and end-to-end consistency are
-   now modelled by Phases 6-B/6-C/6-D/6-E/6-F/6-G).
+   checker, accept/reject constructor contract, end-to-end consistency and
+   constructor-composed consistency are now modelled by Phases
+   6-B/6-C/6-D/6-E/6-F/6-G/6-H).
 5. Complete F07: lift the micro-message, two-field, arbitrary octet-field list,
    optional-presence, arbitrary-width field-list packing and byte-aligned
    field-list round trips and encoded length to full Descriptor-driven layouts,
