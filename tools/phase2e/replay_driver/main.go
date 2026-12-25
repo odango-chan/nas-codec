@@ -1,3 +1,5 @@
+//go:build historicalbaseline
+
 // Command replay_driver runs one nas-codec revision over the Phase 2-E cases.
 // It is intentionally limited to the public Codec API, so the same driver can
 // be compiled against PR #11 and PR #12 without any revision-specific code.
