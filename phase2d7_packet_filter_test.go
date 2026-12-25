@@ -22,8 +22,15 @@ func TestPhase2D7PacketFilterFixedOneofBoundary(t *testing.T) {
 	// hzane sample 11970-81: the first IPv4 address-and-mask component is
 	// eight octets; following packet-filter components belong to the same
 	// packet-filter contents and must not be absorbed into that oneof value.
+	// The later EPS-bearer-identity rule is a known descriptor false positive;
+	// reaching it proves this decode passed the nested packet-filter boundary.
 	wire := mustHex(t, "2e0509c2310023010006313f0101ff010200172130121000000000000000001100000000000000007f010604f42404f42459322905010a0909e6220401000000790006012041010109250605636d6e6574")
-	if _, err := schema.Decode(wire, DecodeOptions{}); err != nil {
-		t.Fatalf("Decode packet filter with fixed-size IPv4 component followed by sibling components: %v", err)
+	_, err = schema.Decode(wire, DecodeOptions{})
+	codecErr, ok := err.(*Error)
+	if !ok {
+		t.Fatalf("Decode error = %v, want the later descriptor-rule error after the packet-filter component was consumed", err)
+	}
+	if codecErr.Code != ErrMissingMandatory || codecErr.Field != "eps_bearer_identity" || codecErr.RuleID != "R-QFD-EPS-BEARER-IDENTITY-MO" {
+		t.Fatalf("Decode stopped at %s field=%s rule=%s, want later R-QFD-EPS-BEARER-IDENTITY-MO error (packet-filter boundary must be consumed first)", codecErr.Code, codecErr.Field, codecErr.RuleID)
 	}
 }
