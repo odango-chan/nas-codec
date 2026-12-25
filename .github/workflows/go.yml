@@ -183,6 +183,7 @@ jobs:
           CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$out/replay" ./tools/phase2f2/driver
           cp "$NAS_CODEC_FULL_DESCRIPTOR" "$out/nas_schema.descriptor.pb"
           cp "$NAS_PLACEMENT_DESCRIPTOR" "$out/nas_schema.placement-pr52.descriptor.pb"
+          cp tools/r4/replay.py "$out/replay-r4.py"
           cd "$out"
           sha256sum replay nas_schema.descriptor.pb nas_schema.placement-pr52.descriptor.pb | tee SHA256SUMS
       - name: Save replay driver and formal NAS descriptors
