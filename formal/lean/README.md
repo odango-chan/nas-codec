@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M, 4-B/4-C/4-D/4-E/4-F/4-G, 5-B/5-C/5-D/5-E/5-F/5-G/5-H, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M, 4-B/4-C/4-D/4-E/4-F/4-G, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -598,6 +598,19 @@ It does not prove actual ProtoBuf graph construction, child ordering/sibling
 discovery semantics, the real reference evaluator, Decode/Encode evaluator
 equivalence or Go source refinement.
 
+## Phase 5-I — instance-resolution soundness
+
+Phase 5-I adds `InstanceResolutionSoundnessProof.lean`:
+
+- `resolve_instance_member_and_type` composes resolution membership with
+  matched message type: a successful resolution returns a member of the stack
+  whose `messageType` is the requested type.
+
+This is a soundness property of the abstract instance-stack resolution model.
+It does not prove actual ProtoBuf graph construction, child ordering/sibling
+discovery semantics, the real reference evaluator, Decode/Encode evaluator
+equivalence or Go source refinement.
+
 ## Phase 6-A — message dispatch key and fail-closed lookup (F06)
 
 Phase 6-A adds `MessageDispatchProof.lean` and starts the F06 dispatch/coverage
@@ -1106,6 +1119,9 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 - Phase 5-H combines the root-match and head-mismatch fallback cases;
   actual ProtoBuf graph construction and the real reference evaluator remain
   outside the model.
+- Phase 5-I composes resolution membership with matched message type; actual
+  ProtoBuf graph construction and the real reference evaluator remain outside
+  the model.
 - Phase 6-A models EPD/message-type dispatch lookup and duplicate/unknown
   fail-closed behavior, but not selector-offset agreement, descriptor registry
   construction, header parsing or full descriptor-to-execution-path coverage.
@@ -1190,7 +1206,7 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceResolutionSoundnessProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -1208,6 +1224,7 @@ lake env lean ReadinessOutcomeIffProof.lean
 lake env lean ReadinessReadyNoUnknownProof.lean
 lake env lean ScopeResolutionProof.lean
 lake env lean InstanceScopeProof.lean
+lake env lean InstanceResolutionSoundnessProof.lean
 lake env lean InstanceTreeProof.lean
 lake env lean InstanceTreeResolutionProof.lean
 lake env lean InstanceTreeResolutionTypeProof.lean
@@ -1250,7 +1267,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/4-B/4-C/4-D/4-E/4-F/4-G/5-B/5-C/5-D/5-E/5-F/5-G/5-H/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/4-B/4-C/4-D/4-E/4-F/4-G/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
