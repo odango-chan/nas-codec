@@ -293,6 +293,76 @@ theorem decode_at_offset_ignores_higher_field_after_gap
   simpa [decodeAtOffset, encodeAtOffset, hfactor,
     Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm] using hbase
 
+/-- A concrete field value placed at an arbitrary bit offset. -/
+structure PlacedField where
+  offset : Nat
+  width : Nat
+  value : Nat
+  deriving DecidableEq, Repr
+
+/-- The numeric contribution of one placed field to its containing segment. -/
+def placedFieldBits (field : PlacedField) : Nat :=
+  field.value * 2 ^ field.offset
+
+/-- Sum the contributions of a list of placed fields. -/
+def encodePlacedFields : List PlacedField → Nat
+  | [] => 0
+  | field :: rest => placedFieldBits field + encodePlacedFields rest
+
+/--
+A high-to-low ordered field list. Each field fits its declared width, ends
+within the enclosing limit, and every remaining field lies entirely below it.
+This is a compositional layout discipline, not an assumption about arbitrary
+unordered input lists.
+-/
+def PackedBelow : List PlacedField → Nat → Prop
+  | [], _ => True
+  | field :: rest, limit =>
+      field.value < 2 ^ field.width ∧
+      field.offset + field.width ≤ limit ∧
+      PackedBelow rest field.offset
+
+/--
+Any packed field list contributes a value strictly below the enclosing
+segment limit. The proof is by induction over the high-to-low field order.
+-/
+theorem packed_fields_fit_limit
+    (fields : List PlacedField) (limit : Nat)
+    (hpacked : PackedBelow fields limit) :
+    encodePlacedFields fields < 2 ^ limit := by
+  induction fields generalizing limit with
+  | nil =>
+      simp [encodePlacedFields]
+  | cons field rest ih =>
+      rcases hpacked with ⟨hvalue, hend, hrest⟩
+      have hrestBound := ih field.offset hrest
+      have hscale : 0 < 2 ^ field.offset :=
+        Nat.pow_pos (by decide : 0 < 2)
+      have hvalueStep :
+          (field.value + 1) * 2 ^ field.offset ≤
+            2 ^ field.width * 2 ^ field.offset := by
+        apply Nat.mul_le_mul_right
+        omega
+      have hpow :
+          2 ^ field.width * 2 ^ field.offset =
+            2 ^ (field.offset + field.width) := by
+        rw [Nat.pow_add, Nat.mul_comm]
+      have hsegment :
+          encodePlacedFields (field :: rest) <
+            2 ^ (field.offset + field.width) := by
+        unfold encodePlacedFields placedFieldBits
+        calc
+          field.value * 2 ^ field.offset +
+              encodePlacedFields rest <
+              field.value * 2 ^ field.offset + 2 ^ field.offset :=
+                Nat.add_lt_add_left hrestBound _
+          _ = (field.value + 1) * 2 ^ field.offset := by
+                rw [Nat.add_mul, Nat.one_mul]
+          _ ≤ 2 ^ field.width * 2 ^ field.offset := hvalueStep
+          _ = 2 ^ (field.offset + field.width) := hpow
+      exact Nat.lt_of_lt_of_le hsegment
+        (Nat.pow_le_pow_right (by decide : 1 ≤ 2) hend)
+
 /--
 A bounded aggregate of lower bits and an aligned aggregate of higher bits
 may coexist: neither changes the selected field after division and modulus.
