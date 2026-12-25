@@ -1,0 +1,28 @@
+name: Formal Placement Proofs
+
+on:
+  pull_request:
+    paths:
+      - "formal/lean/**"
+      - ".github/workflows/formal-placement.yml"
+  push:
+    paths:
+      - "formal/lean/**"
+      - ".github/workflows/formal-placement.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lean-proof:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: formal/lean
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: false
+      - name: Build and kernel-check proofs
+        run: lake build
