@@ -397,37 +397,22 @@ func TestNewNASExampleRuleProvenance(t *testing.T) {
 	}
 }
 
-// TestNewNASExampleEngineLoadRejected covers R12-T05 through R12-T08. A v6
-// descriptor must fail with the structured UNSUPPORTED_REGISTRY_VERSION code
-// under the default options, an explicit {8} request, an attempted {6} force,
-// and a mixed {8,6} request. Unrelated errors are not accepted as a pass.
+// TestNewNASExampleEngineLoadRejected verifies that a NewNAS descriptor
+// declaring registry v6 is rejected by the engine's native registry v8 gate.
 func TestNewNASExampleEngineLoadRejected(t *testing.T) {
 	raw, _, _ := loadNewNASDescriptor(t)
-	cases := []struct {
-		name string
-		opts LoadOptions
-	}{
-		{name: "R12-T05 default LoadOptions", opts: LoadOptions{}},
-		{name: "R12-T06 explicit v8", opts: LoadOptions{SupportedRegistryVersions: []uint32{8}}},
-		{name: "R12-T07 attempted v6 force", opts: LoadOptions{SupportedRegistryVersions: []uint32{6}}},
-		{name: "R12-T08 mixed v8 and v6", opts: LoadOptions{SupportedRegistryVersions: []uint32{8, 6}}},
+	schema, err := Load(raw)
+	if err == nil {
+		t.Fatal("NewNAS v6 descriptor unexpectedly loaded")
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			schema, err := Load(raw, tc.opts)
-			if err == nil {
-				t.Fatal("NewNAS v6 descriptor unexpectedly loaded")
-			}
-			if schema != nil {
-				t.Fatal("Load returned a schema together with an error")
-			}
-			if !IsCode(err, ErrUnsupportedRegistryVersion) {
-				t.Fatalf("Load error code = %s, want %s (error: %v)", CodeOf(err), ErrUnsupportedRegistryVersion, err)
-			}
-			if !strings.Contains(err.Error(), "registry version 6") {
-				t.Errorf("Load error does not identify the descriptor's registry version 6: %v", err)
-			}
-		})
+	if schema != nil {
+		t.Fatal("Load returned a schema together with an error")
+	}
+	if !IsCode(err, ErrUnsupportedRegistryVersion) {
+		t.Fatalf("Load error code = %s, want %s (error: %v)", CodeOf(err), ErrUnsupportedRegistryVersion, err)
+	}
+	if !strings.Contains(err.Error(), "registry version 6") {
+		t.Errorf("Load error does not identify the descriptor's registry version 6: %v", err)
 	}
 }
 
