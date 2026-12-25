@@ -235,6 +235,38 @@ theorem byte_array_multi_octet_round_trip
   simp [decodeOctetsByteArray, encodeOctetsByteArray,
     encode_octets_length, hbytes, hmap, List.map_map, Function.comp_def]
 
+/--
+The Go wire primitive reads and writes field values most-significant-bit first
+across octets. For octet-aligned segments, this is the corresponding
+big-endian natural-number representation.
+-/
+def encodeBigEndianOctets (count value : Nat) : List Nat :=
+  (encodeOctets count value).reverse
+
+/-- Decode a big-endian octet sequence into its natural-number value. -/
+def decodeBigEndianOctets (octets : List Nat) : Nat :=
+  decodeOctets octets.reverse
+
+/-- Big-endian octet encoding decodes to the original in-range value. -/
+theorem decode_encode_big_endian_octets
+    (count value : Nat) (hvalue : value < 256 ^ count) :
+    decodeBigEndianOctets (encodeBigEndianOctets count value) = value := by
+  simp [decodeBigEndianOctets, encodeBigEndianOctets,
+    List.reverse_reverse, decode_encode_octets count value hvalue]
+
+/-- Every valid fixed-length octet sequence is preserved by big-endian re-encoding. -/
+theorem encode_decode_big_endian_octets
+    (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256) :
+    encodeBigEndianOctets octets.length (decodeBigEndianOctets octets) =
+      octets := by
+  have hvalidRev : ∀ octet, octet ∈ octets.reverse → octet < 256 := by
+    intro octet hmem
+    exact hvalid octet (by simpa using hmem)
+  have h := encode_decode_octets octets.reverse hvalidRev
+  simpa [encodeBigEndianOctets, decodeBigEndianOctets,
+    List.reverse_reverse] using congrArg List.reverse h
+
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
   ByteArray.mk #[UInt8.ofNat wire.val]
