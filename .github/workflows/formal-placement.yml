@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof RegistryValidationProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -51,6 +51,7 @@ jobs:
           lake env lean HeaderSelectorProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageRejectionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean PlacementValidationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean RegistryValidationProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -253,6 +254,12 @@ jobs:
               "ErrorOutcome.traverse_cons_error",
               "ErrorOutcome.traverse_error_origin",
               "ErrorOutcome.traverse_ok_length",
+              "registry_well_formed_empty",
+              "registry_well_formed_selector_at_most_one",
+              "registry_well_formed_not_ambiguous",
+              "registry_well_formed_group_offset_exists",
+              "registry_well_formed_selector_unique",
+              "registry_well_formed_dispatch_offset",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
