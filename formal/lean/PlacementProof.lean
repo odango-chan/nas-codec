@@ -266,12 +266,40 @@ theorem decode_at_offset_ignores_higher_field
   rw [Nat.add_mod]
   simp [Nat.mod_eq_of_lt hvalue]
 
+/--
+A higher field may begin after an arbitrary gap. If its occupied range
+starts at or above the end of the selected field, its contribution is a
+multiple of the selected field's modulus and cannot affect decoding.
+-/
+theorem decode_at_offset_ignores_higher_field_after_gap
+    (offset width value higherOffset higherValue : Nat)
+    (hvalue : value < 2 ^ width)
+    (hdisjoint : offset + width <= higherOffset) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value +
+        encodeAtOffset higherOffset higherValue) = value := by
+  let delta := higherOffset - (offset + width)
+  have hsplit : offset + width + delta = higherOffset := by
+    dsimp [delta]
+    omega
+  have hfactor :
+      higherValue * 2 ^ higherOffset =
+        2 ^ offset * ((higherValue * 2 ^ delta) * 2 ^ width) := by
+    rw [← hsplit, Nat.pow_add, Nat.pow_add]
+    ac_rfl
+  have hbase :=
+    decode_at_offset_ignores_width_multiple
+      offset width value (higherValue * 2 ^ delta) hvalue
+  simpa [decodeAtOffset, encodeAtOffset, hfactor,
+    Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm] using hbase
+
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
 #print axioms decode_at_offset_ignores_lower_field
 #print axioms decode_at_offset_ignores_width_multiple
 #print axioms decode_at_offset_ignores_higher_field
+#print axioms decode_at_offset_ignores_higher_field_after_gap
 #print axioms checked_field_encode_accepts_valid
 #print axioms checked_field_encode_rejects_invalid
 #print axioms checked_field_round_trip
