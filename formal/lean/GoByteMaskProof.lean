@@ -1,4 +1,5 @@
 import Std.Tactic
+import Std.Tactic
 import GoBitLoopProof
 
 namespace PlacementProof
@@ -27,7 +28,7 @@ theorem go_byte_mask_sets_selected_bit
     (octet : BitVec 8) (bitFromMSB : Fin 8) (value : Bool) :
     (goByteWriteBit octet bitFromMSB value).getLsbD
         (7 - bitFromMSB.val) = value := by
-  decide
+  fin_cases octet <;> fin_cases bitFromMSB <;> cases value <;> decide
 
 /--
 The Go byte mask update preserves every non-selected bit in the same octet.
@@ -40,7 +41,8 @@ theorem go_byte_mask_preserves_other_bits
     (goByteWriteBit octet bitFromMSB value).getLsbD
         (7 - otherFromMSB.val) =
       octet.getLsbD (7 - otherFromMSB.val) := by
-  decide
+  fin_cases octet <;> fin_cases bitFromMSB <;> fin_cases otherFromMSB <;>
+    cases value <;> simp_all [goByteWriteBit, goByteMask] <;> decide
 
 #print axioms go_byte_mask_sets_selected_bit
 #print axioms go_byte_mask_preserves_other_bits
