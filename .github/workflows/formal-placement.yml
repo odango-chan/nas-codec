@@ -91,6 +91,8 @@ jobs:
               "go_byte_coordinate_in_range",
               "go_byte_coordinate_octet_in_range",
               "go_uint64_mask_extracts_source_bit",
+              "get_stream_bit_map_range",
+              "go_byte_array_stream_bit",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
