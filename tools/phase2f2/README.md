@@ -11,10 +11,9 @@ separately supplied descriptors:
 | B | baseline (`d1a7528...`) | new `520273ad...` |
 | C | Phase 2-F.2 head | new `520273ad...` |
 
-The optional `--include-new-code-old-descriptor` adds group D. The driver checks
-the descriptor SHA-256 through `LoadOptions.ExpectedSHA256`; `replay.py` also
-checks both files before running, and refuses a mismatch. Neither the corpus nor
-the descriptor is vendored in this repository.
+The optional `--include-new-code-old-descriptor` adds group D. The driver passes each supplied descriptor directly to `Load`. The replay script
+continues to verify the corpus files; it does not impose a descriptor digest pin.
+Neither the corpus nor the descriptor is vendored in this repository.
 
 ## Inputs
 
@@ -22,10 +21,8 @@ the descriptor is vendored in this repository.
   `4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb`)
 - `contexts.csv` (848 rows, SHA-256
   `0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95`)
-- old descriptor from `odango-chan/ca-schemas@707d8132b5e28478589402410ceaae26f230e263`,
-  SHA-256 `0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`
-- new descriptor from `odango-chan/ca-schemas@8b181d751ab0fc2b75648af4cc202e8abe574849`,
-  SHA-256 `520273add0f33b7f72fa9397eb0d24687445ec4a3711878462935c1e8d29a5f6`
+- old descriptor from `odango-chan/ca-schemas@707d8132b5e28478589402410ceaae26f230e263`
+- new descriptor from `odango-chan/ca-schemas@8b181d751ab0fc2b75648af4cc202e8abe574849`
 
 ## Run
 
@@ -34,9 +31,7 @@ python tools/phase2f2/replay.py \
   --samples /path/to/samples.csv \
   --contexts /path/to/contexts.csv \
   --old-descriptor /path/to/old/nas_schema.descriptor.pb \
-  --old-descriptor-sha256 0dc3c79c... \
   --new-descriptor /path/to/new/nas_schema.descriptor.pb \
-  --new-descriptor-sha256 520273ad... \
   --baseline-repo /path/to/nas-codec \
   --baseline-ref d1a75289d78eda3afbeecae744debc7454189ba1 \
   --new-repo /path/to/nas-codec \
