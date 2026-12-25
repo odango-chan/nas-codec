@@ -27,11 +27,12 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoByteMaskProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoByteIndexProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -86,6 +87,10 @@ jobs:
               "write_bits_loop_preserves_outside",
               "go_byte_mask_sets_selected_bit",
               "go_byte_mask_preserves_other_bits",
+              "go_byte_coordinate_reconstruct",
+              "go_byte_coordinate_in_range",
+              "go_byte_coordinate_octet_in_range",
+              "go_uint64_mask_extracts_source_bit",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
