@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82 and #83 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83 and #84 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -326,7 +326,8 @@ trip (Phase 7-E PR #79), and rule-list readiness aggregation
 (Phase 4-D PR #80), and a success-implies-all-steps-succeed traversal property
 (Phase 8-E PR #81), and end-to-end registry/dispatch/wire consistency
 (Phase 6-G PR #82), and an arbitrary-width field-list Nat packing round trip
-(Phase 7-F PR #83). It has
+(Phase 7-F PR #83), and a byte-aligned variable-width field-list byte-level
+round trip (Phase 7-G PR #84). It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, actual
 Runtime length derivation/counts, runtime named-field lookup, actual Descriptor
 condition/branch evaluation, actual ProtoBuf graph construction, real reference evaluator,
