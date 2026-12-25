@@ -1,3 +1,5 @@
+//go:build historicalbaseline
+
 package main
 
 import (
