@@ -144,7 +144,7 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		return nil, err
 	}
 
-	seen := map[protoreflect.Name]bool{}
+	seenIEI := map[protoreflect.Name]uint32{}
 	for r.remaining() > 0 {
 		offset := r.posOr0()
 		b := nas[offset]
@@ -160,16 +160,33 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 				return nil, err
 			}
 		}
-		if !f.Desc.IsList() && seen[f.Desc.Name()] {
-			// TS 24.501 7.6.3: when repetition is not specified, only the
-			// first occurrence is handled; subsequent occurrences are ignored.
-			if _, err := s.readIEFraming(f, r, offset); err != nil {
-				return nil, err
+		ieiWidth := 8
+		if alt != nil {
+			ieiWidth = int(alt.IEIWidthBits)
+			if ieiWidth == 0 {
+				ieiWidth = 8
 			}
-			continue
+		} else if f.Meta.IEIWidthBits != nil {
+			ieiWidth = int(*f.Meta.IEIWidthBits)
+		}
+		actualIEI := uint32(b)
+		if ieiWidth == 4 {
+			actualIEI = uint32(b >> 4)
 		}
 		if !f.Desc.IsList() {
-			seen[f.Desc.Name()] = true
+			if previous, ok := seenIEI[f.Desc.Name()]; ok {
+				if previous != actualIEI {
+					return nil, &Error{Code: ErrDuplicateIE, Offset: offset, Field: string(f.Desc.Name()),
+						Message: "different alternate IEIs map to the same non-repeatable information element"}
+				}
+				// TS 24.501 7.6.3: when the same IEI is repeated and
+				// repetition is not specified, only the first is handled.
+				if _, err := s.readIEFraming(f, r, offset); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			seenIEI[f.Desc.Name()] = actualIEI
 		}
 
 		if f.Desc.Kind() != protoreflect.MessageKind {
