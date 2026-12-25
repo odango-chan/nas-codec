@@ -31,7 +31,7 @@ the Go implementation.
 
 From this directory, run: lake build
 
-The build uses the pinned Lean toolchain and Lean core only.
+The build uses the pinned Lean toolchain in this package directory and Lean core only. CI installs that toolchain explicitly before running `lake build`.
 
 ## Next proof obligations
 
