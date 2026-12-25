@@ -616,15 +616,25 @@ func (s *Schema) encodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			if !wirePlan.fixed {
-				return &Error{Code: ErrUnsupportedRule, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: -1,
-					Message: "sequential Placement segments require the Element Layout parent encoder"}
+			if wirePlan.fixed {
+				value, err := s.encodePlacementSegment(wirePlan, md, msg, ctx)
+				if err != nil {
+					return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+				}
+				e.appendBytes(value)
+				continue
 			}
-			value, err := s.encodePlacementSegment(wirePlan, md, msg, ctx)
+			base := e.baseOctet
+			e.baseOctet = e.cursor
+			ended, err := s.encodeLayoutStepsMode(wirePlan.steps, md, msg, e, ctx, false, true)
+			e.baseOctet = base
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
-			e.appendBytes(value)
+			if !ended {
+				return &Error{Code: ErrInvalidDescriptor, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: e.cursor,
+					Message: fmt.Sprintf("Placement segment %d layout has no end step", segment.number)}
+			}
 		}
 	}
 	return nil
