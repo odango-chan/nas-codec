@@ -21,7 +21,7 @@ func loadFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("cannot read fixture descriptor set: %v", err)
 	}
-	schema, err := Load(data, LoadOptions{})
+	schema, err := Load(data)
 	if err != nil {
 		t.Fatalf("cannot load fixture descriptor set: %v", err)
 	}
@@ -107,9 +107,6 @@ func TestLoadIndexesFixtureSchema(t *testing.T) {
 	if got := schema.RulesRegistryVersion(); got != ContractRulesRegistryVersion {
 		t.Errorf("rule registry version = %d, want %d", got, ContractRulesRegistryVersion)
 	}
-	if got := schema.DescriptorSHA256(); len(got) != 64 {
-		t.Errorf("descriptor digest = %q, want 64 hex characters", got)
-	}
 	if got := schema.Specification(); got == "" {
 		t.Error("schema declares no specification string")
 	}
@@ -152,9 +149,6 @@ func TestDecodeAlphaFull(t *testing.T) {
 	decoded, err := schema.Decode(mustHex(t, alphaFullWire), DecodeOptions{Context: alphaFullContext})
 	if err != nil {
 		t.Fatalf("decode: %v", err)
-	}
-	if decoded.DescriptorSHA256 != schema.DescriptorSHA256() {
-		t.Error("decoded descriptor digest differs from the schema digest")
 	}
 	msg := decoded.Message.ProtoReflect()
 
@@ -368,8 +362,6 @@ func TestDecodeNegative(t *testing.T) {
 		{"truncated header", "7e06", ErrTruncated},
 		{"truncated TLV value", "7e0601e12105ac", ErrTruncated},
 		{"value wider than declared bounds", "7e0601e12103ac2a00", ErrInvalidLength},
-		{"unknown IEI", "7e0601e13f00", ErrUnknownIEI},
-		{"duplicate IE", "7e0601e122072207", ErrDuplicateIE},
 		{"spare bit not zero", "7e0601e12102ad2a", ErrFixedBits},
 		{"value above declared maximum", "7e0601e12102acff", ErrValueRange},
 		{"trailing octets in IE value", "7e0601e125041001ab00", ErrTrailingOctets},
@@ -387,6 +379,27 @@ func TestDecodeNegative(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("unknown non-comprehension IEI is skipped", func(t *testing.T) {
+		decoded, err := schema.Decode(mustHex(t, "7e0601e13f00"), DecodeOptions{})
+		if err != nil {
+			t.Fatalf("decode unknown non-comprehension IEI: %v", err)
+		}
+		if got := string(decoded.MessageType.Desc.FullName()); got != "nascodec.test.v1.AlphaMessage" {
+			t.Fatalf("decoded message = %s, want AlphaMessage", got)
+		}
+	})
+
+	t.Run("duplicate non-repeatable TV IE keeps first occurrence", func(t *testing.T) {
+		decoded, err := schema.Decode(mustHex(t, "7e0601e122072207"), DecodeOptions{})
+		if err != nil {
+			t.Fatalf("decode repeated TV IE: %v", err)
+		}
+		value := subMessageField(decoded.Message.ProtoReflect(), "alpha_tv")
+		if got := messageField(value, "code").Uint(); got != 7 {
+			t.Fatalf("alpha_tv.code = %d, want first occurrence value 7", got)
+		}
+	})
 }
 
 // TestDecodeFailsClosedForUnsupportedMetadata verifies two fail-closed paths:
@@ -409,32 +422,30 @@ func TestDecodeFailsClosedForUnsupportedMetadata(t *testing.T) {
 	}
 }
 
-// TestContextDecisionIsNeverDefaulted verifies the EXECUTABLE_WITH_CONTEXT
-// contract: the engine never guesses a caller decision.
-func TestContextDecisionIsNeverDefaulted(t *testing.T) {
+// TestContextDecisionIsNotCodecPresenceState verifies that a complete IEI
+// message does not need a caller's prior-procedure/business decision just to
+// preserve the actual field presence found on the wire.
+func TestContextDecisionIsNotCodecPresenceState(t *testing.T) {
 	schema := loadFixture(t)
 	wire := mustHex(t, alphaFullWire)
-
-	_, err := schema.Decode(wire, DecodeOptions{})
-	if !IsCode(err, ErrMissingContext) {
-		t.Fatalf("decode without context = %v, want ErrMissingContext", err)
-	}
-	if e, ok := err.(*Error); !ok || e.ContextKey != alphaFullContextKey {
-		t.Errorf("missing-context error does not name the key: %v", err)
-	}
-	if _, err := schema.Decode(wire, DecodeOptions{Context: map[string]bool{alphaFullContextKey: false}}); !IsCode(err, ErrConditionViolation) {
-		t.Fatalf("decode with contradicted context = %v, want ErrConditionViolation", err)
-	}
-
-	decoded, err := schema.Decode(wire, DecodeOptions{Context: alphaFullContext})
-	if err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if _, err := schema.Encode(decoded.Message, EncodeOptions{}); !IsCode(err, ErrMissingContext) {
-		t.Fatalf("encode without context = %v, want ErrMissingContext", err)
-	}
-	if _, err := schema.Encode(decoded.Message, EncodeOptions{Context: map[string]bool{alphaFullContextKey: false}}); !IsCode(err, ErrConditionViolation) {
-		t.Fatalf("encode with contradicted context = %v, want ErrConditionViolation", err)
+	for name, context := range map[string]map[string]bool{
+		"missing": nil,
+		"false":   {alphaFullContextKey: false},
+		"true":    alphaFullContext,
+	} {
+		t.Run(name, func(t *testing.T) {
+			decoded, err := schema.Decode(wire, DecodeOptions{Context: context})
+			if err != nil {
+				t.Fatalf("Decode: %v", err)
+			}
+			encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: context})
+			if err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			if !bytes.Equal(encoded, wire) {
+				t.Fatalf("round trip = %x, want %x", encoded, wire)
+			}
+		})
 	}
 }
 
@@ -479,8 +490,8 @@ func TestEncodeErrors(t *testing.T) {
 	}
 }
 
-// TestCompoundCondition exercises the any_of/not condition tree and both
-// context-flag operands.
+// TestCompoundCondition proves that caller-owned context flags in an
+// ordinary IE-presence rule do not gate Decode. Actual wire presence is kept.
 func TestCompoundCondition(t *testing.T) {
 	schema := loadFixture(t)
 	cases := []struct {
@@ -492,8 +503,8 @@ func TestCompoundCondition(t *testing.T) {
 		/* alpha_feature is included when requested, so the requested case carries both IEs. */
 		{"requested", "7e0601e12a01012b0105", map[string]bool{"sample_feature_requested": true, "sample_feature_forced": false}, ""},
 		{"not forced", "7e0601e12b0105", map[string]bool{"sample_feature_requested": false, "sample_feature_forced": false}, ""},
-		{"forced only", "7e0601e12b0105", map[string]bool{"sample_feature_requested": false, "sample_feature_forced": true}, ErrConditionViolation},
-		{"missing key", "7e0601e12b0105", map[string]bool{"sample_feature_requested": false}, ErrMissingContext},
+		{"forced only", "7e0601e12b0105", map[string]bool{"sample_feature_requested": false, "sample_feature_forced": true}, ""},
+		{"missing key", "7e0601e12b0105", map[string]bool{"sample_feature_requested": false}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -517,12 +528,37 @@ func TestCompoundCondition(t *testing.T) {
 // TestDeclaredUnsupportedRuleKinds checks that rules the engine cannot execute
 // are still decoded into the registry, so rejecting them is an explicit
 // unsupported-kind decision rather than a missing-rule accident.
+func TestPlacementRuleExecutableOnlyWithSegments(t *testing.T) {
+	schema := loadFixture(t)
+	rule := &Rule{
+		ID:   "R-TEST-PLACEMENT",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "anchor",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: "nascodec.test.v1.AlphaInfoValue", Field: "payload"}},
+			}},
+		},
+	}
+	if err := schema.checkRuleExecutable(rule); err != nil {
+		t.Fatalf("non-empty Placement rule should pass the executable-kind gate: %v", err)
+	}
+
+	placeholder := &Rule{ID: "R-EMPTY-PLACEMENT", Kind: ruleKindPlacement, Placement: &PlacementRule{}}
+	if err := schema.checkRuleExecutable(placeholder); err == nil {
+		t.Fatal("empty Placement placeholder must remain non-executable")
+	} else if !IsCode(err, ErrUnsupportedRule) {
+		t.Fatalf("empty Placement placeholder error = %v, want UNSUPPORTED_RULE", err)
+	}
+}
+
 func TestDeclaredUnsupportedRuleKinds(t *testing.T) {
 	schema := loadFixture(t)
 	for id, wantKind := range map[string]int32{
 		"R-ALPHA-LENGTH-WIDTH": ruleKindLengthWidth,
 		"R-ALPHA-CONSISTENCY":  ruleKindConsistency,
-		"R-ALPHA-PLACEMENT":    ruleKindPlacement,
 	} {
 		rule, ok := schema.Rule(id)
 		if !ok {

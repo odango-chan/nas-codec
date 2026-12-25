@@ -60,6 +60,7 @@ const (
 	readinessExecutableWithCtx int32 = 2
 	readinessDelegated         int32 = 3
 	readinessIncomplete        int32 = 4
+	readinessSemanticOnly      int32 = 5
 
 	conditionScopeEncode int32 = 1
 	conditionScopeDecode int32 = 2
@@ -1942,7 +1943,7 @@ func describeRuleKind(kind int32) string {
 // treated as executable or as a silent default.
 func validRuleReadiness(readiness int32) bool {
 	switch readiness {
-	case readinessExecutable, readinessExecutableWithCtx, readinessDelegated, readinessIncomplete:
+	case readinessExecutable, readinessExecutableWithCtx, readinessDelegated, readinessIncomplete, readinessSemanticOnly:
 		return true
 	default:
 		return false

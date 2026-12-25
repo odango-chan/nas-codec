@@ -21,7 +21,7 @@ func loadPhase2D1Fixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read phase2d1 fixture descriptor: %v", err)
 	}
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load phase2d1 fixture descriptor: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 			first := cases.Get(0).Message()
 			first.Set(dynamicField(t, first, "width"), protoreflect.ValueOfEnum(3))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with invalid width = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -346,7 +346,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 			first := cases.Get(0).Message()
 			setDynamicString(t, first, "discriminator_field", "missing_discriminator")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with missing discriminator field = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -358,7 +358,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 			"nascodec.test.p2d1.v1.LengthWidthValue", "length", func(meta protoreflect.Message) {
 				setDynamicString(t, meta, "length_width_rule_id", "R-P2D1-LENGTH-DERIV")
 			})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with mismatched length-width rule kind = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -373,7 +373,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 			first := cases.Get(0).Message()
 			first.Set(dynamicField(t, first, "width"), protoreflect.ValueOfEnum(0))
 		})
-		mutatedSchema, err := Load(mutated, LoadOptions{})
+		mutatedSchema, err := Load(mutated)
 		if err != nil {
 			t.Fatalf("Load NONE width fixture: %v", err)
 		}
@@ -503,13 +503,10 @@ func TestPhase2D1MessageInstanceCandidates(t *testing.T) {
 	schema := loadPhase2D1Fixture(t)
 	scopeTarget := "nascodec.test.p2d1.v1.ScopeTarget"
 
-	newCtx := func(parent, child protoreflect.Message) *evalContext {
+	newCtx := func(scopes ...protoreflect.Message) *evalContext {
 		ctx := &evalContext{schema: schema, direction: directionMSToNetwork, context: p2d1UplinkContext(false)}
-		if parent != nil {
-			ctx.pushScope(parent)
-		}
-		if child != nil {
-			ctx.pushScope(child)
+		for _, scope := range scopes {
+			ctx.pushScope(scope)
 		}
 		return ctx
 	}
@@ -558,18 +555,38 @@ func TestPhase2D1MessageInstanceCandidates(t *testing.T) {
 		}
 	})
 
-	t.Run("ancestor and direct child instances are ambiguous together", func(t *testing.T) {
+	t.Run("current type resolves to the current instance, not its same-type sibling", func(t *testing.T) {
 		root := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1SetScopeTarget(t, schema, root, "scope_target", 1)
 		p2d1SetScopeTarget(t, schema, root, "scope_target_sibling", 1)
 		active := subMessageField(root, "scope_target")
 		ctx := newCtx(root, active)
-		_, _, _, err := schema.resolveMessageInstance(scopeTarget, active, ctx)
-		if !IsCode(err, ErrUnsupportedRule) {
-			t.Fatalf("resolve ancestor plus direct child = %v, want ErrUnsupportedRule", err)
+		got, present, reachable, err := schema.resolveMessageInstance(scopeTarget, active, ctx)
+		if err != nil {
+			t.Fatalf("resolve current instance: %v", err)
 		}
-		if !strings.Contains(err.Error(), "2 distinct active instances") {
-			t.Errorf("ambiguous ancestor/child error does not report the deduplicated count: %v", err)
+		if !present || !reachable || !sameInstance(got, active) {
+			t.Fatalf("resolve current = (present=%v, reachable=%v, same=%v), want the current instance", present, reachable, sameInstance(got, active))
+		}
+	})
+
+	t.Run("nested probe resolves nearest enclosing instance instead of an outer sibling", func(t *testing.T) {
+		root := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
+		active := p2d1SetScopeTarget(t, schema, root, "scope_target", 1)
+		p2d1SetScopeTarget(t, schema, root, "scope_target_sibling", 2)
+		p2d1AddScopeTargetProbe(t, schema, active, 1, 0)
+		probes := repeatedField(active, "probes")
+		if probes.Len() != 1 {
+			t.Fatalf("nested probe count = %d, want 1", probes.Len())
+		}
+		probe := probes.Get(0).Message()
+		ctx := newCtx(root, active, probe)
+		got, present, reachable, err := schema.resolveMessageInstance(scopeTarget, probe, ctx)
+		if err != nil {
+			t.Fatalf("resolve nearest enclosing instance: %v", err)
+		}
+		if !present || !reachable || !sameInstance(got, active) {
+			t.Fatalf("resolve nearest enclosing = (present=%v, reachable=%v, same=%v), want the active ancestor", present, reachable, sameInstance(got, active))
 		}
 	})
 
@@ -584,6 +601,19 @@ func TestPhase2D1MessageInstanceCandidates(t *testing.T) {
 		}
 		if !present || !reachable || !sameInstance(got, active) {
 			t.Fatalf("resolve same instance twice = (present=%v, reachable=%v, same=%v), want that single instance", present, reachable, sameInstance(got, active))
+		}
+	})
+
+	t.Run("multiple present list elements in one scope remain ambiguous", func(t *testing.T) {
+		root := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
+		p2d1AppendTargets(t, schema, root, "required_repeated", 1, 2)
+		ctx := newCtx(root)
+		_, _, _, err := schema.resolveMessageInstance("nascodec.test.p2d1.v1.TargetIE", root, ctx)
+		if !IsCode(err, ErrUnsupportedRule) {
+			t.Fatalf("resolve repeated child instances = %v, want ErrUnsupportedRule", err)
+		}
+		if !strings.Contains(err.Error(), "2 distinct active instances") {
+			t.Errorf("ambiguous repeated-child error does not report the candidate count: %v", err)
 		}
 	})
 
@@ -654,29 +684,44 @@ func TestPhase2D1MessageInstanceDecodeEncodeSymmetry(t *testing.T) {
 		}
 	})
 
-	t.Run("two distinct child instances fail closed in both directions", func(t *testing.T) {
+	t.Run("two distinct direct children remain ambiguous in both directions", func(t *testing.T) {
 		msg := newRoot(t)
 		p2d1SetScopeTarget(t, schema, msg, "scope_target", 1)
 		p2d1SetScopeTarget(t, schema, msg, "scope_target_sibling", 1)
 		p2d1SetScopeProbe(t, schema, msg, "scope_probe", 1, 0)
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
+		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) || !strings.Contains(err.Error(), "ambiguous") {
 			t.Fatalf("encode two child instances = %v, want ErrUnsupportedRule", err)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a146010151010152010153020100"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
+		if _, err := schema.Decode(mustHex(t, "7b0000a146010151010152010153020100"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) || !strings.Contains(err.Error(), "ambiguous") {
 			t.Fatalf("decode two child instances = %v, want ErrUnsupportedRule", err)
 		}
 	})
 
-	t.Run("ancestor and direct child instances fail closed together in both directions", func(t *testing.T) {
+	t.Run("near parent resolves instead of a same-type sibling under an ancestor", func(t *testing.T) {
 		msg := newRoot(t)
 		active := p2d1SetScopeTarget(t, schema, msg, "scope_target", 1)
 		p2d1AddScopeTargetProbe(t, schema, active, 1, 0)
-		p2d1SetScopeTarget(t, schema, msg, "scope_target_sibling", 1)
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
-			t.Fatalf("encode ancestor plus child instances = %v, want ErrUnsupportedRule", err)
+		p2d1SetScopeTarget(t, schema, msg, "scope_target_sibling", 2)
+		wire := p2d1Encode(t, schema, msg, ctx)
+		decoded := p2d1Decode(t, schema, wire, ctx)
+		root := decoded.Message.ProtoReflect()
+		gotActive := subMessageField(root, "scope_target")
+		gotSibling := subMessageField(root, "scope_target_sibling")
+		if got := messageField(gotActive, "value").Uint(); got != 1 {
+			t.Errorf("decoded scope_target.value = %d, want 1", got)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a14601015103010100520101"), DecodeOptions{Context: ctx}); !IsCode(err, ErrUnsupportedRule) {
-			t.Fatalf("decode ancestor plus child instances = %v, want ErrUnsupportedRule", err)
+		if got := messageField(gotSibling, "value").Uint(); got != 2 {
+			t.Errorf("decoded scope_target_sibling.value = %d, want 2", got)
+		}
+		probes := repeatedField(gotActive, "probes")
+		if probes.Len() != 1 {
+			t.Fatalf("decoded active probe count = %d, want 1", probes.Len())
+		}
+		if got := messageField(probes.Get(0).Message(), "value").Uint(); got != 1 {
+			t.Errorf("decoded active probe value = %d, want 1", got)
+		}
+		if again := p2d1Encode(t, schema, decoded.Message.ProtoReflect(), ctx); !bytes.Equal(again, wire) {
+			t.Errorf("re-Encode = %x, want %x", again, wire)
 		}
 	})
 
@@ -773,40 +818,40 @@ func TestPhase2D1RepeatedRequiredSemantics(t *testing.T) {
 		}
 	})
 
-	t.Run("conditional REPEATED_REQUIRED follows the condition", func(t *testing.T) {
+	t.Run("conditional REPEATED_REQUIRED does not require prior business context", func(t *testing.T) {
 		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1AppendTargets(t, schema, msg, "required_repeated", 1)
 		wire := p2d1Encode(t, schema, msg, p2d1UplinkContext(false))
 		p2d1Decode(t, schema, wire, p2d1UplinkContext(false))
 
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: p2d1UplinkContext(true)}); !IsCode(err, ErrMissingMandatory) {
-			t.Fatalf("encode with true condition and zero elements = %v, want ErrMissingMandatory", err)
+		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: p2d1UplinkContext(true)}); err != nil {
+			t.Fatalf("Encode with external condition true: %v", err)
 		}
-		if _, err := schema.Decode(wire, DecodeOptions{Context: p2d1UplinkContext(true)}); !IsCode(err, ErrMissingMandatory) {
-			t.Fatalf("decode with true condition and zero elements = %v, want ErrMissingMandatory", err)
+		if _, err := schema.Decode(wire, DecodeOptions{Context: p2d1UplinkContext(true)}); err != nil {
+			t.Fatalf("Decode with external condition true: %v", err)
 		}
 
 		withEntry := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1AppendTargets(t, schema, withEntry, "required_repeated", 1)
 		p2d1AppendTargets(t, schema, withEntry, "conditional_required_repeated", 1)
-		if _, err := schema.Encode(withEntry.Interface(), EncodeOptions{Context: p2d1UplinkContext(false)}); !IsCode(err, ErrConditionViolation) {
-			t.Fatalf("encode present field with false condition = %v, want ErrConditionViolation", err)
+		if _, err := schema.Encode(withEntry.Interface(), EncodeOptions{Context: p2d1UplinkContext(false)}); err != nil {
+			t.Fatalf("Encode with external condition false: %v", err)
 		}
 		conditionalWire := mustHex(t, "7b0000a1460101480101")
-		if _, err := schema.Decode(conditionalWire, DecodeOptions{Context: p2d1UplinkContext(false)}); !IsCode(err, ErrConditionViolation) {
-			t.Fatalf("decode present field with false condition = %v, want ErrConditionViolation", err)
+		if _, err := schema.Decode(conditionalWire, DecodeOptions{Context: p2d1UplinkContext(false)}); err != nil {
+			t.Fatalf("Decode with external condition false: %v", err)
 		}
 		p2d1Decode(t, schema, conditionalWire, p2d1UplinkContext(true))
 	})
 
-	t.Run("missing caller context is not defaulted", func(t *testing.T) {
+	t.Run("missing caller context does not block field presence", func(t *testing.T) {
 		msg := p2d1Message(t, schema, "nascodec.test.p2d1.v1.Phase2D1Message")
 		p2d1AppendTargets(t, schema, msg, "required_repeated", 1)
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{}); !IsCode(err, ErrMissingContext) {
-			t.Fatalf("encode without conditional-list context = %v, want ErrMissingContext", err)
+		if _, err := schema.Encode(msg.Interface(), EncodeOptions{}); err != nil {
+			t.Fatalf("Encode without conditional-list business context: %v", err)
 		}
-		if _, err := schema.Decode(mustHex(t, "7b0000a1460101"), DecodeOptions{}); !IsCode(err, ErrMissingContext) {
-			t.Fatalf("decode without conditional-list context = %v, want ErrMissingContext", err)
+		if _, err := schema.Decode(mustHex(t, "7b0000a1460101"), DecodeOptions{}); err != nil {
+			t.Fatalf("Decode without conditional-list business context: %v", err)
 		}
 	})
 
@@ -900,7 +945,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 			setDynamicString(t, field, "message", "nascodec.test.p2d1.v1.UnrelatedMessage")
 			setDynamicString(t, field, "field", "payload")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with non-scalar condition field = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -909,7 +954,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 		mutated := mutateOperand(t, func(t *testing.T, field protoreflect.Message) {
 			setDynamicString(t, field, "field", "does_not_exist")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with unknown condition field = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -919,7 +964,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 			setDynamicString(t, field, "message", "nascodec.test.p2d1.v1.DoesNotExist")
 			setDynamicString(t, field, "field", "mode")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with unknown condition message = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -932,7 +977,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 			binding := bindings.Get(0).Message()
 			binding.Set(dynamicField(t, binding, "scope"), protoreflect.ValueOfEnum(0))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with invalid binding scope = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -942,7 +987,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 			setDynamicString(t, field, "message", "")
 			setDynamicString(t, field, "field", "required_repeated")
 		})
-		schema, err := Load(mutated, LoadOptions{})
+		schema, err := Load(mutated)
 		if err != nil {
 			t.Fatalf("Load contextual-type fixture: %v", err)
 		}

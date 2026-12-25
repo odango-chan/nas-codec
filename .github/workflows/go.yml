@@ -46,6 +46,7 @@ jobs:
           bash scripts/gen-phase2d3b-fixture.sh "$fixtures/phase2d3b.descriptor.pb"
           bash scripts/gen-phase2d3c-fixture.sh "$fixtures/phase2d3c.descriptor.pb"
           for name in example framing container wire phase2d1 phase2d2a phase2d2a_blocks phase2d2b phase2d3a phase2d3b phase2d3c; do
+            echo "Checking generated descriptor: $name"
             if ! cmp -s "$fixtures/$name.descriptor.pb" "testdata/schema/$name.descriptor.pb"; then
               echo "::error::testdata/schema/$name.descriptor.pb is stale; regenerate it with the pinned protoc and commit the result"
               exit 1
@@ -63,18 +64,51 @@ jobs:
           if [ -n "${unformatted}" ]; then
             echo "unformatted Go files:"
             echo "${unformatted}"
+            while IFS= read -r file; do
+              [ -n "${file}" ] && gofmt -d "${file}"
+            done <<< "${unformatted}"
             exit 1
           fi
+      - name: Compile replay tooling
+        run: |
+          PYTHONPYCACHEPREFIX="$RUNNER_TEMP/python-cache" python -m py_compile \
+            tools/phase2e/replay.py tools/phase2f1/replay.py tools/phase2f2/replay.py
+      - name: Check R4 external replay tool syntax
+        run: python3 -c 'import ast, pathlib; ast.parse(pathlib.Path("tools/r4/replay.py").read_text(encoding="utf-8"))'
       - name: Provision pinned ca-schemas NAS descriptor
         run: |
           set -euo pipefail
           descriptor="$RUNNER_TEMP/nas_schema.descriptor.pb"
           curl --fail --location --silent --show-error --retry 3 --max-time 90 \
-            https://raw.githubusercontent.com/odango-chan/ca-schemas/ad73f803570c698a65934d2c25d7121a9e5bf903/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/f71a0991206a4e002bfc4fb02121ecb387aeb22d/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
             --output "$descriptor"
-          echo "a491e4043069496f92829e358a674cd48d487e8b3cf05cec8a3729b58cffed08  $descriptor" | sha256sum --check
+          echo "9cd48e67cc3eeab6c0049aefefcec541a83a530bce424ea1174ead888c676ff5  $descriptor" | sha256sum --check
           echo "NAS_CODEC_FULL_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
           echo "CA_NAS_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
+      - name: Provision PR #52 base-main descriptor for isolated comparison
+        run: |
+          set -euo pipefail
+          descriptor="$RUNNER_TEMP/nas_schema.main-base.descriptor.pb"
+          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/73b5a7cba27c92217933cec87d414cf408812888/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            --output "$descriptor"
+          echo "858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca  $descriptor" | sha256sum --check
+          echo "NAS_MAIN_BASE_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
+      - name: Verify QoS placement on ca-schemas PR 52 separately from R1
+        run: |
+          set -euo pipefail
+          descriptor="$RUNNER_TEMP/placement.pb"
+          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/22fd70e24eaac91cd57472427d985d8afea0bc40/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            --output "$descriptor"
+          echo "358028e28380f468d3fe24177c68c0d530d4cdd4cb87b4eeab190ac988c52e84  $descriptor" | sha256sum --check
+          echo "NAS_PLACEMENT_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
+          NAS_PLACEMENT_DESCRIPTOR="$descriptor" go test -count=1 -v -run TestPlacement . | tee "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSRuleMinimalReproduction ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSRuleElementLayoutRoundTrip ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSFullPDUUpstreamDerivedVector ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSFullPDUEmptyPacketFilterList ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementFormalRegistryInventory ' "$RUNNER_TEMP/placement.log"
       - name: Require formal descriptor tests to pass without skips
         run: |
           set -euo pipefail
@@ -85,6 +119,12 @@ jobs:
             TestPhase2CRealVectors
             TestPhase2D1FormalDescriptorFacts
             TestPhase2D1RealVectors
+            TestConditionScopeCurrentAncestorAndDirectChild
+            TestConditionScopeRepeatedChildrenUseOnlyTheirParent
+            TestConditionScopeSiblingCannotSatisfyCondition
+            TestConditionScopeEmptyStackFallback
+            TestConditionScopeNonEmptyStackBoundary
+            TestConditionScopeBoundaryDecodeEncodeConsistency
             TestPhase2D2AFormalConditionalBlockBindings
             TestPhase2D2AFormalDescriptorConsistencyFacts
             TestPhase2D2AFormalMutualExclusionLiveInstances
@@ -133,12 +173,17 @@ jobs:
             TestPhase2D6ServiceLevelAaMalformedSharedOctet
             TestPhase2D6UnsupportedSharedShapeFailsClosed
             TestPhase2D6ServiceLevelAaLengthPresence
+            TestRegistrationRequestCapabilityScope
+            TestRegistrationRequestSecurityCapabilitySpareLength
+            TestRegistrationRequestSUCIMultipleActiveIdentityInstances
+            TestCIoTSharedDiscriminator
             TestPhase2F2ExplicitPresenceDescriptor
             TestPhase2F2OptionalScalarPresenceStates
             TestPhase2F2FiveGsMobileIdentityZeroWire
             TestPhase2F2FiveGsMobileIdentityConditionalPresence
-            TestPhase2F2IdentityResponseZeroFieldsParseDecodeEncode
+            TestPhase2F2IdentityResponseZeroFieldsDecodeEncode
             TestPhase2F2IdentityResponseMissingMandatoryStillRejected
+            TestPhase2D7PacketFilterFixedOneofBoundary
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"
@@ -151,6 +196,25 @@ jobs:
           done
       - name: Test
         run: go test -count=1 ./...
+      - name: Build standalone Linux replay driver for external NAS samples
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/nas-replay"
+          mkdir -p "$out"
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$out/replay" ./tools/phase2f2/driver
+          cp "$NAS_CODEC_FULL_DESCRIPTOR" "$out/nas_schema.descriptor.pb"
+          cp "$NAS_PLACEMENT_DESCRIPTOR" "$out/nas_schema.placement-pr52.descriptor.pb"
+          cp "$NAS_MAIN_BASE_DESCRIPTOR" "$out/nas_schema.main-base.descriptor.pb"
+          cp tools/r4/replay.py "$out/replay-r4.py"
+          cd "$out"
+          sha256sum replay nas_schema.descriptor.pb nas_schema.main-base.descriptor.pb nas_schema.placement-pr52.descriptor.pb | tee SHA256SUMS
+      - name: Save replay driver and formal NAS descriptors
+        uses: actions/upload-artifact@v4
+        with:
+          name: nas-replay-linux-amd64
+          path: ${{ runner.temp }}/nas-replay/
+          if-no-files-found: error
+          retention-days: 3
       - name: Race test
         run: go test -count=1 -race ./...
       - name: Ensure tracked files were not modified

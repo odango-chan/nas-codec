@@ -27,6 +27,19 @@ func TestPhase2D3EFormalPacketFilterComponentDiscriminatorOctet(t *testing.T) {
 	}
 	ctx := &evalContext{schema: schema, direction: directionMSToNetwork}
 
+	t.Run("preflight checks only reachable delegation", func(t *testing.T) {
+		if err := schema.checkIEExecutable(md); err != nil {
+			t.Fatalf("known packet filter alternatives blocked by unselected delegation: %v", err)
+		}
+		unknown, err := schema.resolveMessage("ca.protocol.nas.v1.UnknownPacketFilterComponent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := schema.checkIEExecutable(unknown); !IsCode(err, ErrIncompleteRule) {
+			t.Fatalf("unknown component preflight = %v, want INCOMPLETE_RULE", err)
+		}
+	})
+
 	t.Run("match-all component has no value octets", func(t *testing.T) {
 		msg := dynamicpb.NewMessage(md)
 		fd := md.Fields().ByName("match_all")

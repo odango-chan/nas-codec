@@ -17,7 +17,7 @@ func loadPhase2D3AFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read phase2d3a fixture descriptor: %v", err)
 	}
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load phase2d3a fixture descriptor: %v", err)
 	}
@@ -419,11 +419,11 @@ func TestPhase2D3AMessageFieldOpenBoundary(t *testing.T) {
 		if wire != nil {
 			t.Errorf("Encode returned partial wire %x with error %v", wire, err)
 		}
-		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "bad_open_ie", "nascodec.test.p2d3a.v1.P2D3ABadOpenRoot")
+		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "open", "nascodec.test.p2d3a.v1.P2D3ABadOpenRoot")
 	})
 	t.Run("non-terminal open-ended child fails closed on Decode", func(t *testing.T) {
 		_, err := schema.Decode(mustHex(t, "7c0000c17406aabbccdd0000"), DecodeOptions{})
-		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "bad_open_ie", "nascodec.test.p2d3a.v1.P2D3ABadOpenRoot")
+		p2d2bRequireCode(t, err, ErrUnsupportedRule, "", "open", "nascodec.test.p2d3a.v1.P2D3ABadOpenRoot")
 	})
 }
 
@@ -449,7 +449,7 @@ func TestPhase2D3AMessageFieldRequiredChild(t *testing.T) {
 		if wire != nil {
 			t.Errorf("Encode returned partial wire %x with error %v", wire, err)
 		}
-		p2d2bRequireCode(t, err, ErrMissingMandatory, "", "required_ie", "nascodec.test.p2d3a.v1.P2D3ARequired")
+		p2d2bRequireCode(t, err, ErrMissingMandatory, "", "nested", "nascodec.test.p2d3a.v1.P2D3ARequired")
 	})
 }
 

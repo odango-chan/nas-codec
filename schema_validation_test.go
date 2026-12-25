@@ -35,7 +35,7 @@ func TestLoadRejectsInvalidNestedRuleReference(t *testing.T) {
 			raw := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
 				appendStepToSchemaRule(t, meta, "R-ALPHA-ITEM-LAYOUT", tc.ref)
 			})
-			_, err := Load(raw, LoadOptions{})
+			_, err := Load(raw)
 			if !IsCode(err, ErrInvalidDescriptor) {
 				t.Fatalf("Load = %v, want ErrInvalidDescriptor", err)
 			}
@@ -73,7 +73,7 @@ func TestLoadRejectsElementLayoutReferenceCycles(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) { tc.mutate(t, meta) })
-			_, err := Load(raw, LoadOptions{})
+			_, err := Load(raw)
 			if !IsCode(err, ErrInvalidDescriptor) {
 				t.Fatalf("Load = %v, want ErrInvalidDescriptor", err)
 			}
@@ -96,7 +96,7 @@ func TestLoadAllowsElementLayoutRuleReuse(t *testing.T) {
 		appendStepToSchemaRule(t, meta, "R-ALPHA-ITEM-LAYOUT", "R-TEST-REUSE-A")
 		appendStepToSchemaRule(t, meta, "R-ALPHA-VARIANT-LAYOUT", "R-TEST-REUSE-B")
 	})
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("Load of a descriptor set with legitimate rule reuse: %v", err)
 	}

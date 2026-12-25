@@ -327,6 +327,31 @@ func (s *Schema) encodeLayoutDiscriminator(step LayoutStep, md protoreflect.Mess
 	return nil
 }
 
+// A terminal message variant can start in the low bits of the octet
+// containing its sibling discriminator. Length-selected type 1 IEs use
+// sharedOneofs instead and must not consume this octet a second time.
+func (s *Schema) variantSuffixMask(step LayoutStep, md protoreflect.MessageDescriptor, f *Field, rule *Rule, cursor int) (byte, error) {
+	if !step.SharesDiscriminatorOctet {
+		return 0, nil
+	}
+	source, ok := s.fieldByNameOf(md, protoreflect.Name(f.Meta.DiscriminatorSourceField))
+	if !ok || f.Meta.DiscriminatorSourceKind != discriminatorSourceSiblingField ||
+		source.Meta.BitOctet == nil || int(*source.Meta.BitOctet) != cursor || cursor < 1 ||
+		source.Meta.BitMSB == nil || *source.Meta.BitMSB != 8 ||
+		source.Meta.BitWidth == nil || *source.Meta.BitWidth == 0 || *source.Meta.BitWidth >= 8 ||
+		rule == nil || len(rule.ElementLayout.Steps) == 0 {
+		return 0, newError(ErrUnsupportedRule, "cannot locate shared discriminator for %s", f.Desc.FullName())
+	}
+	bits := 8 - *source.Meta.BitWidth
+	first := rule.ElementLayout.Steps[0]
+	start, ok := s.fieldByNameOf(f.Desc.Message(), protoreflect.Name(first.Field))
+	if !ok || first.Kind != layoutStepField || start.Meta.BitOctet == nil || *start.Meta.BitOctet != 1 ||
+		start.Meta.BitMSB == nil || *start.Meta.BitMSB != bits {
+		return 0, newError(ErrInvalidDescriptor, "variant %s does not continue the discriminator octet", f.Desc.FullName())
+	}
+	return byte(1<<bits - 1), nil
+}
+
 func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, e *layoutEncoder, ctx *evalContext, terminal bool) error {
 	oneof := md.Oneofs().ByName(protoreflect.Name(step.Field))
 	if oneof == nil {
@@ -369,8 +394,19 @@ func (s *Schema) encodeOneofVariant(step LayoutStep, md protoreflect.MessageDesc
 		if err := validateValueOctets(f, len(value)); err != nil {
 			return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()); e.MessageTy = string(md.FullName()) })
 		}
-		e.appendBytes(value)
 		captureLen = len(value)
+		if terminal && !namedBounded && step.SharesDiscriminatorOctet {
+			mask, err := s.variantSuffixMask(step, md, f, memberRule, e.cursor)
+			if err != nil {
+				return err
+			}
+			if len(value) == 0 || value[0]&^mask != 0 {
+				return newError(ErrInvalidMessage, "variant %s cannot share its first octet", f.Desc.FullName())
+			}
+			e.data[e.cursor-1] = e.data[e.cursor-1]&^mask | value[0]
+			value = value[1:]
+		}
+		e.appendBytes(value)
 	case protoreflect.BytesKind:
 		if f.Meta.BitWidth != nil {
 			width, start, hasStart, err := fixedBytesLayoutShape(f)
@@ -659,8 +695,46 @@ func (s *Schema) decodeOneofMessageMember(step LayoutStep, md protoreflect.Messa
 		}
 		return s.decodeOneofMessageSub(step, md, f, msg, d, ctx, rule, d.cursor, n)
 	}
+	// Resolve a contract-fixed child boundary before treating a terminal
+	// oneof variant as consuming the rest of its enclosing container. A
+	// terminal variant can still be followed by sibling elements in an outer
+	// repeated-element layout; "terminal" is local to this layout program.
+	if !step.SharesDiscriminatorOctet {
+		if rule == nil {
+			width, fixed := s.fixedMessageValueOctets(f.Desc.Message())
+			if fixed {
+				if d.cursor+width > d.limit {
+					return &Error{Code: ErrTruncated, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
+						Message: "fixed oneof message member exceeds the available octets"}
+				}
+				return s.decodeOneofMessageSub(step, md, f, msg, d, ctx, nil, d.cursor, width)
+			}
+		} else if !mayConsume {
+			member := dynamicpb.NewMessage(f.Desc.Message())
+			consumed, err := s.decodeLayout(rule, f.Desc.Message(), member, d.data[d.cursor:d.limit], ctx)
+			if err != nil {
+				return err
+			}
+			if err := validateValueOctets(f, consumed); err != nil {
+				return annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()); e.MessageTy = string(md.FullName()) })
+			}
+			msg.Set(f.Desc, protoreflect.ValueOfMessage(member))
+			d.cursor += consumed
+			if d.cursor > d.maxEnd {
+				d.maxEnd = d.cursor
+			}
+			return nil
+		}
+	}
 	if terminal {
-		return s.decodeOneofMessageSub(step, md, f, msg, d, ctx, rule, d.cursor, d.limit-d.cursor)
+		start := d.cursor
+		if step.SharesDiscriminatorOctet {
+			if _, err := s.variantSuffixMask(step, md, f, rule, start); err != nil {
+				return err
+			}
+			start--
+		}
+		return s.decodeOneofMessageSub(step, md, f, msg, d, ctx, rule, start, d.limit-start)
 	}
 	if mayConsume {
 		return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
@@ -682,16 +756,8 @@ func (s *Schema) decodeOneofMessageMember(step LayoutStep, md protoreflect.Messa
 		}
 		return nil
 	}
-	width, fixed := s.fixedMessageValueOctets(f.Desc.Message())
-	if !fixed {
-		return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: "variable oneof message member has no length boundary"}
-	}
-	if d.cursor+width > d.limit {
-		return &Error{Code: ErrTruncated, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
-			Message: "fixed oneof message member exceeds the available octets"}
-	}
-	return s.decodeOneofMessageSub(step, md, f, msg, d, ctx, nil, d.cursor, width)
+	return &Error{Code: ErrUnsupportedRule, Field: string(f.Desc.Name()), Offset: d.cursor, MessageTy: string(md.FullName()),
+		Message: "variable oneof message member has no length boundary"}
 }
 
 func (s *Schema) decodeOneofMessageSub(step LayoutStep, md protoreflect.MessageDescriptor, f *Field, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, rule *Rule, offset, n int) error {

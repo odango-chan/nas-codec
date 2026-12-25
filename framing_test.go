@@ -18,12 +18,6 @@ const (
 	framingSchemaFile        = "testdata/schema/framing.proto"
 )
 
-// fullDescriptorSHA256 is the ca-schemas full-schema descriptor identity used
-// by the round-1 acceptance run. The descriptor itself is not committed to this
-// repository; TestFullDescriptorLoadFromEnvironment runs only when a caller
-// provides its path.
-const fullDescriptorSHA256 = "a491e4043069496f92829e358a674cd48d487e8b3cf05cec8a3729b58cffed08"
-
 func framingBytes(t *testing.T) []byte {
 	t.Helper()
 	data, err := os.ReadFile(framingDescriptorSetPath)
@@ -35,7 +29,7 @@ func framingBytes(t *testing.T) []byte {
 
 func loadFramingFixture(t *testing.T) *Schema {
 	t.Helper()
-	schema, err := Load(framingBytes(t), LoadOptions{})
+	schema, err := Load(framingBytes(t))
 	if err != nil {
 		t.Fatalf("cannot load framing descriptor set: %v", err)
 	}
@@ -112,51 +106,45 @@ func mutateDescriptorFileOption(t *testing.T, base *Schema, raw []byte, schemaFi
 	return out
 }
 
-// TestRegistryV7LoadsByDefault verifies native acceptance of the v7 registry
+// TestRegistryV8LoadsByDefault verifies native acceptance of the v8 registry
 // generation and that the caller's list can only narrow, never bypass, the
 // engine's supported set.
-func TestRegistryV7LoadsByDefault(t *testing.T) {
+func TestRegistryV8LoadsByDefault(t *testing.T) {
 	base := loadFramingFixture(t)
 	if got := base.SchemaVersion(); got != "5.0.0" {
 		t.Errorf("schema version = %q, want 5.0.0", got)
 	}
-	if got := base.RulesRegistryVersion(); got != 7 {
-		t.Errorf("rule registry version = %d, want 7", got)
+	if got := base.RulesRegistryVersion(); got != 8 {
+		t.Errorf("rule registry version = %d, want 8", got)
 	}
 	if got := len(base.Rules()); got != 3 {
 		t.Fatalf("rule registry length = %d, want 3", got)
 	}
 	if _, ok := base.Rule("R-FRAMING-OPTIONAL-IE"); !ok {
-		t.Error("v7 registry rule is not available")
+		t.Error("v8 registry rule is not available")
 	}
 	widthRule, ok := base.Rule("R-FRAMING-LENGTH-WIDTH")
 	if !ok {
-		t.Fatal("v7 length-width rule is not available")
+		t.Fatal("v8 length-width rule is not available")
 	}
 	if widthRule.LengthWidth == nil || widthRule.LengthWidth.DefaultWidth != lengthIndicatorOne {
-		t.Errorf("v7 length-width payload was not decoded: %+v", widthRule.LengthWidth)
+		t.Errorf("v8 length-width payload was not decoded: %+v", widthRule.LengthWidth)
 	}
 	lengthRule, ok := base.Rule("R-FRAMING-LENGTH-DERIVATION")
 	if !ok {
-		t.Fatal("v7 length-derivation rule is not available")
+		t.Fatal("v8 length-derivation rule is not available")
 	}
 	if lengthRule.LengthDeriv == nil || lengthRule.LengthDeriv.LengthWidthRuleID != "R-FRAMING-LENGTH-WIDTH" {
-		t.Errorf("v7 length-derivation width dependency = %+v, want R-FRAMING-LENGTH-WIDTH", lengthRule.LengthDeriv)
+		t.Errorf("v8 length-derivation width dependency = %+v, want R-FRAMING-LENGTH-WIDTH", lengthRule.LengthDeriv)
 	}
 
+	// The engine accepts its native v8 registry without caller version options.
 	data := framingBytes(t)
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{7}}); err != nil {
-		t.Fatalf("explicit v7 acceptance: %v", err)
-	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{1}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("caller narrowed to v1 = %v, want ErrUnsupportedRegistryVersion", err)
-	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{7, 99}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("caller requested an unimplemented version = %v, want ErrUnsupportedRegistryVersion", err)
+	if _, err := Load(data); err != nil {
+		t.Fatalf("load native v8 descriptor: %v", err)
 	}
 
-	// A descriptor that actually declares an unknown version must be rejected
-	// even when the caller lists that version.
+	// A descriptor that actually declares an unknown version is rejected.
 	unknown := mutateDescriptorFileOption(t, base, data, framingSchemaFile, func(meta protoreflect.Message) {
 		field := meta.Descriptor().Fields().ByName("rules_registry_version")
 		if field == nil {
@@ -164,11 +152,8 @@ func TestRegistryV7LoadsByDefault(t *testing.T) {
 		}
 		meta.Set(field, protoreflect.ValueOfUint32(6))
 	})
-	if _, err := Load(unknown, LoadOptions{}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("unknown registry version default = %v, want ErrUnsupportedRegistryVersion", err)
-	}
-	if _, err := Load(unknown, LoadOptions{SupportedRegistryVersions: []uint32{6}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("unknown registry version forced by caller = %v, want ErrUnsupportedRegistryVersion", err)
+	if _, err := Load(unknown); !IsCode(err, ErrUnsupportedRegistryVersion) {
+		t.Fatalf("unknown registry version = %v, want ErrUnsupportedRegistryVersion", err)
 	}
 }
 
@@ -193,7 +178,7 @@ func TestRegistryRejectsUnknownRuleKind(t *testing.T) {
 		}
 		rule.Set(kind, protoreflect.ValueOfEnum(99))
 	})
-	_, err := Load(raw, LoadOptions{})
+	_, err := Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("unknown rule kind = %v, want ErrInvalidDescriptor", err)
 	}
@@ -202,10 +187,10 @@ func TestRegistryRejectsUnknownRuleKind(t *testing.T) {
 	}
 }
 
-// TestRegistryRejectsInvalidV7RuleFieldReference verifies that a v7 rule's
+// TestRegistryRejectsInvalidV8RuleFieldReference verifies that a v8 rule's
 // explicit field reference is validated while loading, not only when a message
 // applies the rule.
-func TestRegistryRejectsInvalidV7RuleFieldReference(t *testing.T) {
+func TestRegistryRejectsInvalidV8RuleFieldReference(t *testing.T) {
 	base := loadFramingFixture(t)
 	raw := mutateDescriptorFileOption(t, base, framingBytes(t), framingSchemaFile, func(meta protoreflect.Message) {
 		rules := meta.Mutable(dynamicField(t, meta, "rules")).List()
@@ -216,9 +201,9 @@ func TestRegistryRejectsInvalidV7RuleFieldReference(t *testing.T) {
 		ref := binding.Mutable(dynamicField(t, binding, "field")).Message()
 		ref.Set(dynamicField(t, ref, "field"), protoreflect.ValueOfString("missing_field"))
 	})
-	_, err := Load(raw, LoadOptions{})
+	_, err := Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) {
-		t.Fatalf("invalid v7 rule field reference = %v, want ErrInvalidDescriptor", err)
+		t.Fatalf("invalid v8 rule field reference = %v, want ErrInvalidDescriptor", err)
 	}
 	if !strings.Contains(err.Error(), "missing_field") {
 		t.Errorf("invalid field reference error does not identify the field: %v", err)
@@ -270,8 +255,8 @@ func TestMandatoryNonIEILvAndLvE(t *testing.T) {
 	if got := messageField(subMessageField(msg, "optional_ie"), "value").Uint(); got != 0x11 {
 		t.Errorf("optional IE payload = 0x%X, want 0x11", got)
 	}
-	if decoded.RulesRegistryVersion != 7 {
-		t.Errorf("decoded registry version = %d, want 7", decoded.RulesRegistryVersion)
+	if decoded.RulesRegistryVersion != 8 {
+		t.Errorf("decoded registry version = %d, want 8", decoded.RulesRegistryVersion)
 	}
 
 	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
@@ -299,6 +284,76 @@ func TestMandatoryNonIEILvAndLvE(t *testing.T) {
 	// Truncated mandatory value must fail closed with an offset-aware error.
 	if _, err := schema.Decode(mustHex(t, "7c01910501ab0002cd"), DecodeOptions{}); !IsCode(err, ErrTruncated) {
 		t.Fatalf("truncated LV-E value = %v, want ErrTruncated", err)
+	}
+}
+
+// TestUnknownNonComprehensionIEIsIgnored verifies the 5GS unknown-IEI
+// framing rules for TV/T, TLV and TLV-E IEs. Unknown comprehension-required
+// IEIs remain errors.
+func TestUnknownNonComprehensionIEIsIgnored(t *testing.T) {
+	schema := loadFramingFixture(t)
+	base := "7c01910501ab0002cdef2a0111"
+	cases := []struct {
+		name   string
+		suffix string
+	}{
+		{"unknown TV/T type 1", "99"},
+		{"unknown TLV type 4", "2002aabb"},
+		{"unknown TLV-E type 6", "750002aabb"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wire := mustHex(t, base+tc.suffix)
+			decoded, err := schema.Decode(wire, DecodeOptions{})
+			if err != nil {
+				t.Fatalf("decode unknown non-comprehension IE: %v", err)
+			}
+			if got := messageField(subMessageField(decoded.Message.ProtoReflect(), "optional_ie"), "value").Uint(); got != 0x11 {
+				t.Fatalf("known optional IE = 0x%X, want 0x11", got)
+			}
+			encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+			if err != nil {
+				t.Fatalf("encode after ignoring unknown IE: %v", err)
+			}
+			if want := mustHex(t, base); !bytes.Equal(encoded, want) {
+				t.Fatalf("encode after ignoring unknown IE = %x, want %x", encoded, want)
+			}
+		})
+	}
+}
+
+func TestUnknownComprehensionRequiredIEIsRejected(t *testing.T) {
+	schema := loadFramingFixture(t)
+	base := "7c01910501ab0002cdef2a0111"
+	for _, iei := range []string{"0a01aa", "7e0001aa"} {
+		t.Run(iei, func(t *testing.T) {
+			_, err := schema.Decode(mustHex(t, base+iei), DecodeOptions{})
+			if !IsCode(err, ErrUnknownIEI) {
+				t.Fatalf("decode comprehension-required unknown IEI = %v, want ErrUnknownIEI", err)
+			}
+		})
+	}
+}
+
+// TestRepeatedNonRepeatableIEKeepsFirst verifies TS 24.501 7.6.3: when an IE's
+// repetition is not specified, only the first occurrence is handled and later
+// occurrences are ignored.
+func TestRepeatedNonRepeatableIEKeepsFirst(t *testing.T) {
+	schema := loadFramingFixture(t)
+	wire := mustHex(t, "7c01910501ab0002cdef2a01112a0122")
+	decoded, err := schema.Decode(wire, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("decode repeated non-repeatable IE: %v", err)
+	}
+	if got := messageField(subMessageField(decoded.Message.ProtoReflect(), "optional_ie"), "value").Uint(); got != 0x11 {
+		t.Fatalf("first optional IE value = 0x%X, want 0x11", got)
+	}
+	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("encode message after ignoring repeated IE: %v", err)
+	}
+	if want := mustHex(t, "7c01910501ab0002cdef2a0111"); !bytes.Equal(encoded, want) {
+		t.Fatalf("encoded repeated IE message = %x, want %x", encoded, want)
 	}
 }
 
@@ -520,14 +575,11 @@ func TestFullDescriptorLoadFromEnvironment(t *testing.T) {
 	if schema == nil {
 		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
 	}
-	if got := schema.DescriptorSHA256(); got != fullDescriptorSHA256 {
-		t.Errorf("descriptor SHA-256 = %s, want %s", got, fullDescriptorSHA256)
-	}
 	if got := schema.SchemaVersion(); got != "2.4.0" {
 		t.Errorf("schema version = %q, want 2.4.0", got)
 	}
-	if got := schema.RulesRegistryVersion(); got != 7 {
-		t.Errorf("registry version = %d, want 7", got)
+	if got := schema.RulesRegistryVersion(); got != 8 {
+		t.Errorf("registry version = %d, want 8", got)
 	}
 	if got := len(schema.Rules()); got != 833 {
 		t.Errorf("rules = %d, want 833", got)
@@ -721,9 +773,47 @@ func loadExternalFullDescriptor(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read full descriptor: %v", err)
 	}
-	schema, err := Load(data, LoadOptions{})
+	schema, err := Load(data)
 	if err != nil {
 		t.Fatalf("default Load of the full descriptor: %v", err)
 	}
 	return schema
+}
+
+func TestRejectSemanticOnlyWireRules(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		path   string
+		source string
+		id     string
+	}{
+		{"wrong kind", framingDescriptorSetPath, framingSchemaFile, "R-FRAMING-LENGTH-WIDTH"},
+		{"nested block", phase2d2bFixtureDescriptorPath, "phase2d2b.proto", "R-P2D2B-NESTED-INNER"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := os.ReadFile(tc.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			base, err := Load(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := mutateDescriptorFileOption(t, base, data, tc.source, func(meta protoreflect.Message) {
+				rules := meta.Get(meta.Descriptor().Fields().ByName("rules")).List()
+				for i := 0; i < rules.Len(); i++ {
+					r := rules.Get(i).Message()
+					fields := r.Descriptor().Fields()
+					if r.Get(fields.ByName("id")).String() == tc.id {
+						r.Set(fields.ByName("readiness"), protoreflect.ValueOfEnum(protoreflect.EnumNumber(readinessSemanticOnly)))
+						return
+					}
+				}
+				t.Fatalf("missing fixture rule %s", tc.id)
+			})
+			if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), tc.id) {
+				t.Fatalf("expected invalid descriptor identifying %s, got %v", tc.id, err)
+			}
+		})
+	}
 }

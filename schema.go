@@ -1,11 +1,8 @@
 package nascodec
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"sort"
-	"strings"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protodesc"
@@ -25,48 +22,19 @@ import (
 // execution capability is a separate axis and unsupported rule kinds,
 // unsupported condition operands and INCOMPLETE rules still fail closed when an
 // operation needs them.
-const ContractRulesRegistryVersion uint32 = 7
+const ContractRulesRegistryVersion uint32 = 8
 
 // supportedRulesRegistryVersions is the closed set of rule-registry
 // generations whose rule structure this engine build can decode. This engine
-// supports registry v7 only. Registry v1 is not accepted through a compatibility
+// supports registry v8 only. Registry v1 is not accepted through a compatibility
 // path; an unlisted version is rejected instead of being interpreted or
 // bypassed. A registry version is not the nascodec.v1 contract namespace.
-var supportedRulesRegistryVersions = [...]uint32{7}
-
-// LoadOptions controls descriptor loading and schema identity verification.
-//
-// The zero value accepts any declared schema version and only the rule registry
-// version implemented by this engine build. The engine never binds itself to a
-// fixed descriptor digest or to a fixed schema version: a caller that needs a
-// reproducible input pins it explicitly through ExpectedSHA256 and, optionally,
-// SupportedSchemaVersions.
-type LoadOptions struct {
-	// ExpectedSHA256 is the expected hex SHA-256 of the descriptor set bytes.
-	// When empty the digest is not checked; the loaded digest is still reported
-	// by Schema.DescriptorSHA256 and Decoded.DescriptorSHA256. When set, a
-	// mismatch fails with ErrDescriptorDigestMismatch.
-	ExpectedSHA256 string
-	// SupportedSchemaVersions restricts the accepted schema_version values
-	// declared by the descriptor set's files. When empty, any version declared
-	// consistently by the schema files is accepted, because the schema version
-	// belongs to the caller's schema and not to this engine.
-	SupportedSchemaVersions []string
-	// SupportedRegistryVersions restricts the accepted embedded rule registry
-	// versions. When empty it selects the engine's closed set of implemented
-	// registry generations ({5}). A non-empty value may only narrow that set:
-	// it can never make an unimplemented version acceptable. A requested version
-	// outside the engine's implemented set is rejected, and the embedded
-	// registry version must appear in both the engine's set and the caller's
-	// list.
-	SupportedRegistryVersions []uint32
-}
+var supportedRulesRegistryVersions = [...]uint32{8}
 
 // Schema is a loaded, validated NAS schema. It is immutable after loading and
 // safe for concurrent Decode/Encode calls.
 type Schema struct {
 	raw             []byte
-	sha256          string
 	files           *protoregistry.Files
 	filesMeta       map[string]*FileMeta
 	spec            string
@@ -89,6 +57,7 @@ type Schema struct {
 	// messages). It is a cache derived from the DescriptorSet.
 	fieldsByMessage map[protoreflect.FullName][]*Field
 	fieldByName     map[protoreflect.FullName]map[protoreflect.Name]*Field
+	placementPlans  map[placementPlanKey]*placementPlan
 }
 
 type extSet struct {
@@ -171,16 +140,10 @@ type epdGroup struct {
 // Load parses and validates the FileDescriptorSet bytes and returns the derived
 // execution schema. The returned Schema contains an internal execution cache
 // derived entirely from the DescriptorSet; it is not an authored model.
-func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
+func Load(descriptorSet []byte) (*Schema, error) {
 	if len(descriptorSet) == 0 {
 		return nil, newError(ErrInvalidDescriptor, "empty FileDescriptorSet")
 	}
-	sum := sha256.Sum256(descriptorSet)
-	digest := hex.EncodeToString(sum[:])
-	if expected := opts.ExpectedSHA256; expected != "" && !strings.EqualFold(expected, digest) {
-		return nil, newError(ErrDescriptorDigestMismatch, "descriptor SHA-256 is %s, expected %s", digest, expected)
-	}
-
 	fds := &descriptorpb.FileDescriptorSet{}
 	if err := proto.Unmarshal(descriptorSet, fds); err != nil {
 		return nil, newError(ErrInvalidDescriptor, "cannot unmarshal FileDescriptorSet: %v", err)
@@ -192,7 +155,6 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 
 	s := &Schema{
 		raw:             descriptorSet,
-		sha256:          digest,
 		files:           files,
 		filesMeta:       map[string]*FileMeta{},
 		rules:           map[string]*Rule{},
@@ -204,12 +166,13 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 		ieRuleCache:     map[protoreflect.FullName][]*Rule{},
 		fieldsByMessage: map[protoreflect.FullName][]*Field{},
 		fieldByName:     map[protoreflect.FullName]map[protoreflect.Name]*Field{},
+		placementPlans:  map[placementPlanKey]*placementPlan{},
 	}
 
 	if err := s.resolveExtensions(); err != nil {
 		return nil, err
 	}
-	if err := s.loadFileMetadata(opts); err != nil {
+	if err := s.loadFileMetadata(); err != nil {
 		return nil, err
 	}
 	if err := s.loadRuleRegistry(); err != nil {
@@ -225,6 +188,9 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 		return nil, err
 	}
 	if err := s.validateRuleReferences(); err != nil {
+		return nil, err
+	}
+	if err := s.buildPlacementPlans(); err != nil {
 		return nil, err
 	}
 	if err := s.validateConsistencyRules(); err != nil {
@@ -267,10 +233,6 @@ func (s *Schema) prewarmRuleCaches() error {
 	}
 	return nil
 }
-
-// DescriptorSHA256 returns the SHA-256 of the loaded descriptor set bytes,
-// whether or not the caller pinned an expected digest with LoadOptions.ExpectedSHA256.
-func (s *Schema) DescriptorSHA256() string { return s.sha256 }
 
 // SchemaVersion returns the schema version declared by the descriptor set.
 func (s *Schema) SchemaVersion() string { return s.schemaVersion }
@@ -349,7 +311,7 @@ func (s *Schema) resolveExtensions() error {
 	return nil
 }
 
-func (s *Schema) loadFileMetadata(opts LoadOptions) error {
+func (s *Schema) loadFileMetadata() error {
 	var schemaVersions []string
 	var registryVersions []uint32
 	identities := map[string]bool{}
@@ -404,34 +366,11 @@ func (s *Schema) loadFileMetadata(opts LoadOptions) error {
 	s.schemaVersion = schemaVersions[0]
 	s.registryVersion = registryVersions[0]
 
-	if acceptedSchemas := opts.SupportedSchemaVersions; len(acceptedSchemas) != 0 && !containsString(acceptedSchemas, s.schemaVersion) {
-		return &Error{Code: ErrUnsupportedSchemaVersion, Offset: -1,
-			Message: fmt.Sprintf("schema version %q is not accepted by the caller (accepted %v)", s.schemaVersion, acceptedSchemas)}
-	}
-	acceptedRegistry := append([]uint32(nil), supportedRulesRegistryVersions[:]...)
-	if requested := opts.SupportedRegistryVersions; len(requested) != 0 {
-		for _, v := range requested {
-			if !containsUint32(acceptedRegistry, v) {
-				return &Error{Code: ErrUnsupportedRegistryVersion, Offset: -1,
-					Message: fmt.Sprintf("requested rule registry version %d is not supported by this engine build (supported %v)", v, acceptedRegistry)}
-			}
-		}
-		acceptedRegistry = append([]uint32(nil), requested...)
-	}
-	if !containsUint32(acceptedRegistry, s.registryVersion) {
+	if !containsUint32(supportedRulesRegistryVersions[:], s.registryVersion) {
 		return &Error{Code: ErrUnsupportedRegistryVersion, Offset: -1,
-			Message: fmt.Sprintf("rule registry version %d is not supported by this engine build (supported %v)", s.registryVersion, acceptedRegistry)}
+			Message: fmt.Sprintf("rule registry version %d is not supported by this engine build (supported %v)", s.registryVersion, supportedRulesRegistryVersions)}
 	}
 	return nil
-}
-
-func containsString(values []string, want string) bool {
-	for _, v := range values {
-		if v == want {
-			return true
-		}
-	}
-	return false
 }
 
 func containsUint32(values []uint32, want uint32) bool {
@@ -480,11 +419,21 @@ func (s *Schema) loadRuleRegistry() error {
 			if !validRuleReadiness(rule.Readiness) {
 				return newError(ErrInvalidDescriptor, "rule %s declares unknown readiness %d", rule.ID, rule.Readiness)
 			}
+			if rule.Readiness == readinessSemanticOnly && rule.Kind != ruleKindConditional {
+				return newError(ErrInvalidDescriptor, "semantic-only rule %s must be conditional", rule.ID)
+			}
 			if _, exists := s.rules[rule.ID]; exists {
 				return newError(ErrInvalidDescriptor, "duplicate rule id %q", rule.ID)
 			}
 			s.rules[rule.ID] = rule
 			decoded++
+		}
+	}
+	for _, rule := range s.rules {
+		if rule.ElementLayout != nil {
+			if err := s.checkLayoutReadiness(rule.ElementLayout.Steps); err != nil {
+				return err
+			}
 		}
 	}
 	if decoded == 0 {
@@ -493,6 +442,18 @@ func (s *Schema) loadRuleRegistry() error {
 	for _, fm := range s.filesMeta {
 		if fm.RuleCount != 0 && fm.RuleCount != decoded {
 			return newError(ErrInvalidDescriptor, "declared rule count %d differs from decoded registry %d", fm.RuleCount, decoded)
+		}
+	}
+	return nil
+}
+
+func (s *Schema) checkLayoutReadiness(steps []LayoutStep) error {
+	for _, step := range steps {
+		if r := s.rules[step.ConditionRuleID]; r != nil && r.Readiness == readinessSemanticOnly {
+			return newError(ErrInvalidDescriptor, "semantic-only rule %s cannot determine wire layout", r.ID)
+		}
+		if err := s.checkLayoutReadiness(step.Steps); err != nil {
+			return err
 		}
 	}
 	return nil
