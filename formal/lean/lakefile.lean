@@ -3,4 +3,5 @@ open Lake DSL
 
 package placementProof
 
-lean_lib PlacementProof
+lean_lib PlacementProof where
+  roots := #[`PlacementProof]
