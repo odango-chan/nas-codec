@@ -11,8 +11,10 @@ separately supplied descriptors:
 | B | baseline (`d1a7528...`) | new `520273ad...` |
 | C | Phase 2-F.2 head | new `520273ad...` |
 
-The optional `--include-new-code-old-descriptor` adds group D. The driver passes each supplied descriptor directly to `Load`. The replay script
-continues to verify the corpus files; it does not impose a descriptor digest pin.
+The optional `--include-new-code-old-descriptor` adds group D. The baseline-only
+driver uses the historical `LoadOptions` call shape needed by the old code; the
+current driver calls `Load(descriptorSet)`. The replay script continues to verify
+the corpus files and does not impose a descriptor digest pin.
 Neither the corpus nor the descriptor is vendored in this repository.
 
 ## Inputs
