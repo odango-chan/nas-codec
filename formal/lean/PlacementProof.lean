@@ -495,11 +495,15 @@ theorem decode_field_from_packed_sides
   have hpow :
       2 ^ (offset + width) = 2 ^ offset * 2 ^ width := by
     rw [Nat.pow_add]
-    rfl
   have hhigherFactor :
       encodePlacedFields higher =
         encodeAtOffset offset (multiple * 2 ^ width) := by
-    rw [hmultiple, hpow]
+    calc
+      encodePlacedFields higher = multiple * 2 ^ (offset + width) := hmultiple
+      _ = (multiple * 2 ^ width) * 2 ^ offset := by
+        rw [hpow]
+        ac_rfl
+      _ = encodeAtOffset offset (multiple * 2 ^ width) := rfl
   have hcore :=
     decode_at_offset_ignores_bounded_lower_and_width_multiple
       offset width value (encodePlacedFields lower) multiple
