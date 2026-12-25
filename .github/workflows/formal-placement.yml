@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -73,6 +73,7 @@ jobs:
           lake env lean RegistryCheckerProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean RegistryConstructionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean RegistryDispatchProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean RegistryBuildDispatchProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -351,6 +352,7 @@ jobs:
               "traverse_bounded_none_iff",
               "traverse_bounded_some_iff",
               "encodeFieldListBytes_length",
+              "build_registry_dispatch_wire_consistent",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
