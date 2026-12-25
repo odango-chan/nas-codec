@@ -316,7 +316,7 @@ theorem decode_encode_msb_field_octets
   have hscaled : value * 2 ^ padding < 256 ^ count := by
     calc
       value * 2 ^ padding < 2 ^ width * 2 ^ padding :=
-        Nat.mul_lt_mul_of_pos_right hvalue (Nat.pow_pos (by decide) _)
+        Nat.mul_lt_mul_of_pos_right hvalue (Nat.pow_pos (by decide))
       _ = 256 ^ count := hpower
   have hround := decode_encode_big_endian_octets count
     (value * 2 ^ padding) hscaled
@@ -324,8 +324,14 @@ theorem decode_encode_msb_field_octets
       (encodeMSBFieldOctets width value).length = count := by
     simp [encodeMSBFieldOctets, encodeBigEndianOctets, count,
       bitFieldOctetCount, encode_octets_length]
-  have hdivide : value * 2 ^ padding / 2 ^ padding = value :=
-    Nat.mul_div_cancel_right value (Nat.pow_pos (by decide) _)
+  let scale := 2 ^ padding
+  have hscale : 0 < scale := by
+    dsimp [scale]
+    exact Nat.pow_pos (by decide)
+  have hdivide : value * scale / scale = value := by
+    apply Nat.div_eq_of_lt_le
+    · simp [Nat.mul_comm]
+    · exact Nat.mul_lt_mul_of_pos_right (Nat.lt_succ_self value) hscale
   have hencoded :
       decodeBigEndianOctets (encodeMSBFieldOctets width value) =
         value * 2 ^ padding := by
@@ -334,7 +340,7 @@ theorem decode_encode_msb_field_octets
       (encodeMSBFieldOctets width value).length =
         bitFieldOctetCount width := by
     simpa [count] using hlength
-  simp [decodeMSBFieldOctets, hlength', hencoded, hdivide]
+  simp [decodeMSBFieldOctets, hlength', hencoded, padding, scale, hdivide]
 
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
