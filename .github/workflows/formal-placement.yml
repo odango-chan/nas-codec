@@ -27,13 +27,14 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoByteMaskProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoByteIndexProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoUInt8BridgeProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoByteUpdateProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -98,6 +99,11 @@ jobs:
               "go_uint8_view_reverse",
               "go_uint8_slice_length",
               "go_uint8_slice_roundtrip",
+              "go_update_octet_length",
+              "go_update_octet_selected",
+              "go_update_octet_other",
+              "go_update_octet_selected_bit",
+              "go_update_octet_other_bit",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
