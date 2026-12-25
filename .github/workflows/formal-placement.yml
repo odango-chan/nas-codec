@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -46,6 +46,7 @@ jobs:
           lake env lean MessageRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageReverseRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ErrorBoundaryProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ErrorPropagationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean DispatchOffsetProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean HeaderSelectorProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageRejectionProof.lean 2>&1 | tee -a proof-audit.log
@@ -240,6 +241,18 @@ jobs:
               "resolve_instance_member",
               "resolve_instance_type_matches",
               "resolve_instance_not_sibling",
+              "ErrorOutcome.bind_ok",
+              "ErrorOutcome.bind_error",
+              "ErrorOutcome.bind_assoc",
+              "ErrorOutcome.map_ok",
+              "ErrorOutcome.map_error",
+              "ErrorOutcome.combine_ok_ok",
+              "ErrorOutcome.combine_error_left",
+              "ErrorOutcome.combine_ok_right",
+              "ErrorOutcome.traverse_nil",
+              "ErrorOutcome.traverse_cons_error",
+              "ErrorOutcome.traverse_error_origin",
+              "ErrorOutcome.traverse_ok_length",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
