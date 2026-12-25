@@ -311,7 +311,8 @@ theorem decode_encode_msb_field_octets
         rw [Nat.pow_add]
       _ = 2 ^ (8 * count) := by rw [hpad]
       _ = (2 ^ 8) ^ count := by rw [Nat.pow_mul]
-      _ = 256 ^ count := by norm_num
+      _ = 256 ^ count := by
+        rw [show 2 ^ 8 = 256 by decide]
   have hscaled : value * 2 ^ padding < 256 ^ count := by
     calc
       value * 2 ^ padding < 2 ^ width * 2 ^ padding :=
@@ -325,8 +326,15 @@ theorem decode_encode_msb_field_octets
       bitFieldOctetCount, encode_octets_length]
   have hdivide : value * 2 ^ padding / 2 ^ padding = value :=
     Nat.mul_div_cancel_right value (Nat.pow_pos (by decide) _)
-  simp [decodeMSBFieldOctets, encodeMSBFieldOctets, count, padding,
-    hlength, hround, hdivide]
+  have hencoded :
+      decodeBigEndianOctets (encodeMSBFieldOctets width value) =
+        value * 2 ^ padding := by
+    simpa [encodeMSBFieldOctets, count, padding] using hround
+  have hlength' :
+      (encodeMSBFieldOctets width value).length =
+        bitFieldOctetCount width := by
+    simpa [count] using hlength
+  simp [decodeMSBFieldOctets, hlength', hencoded, hdivide]
 
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
