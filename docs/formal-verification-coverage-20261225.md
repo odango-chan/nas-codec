@@ -25,9 +25,10 @@ main
                                                                              └─ #59 Phase 7-B MessageReverseRoundTrip  89e4b4a
                                                                                   └─ #60 Phase 8-A ErrorBoundary  4d776f8
                                                                                        └─ #61 Phase 6-B DispatchOffset  d87f754
+                                                                                           └─ #62 Phase 6-C HeaderSelector  d09b942
 ```
 
-All eighteen are OPEN / Draft proof PRs. They change only the isolated
+All nineteen are OPEN / Draft proof PRs. They change only the isolated
 `formal/lean` proof package and its workflow; none changes production Go code,
 the Descriptor contract or the public API. The formal chain is independent of
 the Codec PR stack and is not an ancestor of the integration candidate.
@@ -54,11 +55,12 @@ the Codec PR stack and is not an ancestor of the integration candidate.
 | #59 | 7-B — MessageReverseRoundTripProof | `89e4b4a2de1a88765d051025c2a99f4f960e1f3a` | [51813828777](https://github.com/odango-chan/nas-codec/actions/runs/51813828777) — SUCCESS |
 | #60 | 8-A — ErrorBoundaryProof | `4d776f865b9d251ca0343152c2310f9f6b3d61fe` | [51814978099](https://github.com/odango-chan/nas-codec/actions/runs/51814978099) — SUCCESS |
 | #61 | 6-B — DispatchOffsetProof | `d87f754f138108f0d8a3ec64d58c1abdd16f9cc2` | [51816238080](https://github.com/odango-chan/nas-codec/actions/runs/51816238080) — SUCCESS |
+| #62 | 6-C — HeaderSelectorProof | `d09b9428f7df6bdfb2f301e7d9c8bd31758fcdd2` | [51817251223](https://github.com/odango-chan/nas-codec/actions/runs/51817251223) — SUCCESS |
 
-The Lean workflow builds all eighteen proof modules, requires an explicit axiom
-audit for each of 156 named theorems, rejects `sorryAx`, and allows only
+The Lean workflow builds all nineteen proof modules, requires an explicit axiom
+audit for each of 160 named theorems, rejects `sorryAx`, and allows only
 reviewed Lean core axioms (`propext`, `Classical.choice`, `Quot.sound`). The
-snapshot contains 166 theorem declarations in eighteen modules; the remaining
+snapshot contains 170 theorem declarations in nineteen modules; the remaining
 helper theorems are still kernel-checked by the module build.
 
 ## Relation to the unified candidate
@@ -97,6 +99,7 @@ not a proof of the whole Codec.
 | Phase 5-A `ScopeResolutionProof.lean` | Lexical scope lookup (missing/unique/ambiguous), nearest-scope resolution, inner shadowing, outer fallback, ambiguity blocking outer unique binding, all-missing stack | Abstract lexical-name model; no dynamic ProtoBuf instance identity, real reference evaluator, sibling discovery, repeated/nested traversal or Go source refinement. |
 | Phase 6-A `MessageDispatchProof.lean` | EPD/message-type dispatch lookup, unknown EPD/selector rejection, unique found message, duplicate ambiguity, nonempty group/selector invariants | Abstract dispatch table; no selector-offset agreement, registry construction, header parsing, full descriptor-to-execution-path coverage or Go source refinement. |
 | Phase 6-B `DispatchOffsetProof.lean` | Common EPD group selector offset, all-member agreement, conflicting-offset rejection, unique found entry extraction and successful-dispatch offset consistency | Abstract dispatch table; no actual descriptor registry construction, header parsing or full descriptor-to-execution-path coverage. |
+| Phase 6-C `HeaderSelectorProof.lean` | Bounded one-octet wire selector read, truncation rejection, byte bound, and successful-dispatch entry consistency with the agreed EPD offset | Abstract header selector extraction; no actual descriptor registry construction, selector-offset derivation from descriptors or full descriptor-to-execution-path coverage. |
 | Phase 7-A `MessageRoundTripProof.lean` | `Decode(Encode(x)) = x` for a generic micro-message with one header octet and optional one-octet length-delimited payload below 256 bytes; supporting one-octet length-prefix lemma | Micro-message model only; no reverse `Encode(Decode(b)) = b`, full Descriptor-driven layout, conditions/Placement or Go source refinement. |
 | Phase 7-B `MessageReverseRoundTripProof.lean` | `Encode(Decode(b)) = b` for valid canonical bytes of the same simple micro-message; cursor-advance and zero-cursor one-octet value lemmas | Micro-message model only; no full Descriptor-driven layout, multiple/variable/conditional fields, Placement, semantic normalization or Go source refinement. |
 | Phase 8-A `ErrorBoundaryProof.lean` | Checked UInt64 addition rejects overflow and returns exact sums; bounded slice success/rejection, result length and bounds postconditions, zero-length read | Generic abstract error model; no Go `int` implementation, complete Runtime error propagation, termination/resource bounds or Go source refinement. |
@@ -119,7 +122,7 @@ Legend:
 | Length and scope consistency | **Partial (abstract length measures/selection/scope resolution) + tested only for derivations/runtime evaluator** | Phases 3-A/3-B/3-C prove big-endian length-prefix reading, encoded-prefix round trip, following/inclusive boundary arithmetic, Go width restriction, constant/named-field measure arithmetic, and LENGTH_WIDTH default/case/conflict selection under explicit premises. Phase 5-A models lexical scope lookup, nearest-hit resolution, outer fallback and same-scope ambiguity. No Lean model yet of actual descriptor field lookup, length derivation/counts, runtime named-field lookup, dynamic ProtoBuf instance identity, real reference evaluator or conditional-block binding; candidate scope/length tests remain empirical. |
 | Decode/Encode semantic round-trip | **Proved (abstract) / partial** | Abstract fixed-width MSB-first field and shared-buffer round trips are proved; Phase 7-A proves `Decode(Encode(x)) = x` for a generic one-header/optional length-delimited payload micro-message and Phase 7-B proves canonical `Encode(Decode(b)) = b` for its valid bytes. The whole message pipeline with variable-length fields, repeated/oneof layouts, conditions and Placement is not proved. Full tests and the actual samples-only R4 replay are tests/diagnostics, not completeness proof. |
 | Placement execution path coverage | **Abstract partial; tested paths** | Lean covers fixed-coordinate packed fields and their shared-buffer composition, not the R1 sequential segment interpreter or every Element Layout. Candidate tests assert 10 formal Placement rules / 24 segments = 3 segment-codec + 21 Element-Layout + 0 fail-closed, and exercise QoS/full-PDU vectors. This is test coverage, not a theorem that all 24 production paths are correct. |
-| Message dispatch coverage | **Partial (abstract dispatch lookup/offset agreement) + tested** | Phases 6-A/6-B prove EPD/message-type lookup, unknown EPD/selector rejection, unique found message, duplicate ambiguity, and selector-offset agreement across an EPD group. They do not prove actual descriptor registry construction, header parsing or full descriptor-to-execution-path coverage. |
+| Message dispatch coverage | **Partial (abstract dispatch lookup/offset agreement/header selector) + tested** | Phases 6-A/6-B/6-C prove EPD/message-type lookup, unknown EPD/selector rejection, unique found message, duplicate ambiguity, selector-offset agreement and bounded wire-selector extraction/dispatch consistency. They do not prove actual descriptor registry construction, descriptor-derived selector offsets or full descriptor-to-execution-path coverage. |
 | Conditional rule execution consistency | **Partial (abstract presence truth table) + tested** | Phase 4-A proves three-valued condition evaluation for an abstract AST, unknown short-circuit boundaries, determinism, and the three presence-relation truth tables. No Lean proof yet of the actual Descriptor evaluator, reference/scope resolution, readiness classification or Decode/Encode evaluator equivalence; candidate scope and formal-descriptor tests remain empirical. |
 | Completeness for the valid input domain | **Not proved** | The abstract field encoder accepts all in-range values for its fixed-width model, but no theorem states that every valid NAS/3GPP message in the full domain decodes and round-trips. The actual samples-only PR #52-head replay at integration head `030d5aa` gives 244/299 unique MATCH; that empirical rate is not a completeness result. |
 | Explicit rejection of invalid input | **Partial** | Lean proves out-of-range checked field encoding rejection, empty ByteArray rejection, and Phase 8-A checked UInt64 overflow/bounded-slice rejection. Candidate negative/CHECK tests cover malformed/truncated/unknown/comprehension-required/security-wrapped inputs and fail-closed conditions. No theorem proves every malformed full message is rejected with a defined error rather than merely failing later. |
