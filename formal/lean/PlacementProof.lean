@@ -75,7 +75,7 @@ The hypotheses bound each value to its declared bit width.
 -/
 theorem segment_3_2_3_round_trip
     (a b c : Nat)
-    (ha : a < 8) (hb : b < 4) (hc : c < 8) :
+    (hb : b < 4) (hc : c < 8) :
     unpackA (packSegment a b c) = a ∧
     unpackB (packSegment a b c) = b ∧
     unpackC (packSegment a b c) = c := by
@@ -123,20 +123,20 @@ def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
 
 /-- Decode exactly one byte; byte arrays of other lengths are rejected. -/
 def decodeOctetByteArray (bytes : ByteArray) : Option Nat :=
-  if h : bytes.size = 1 then
-    some (bytes.get! 0).toNat
+  if bytes.data.size == 1 then
+    (bytes.data[0]?).map UInt8.toNat
   else
     none
 
 /-- A one-octet ByteArray round trip preserves every 8-bit value. -/
 theorem byte_array_octet_round_trip (wire : Fin 256) :
     decodeOctetByteArray (encodeOctetByteArray wire) = some wire.val := by
-  simp [decodeOctetByteArray, encodeOctetByteArray, Nat.mod_eq_of_lt wire.isLt]
+  simp [decodeOctetByteArray, encodeOctetByteArray]
 
 /-- ByteArray decoding rejects empty input. -/
 theorem byte_array_rejects_empty :
-    decodeOctetByteArray ByteArray.empty = none := by
-  simp [decodeOctetByteArray, ByteArray.empty]
+    decodeOctetByteArray (ByteArray.mk #[]) = none := by
+  simp [decodeOctetByteArray]
 
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
