@@ -1105,7 +1105,7 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 			}
 			// An optional field at the end of a length-bounded element is
 			// absent when the element boundary has already been reached.
-			if f.Meta.Presence == presenceOptional && f.Condition == nil && terminal && d.cursor == d.limit {
+			if f.Meta.Presence == presenceOptional && f.Condition == nil && terminal && len(d.declaredEnds) > 0 && d.cursor == d.limit {
 				continue
 			}
 			if f.Desc.IsList() {
