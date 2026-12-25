@@ -37,6 +37,11 @@ func TestPlacementSequentialLayoutTrailers(t *testing.T) {
 			layout: "R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT",
 			wire:   "020101",
 		},
+		{
+			name:   "On-demand NSSAI with optional timer",
+			layout: "R-ON-DEMAND-NSSAI-INFORMATION-LAYOUT",
+			wire:   "050101000000",
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
