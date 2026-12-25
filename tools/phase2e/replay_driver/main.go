@@ -52,7 +52,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	s, err := n.Load(pb)
+	s, err := n.Load(pb, n.LoadOptions{})
 	if err != nil {
 		panic(err)
 	}
