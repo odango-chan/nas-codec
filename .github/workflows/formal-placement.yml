@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -45,6 +45,7 @@ jobs:
           lake env lean ReadinessClassificationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ScopeResolutionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean InstanceScopeProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceTreeProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageDispatchProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageReverseRoundTripProof.lean 2>&1 | tee -a proof-audit.log
@@ -297,6 +298,11 @@ jobs:
               "check_registry_complete",
               "check_registry_iff_well_formed",
               "check_registry_empty",
+              "tree_paths_root_mem",
+              "tree_paths_nil_not_mem",
+              "tree_paths_nonempty",
+              "tree_paths_head",
+              "tree_paths_child",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E/3-F, 4-B/4-C, 5-B, 6-B/6-C/6-D/6-E, 7-C)
+# Formal Placement proof experiment — Phase 0 through Phase 8-C (plus 3-D/3-E/3-F, 4-B/4-C, 5-B/5-C, 6-B/6-C/6-D/6-E, 7-C)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -375,6 +375,24 @@ This is an instance-path model with explicit instance identity. It does not
 prove actual ProtoBuf graph construction, repeated/nested traversal, sibling
 discovery, the real descriptor reference evaluator or Go source refinement.
 
+## Phase 5-C — instance-tree active paths
+
+Phase 5-C adds `InstanceTreeProof.lean`:
+
+- `InstanceTree` is a dynamic message-instance tree; `treePaths` enumerates all
+  root-to-node active paths.
+- `tree_paths_root_mem` and `tree_paths_nil_not_mem` cover root inclusion and
+  exclusion of the empty path.
+- `tree_paths_nonempty` proves every active path is nonempty;
+  `tree_paths_head` proves every active path starts at the tree root.
+- `tree_paths_child` proves a child's path prefixed by the parent frame is an
+  active path of the parent tree.
+
+This is an abstract nested-instance traversal model. It does not prove actual
+ProtoBuf graph construction, child ordering/sibling discovery semantics, the
+real reference evaluator, Decode/Encode evaluator equivalence or Go source
+refinement.
+
 ## Phase 6-A — message dispatch key and fail-closed lookup (F06)
 
 Phase 6-A adds `MessageDispatchProof.lean` and starts the F06 dispatch/coverage
@@ -621,6 +639,9 @@ Go source refinement.
   nearest-type shadowing, path membership and sibling exclusion; actual
   ProtoBuf graph construction and repeated/nested traversal remain outside
   the model.
+- Phase 5-C adds a root-to-node instance-tree path model (nonempty paths,
+  root head, parent-prefix child paths); actual ProtoBuf graph construction
+  and the real reference evaluator remain outside the model.
 - Phase 6-A models EPD/message-type dispatch lookup and duplicate/unknown
   fail-closed behavior, but not selector-offset agreement, descriptor registry
   construction, header parsing or full descriptor-to-execution-path coverage.
@@ -665,7 +686,7 @@ Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -676,6 +697,7 @@ lake env lean BranchSelectionProof.lean
 lake env lean ReadinessClassificationProof.lean
 lake env lean ScopeResolutionProof.lean
 lake env lean InstanceScopeProof.lean
+lake env lean InstanceTreeProof.lean
 lake env lean MessageDispatchProof.lean
 lake env lean MessageRoundTripProof.lean
 lake env lean MessageReverseRoundTripProof.lean
@@ -693,7 +715,7 @@ lake env lean RegistryCheckerProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/3-F/4-B/4-C/5-B/6-B/6-C/6-D/6-E/7-C) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-C + 3-D/3-E/3-F/4-B/4-C/5-B/5-C/6-B/6-C/6-D/6-E/7-C) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -709,15 +731,16 @@ lake env lean RegistryCheckerProof.lean
    registry well-formedness/unambiguous dispatch, and conditional branch
    selection/unknown-guard handling, length-derived count arithmetic, and
    sequential placement composition, a two-field fixed-width round trip, and
-   abstract presence-readiness classification, and a sound/complete registry
-   checker.
+   abstract presence-readiness classification, a sound/complete registry
+   checker, and root-to-node instance-tree active paths.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
    refinement.
 3. Connect F04/F05 to the actual descriptor condition/branch evaluator,
    actual Descriptor readiness walk, dynamic ProtoBuf graph construction,
-   repeated/nested traversal and Decode/Encode evaluator equivalence.
+   concrete repeated/nested traversal semantics and Decode/Encode evaluator
+   equivalence.
 4. Complete F06: actual descriptor registry construction and full
    descriptor-to-execution-path coverage (selector-offset agreement, bounded
    header-selector extraction, registry well-formedness and a sound/complete
