@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 4-A
+# Formal Placement proof experiment — Phase 0 through Phase 5-A
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -235,6 +235,31 @@ descriptor condition evaluator, cross-message reference resolution, scope
 selection, condition-rule readiness classification, Decode/Encode evaluator
 equivalence or Go source refinement.
 
+## Phase 5-A — lexical scope resolution and ambiguity (F05)
+
+Phase 5-A adds `ScopeResolutionProof.lean`:
+
+- `Binding`, `Scope`, `ScopeStack` and `Resolution` (`missing`, `found value`,
+  `ambiguous`) model a lexical declaration stack (innermost first).
+- `scopeMatches` selects same-name bindings in one scope; `lookupInScope`
+  returns missing for zero matches, found for one, and ambiguous for two or
+  more.
+- `resolveNearest` walks the active stack from innermost to outermost: the
+  first scope that declares the name decides, a same-scope ambiguity is never
+  resolved by looking further outward, and a missing inner scope falls through
+  to the outer stack.
+
+The eleven audited theorems cover scope lookup (missing/unique/ambiguous),
+empty resolution, first-found and first-ambiguous decisions, fall-through,
+inner shadowing, outer fallback, ambiguity blocking an outer unique binding,
+and all-missing stacks. Sibling scopes are outside the active stack by
+construction in this model.
+
+This is a lexical-name resolution model. It does not prove dynamic ProtoBuf
+instance identity, the actual descriptor reference path evaluator, sibling
+discovery, repeated/nested message traversal, Decode/Encode evaluator
+equivalence, or Go source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -247,6 +272,10 @@ equivalence or Go source refinement.
   presence relations, but not the real descriptor evaluator, reference/scope
   resolution, readiness classification, Decode/Encode evaluator equivalence or
   Go source refinement.
+- Phase 5-A models lexical scope lookup, nearest-hit resolution, outer
+  fallback and same-scope ambiguity, but not dynamic ProtoBuf instance
+  identity, the real descriptor reference evaluator, sibling discovery,
+  repeated/nested message traversal or Go source refinement.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -258,29 +287,31 @@ equivalence or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
 lake env lean LengthWidthProof.lean
 lake env lean ConditionPresenceProof.lean
+lake env lean ScopeResolutionProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–4-A) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–5-A) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
    following/inclusive boundary arithmetic, Go width restriction, constant and
    named-field length measures, LENGTH_WIDTH default/case selection
-   arithmetic, and condition-presence/unknown truth tables are kernel-checked.
+   arithmetic, condition-presence/unknown truth tables, and lexical scope
+   nearest-hit/ambiguity resolution are kernel-checked.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
-3. Connect F04 to the actual descriptor condition evaluator, reference/scope
-   resolution, readiness classification and Decode/Encode evaluator
-   equivalence.
+3. Connect F04/F05 to the actual descriptor condition evaluator, dynamic
+   reference/instance resolution, readiness classification and Decode/Encode
+   evaluator equivalence.
 4. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
