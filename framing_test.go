@@ -287,6 +287,76 @@ func TestMandatoryNonIEILvAndLvE(t *testing.T) {
 	}
 }
 
+// TestUnknownNonComprehensionIEIsIgnored verifies the 5GS unknown-IEI
+// framing rules for TV/T, TLV and TLV-E IEs. Unknown comprehension-required
+// IEIs remain errors.
+func TestUnknownNonComprehensionIEIsIgnored(t *testing.T) {
+	schema := loadFramingFixture(t)
+	base := "7c01910501ab0002cdef2a0111"
+	cases := []struct {
+		name string
+		suffix string
+	}{
+		{"unknown TV/T type 1", "99"},
+		{"unknown TLV type 4", "2002aabb"},
+		{"unknown TLV-E type 6", "750002aabb"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wire := mustHex(t, base+tc.suffix)
+			decoded, err := schema.Decode(wire, DecodeOptions{})
+			if err != nil {
+				t.Fatalf("decode unknown non-comprehension IE: %v", err)
+			}
+			if got := messageField(subMessageField(decoded.Message.ProtoReflect(), "optional_ie"), "value").Uint(); got != 0x11 {
+				t.Fatalf("known optional IE = 0x%X, want 0x11", got)
+			}
+			encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+			if err != nil {
+				t.Fatalf("encode after ignoring unknown IE: %v", err)
+			}
+			if want := mustHex(t, base); !bytes.Equal(encoded, want) {
+				t.Fatalf("encode after ignoring unknown IE = %x, want %x", encoded, want)
+			}
+		})
+	}
+}
+
+func TestUnknownComprehensionRequiredIEIsRejected(t *testing.T) {
+	schema := loadFramingFixture(t)
+	base := "7c01910501ab0002cdef2a0111"
+	for _, iei := range []string{"0a01aa", "7e0001aa"} {
+		t.Run(iei, func(t *testing.T) {
+			_, err := schema.Decode(mustHex(t, base+iei), DecodeOptions{})
+			if !IsCode(err, ErrUnknownIEI) {
+				t.Fatalf("decode comprehension-required unknown IEI = %v, want ErrUnknownIEI", err)
+			}
+		})
+	}
+}
+
+// TestRepeatedNonRepeatableIEKeepsFirst verifies TS 24.501 7.6.3: when an IE's
+// repetition is not specified, only the first occurrence is handled and later
+// occurrences are ignored.
+func TestRepeatedNonRepeatableIEKeepsFirst(t *testing.T) {
+	schema := loadFramingFixture(t)
+	wire := mustHex(t, "7c01910501ab0002cdef2a01112a0122")
+	decoded, err := schema.Decode(wire, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("decode repeated non-repeatable IE: %v", err)
+	}
+	if got := messageField(subMessageField(decoded.Message.ProtoReflect(), "optional_ie"), "value").Uint(); got != 0x11 {
+		t.Fatalf("first optional IE value = 0x%X, want 0x11", got)
+	}
+	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("encode message after ignoring repeated IE: %v", err)
+	}
+	if want := mustHex(t, "7c01910501ab0002cdef2a0111"); !bytes.Equal(encoded, want) {
+		t.Fatalf("encoded repeated IE message = %x, want %x", encoded, want)
+	}
+}
+
 // TestMandatoryVMessageFields covers message-typed V fields after the selector,
 // including two half-octet message values sharing one octet and one full-octet
 // message value that follows it.
