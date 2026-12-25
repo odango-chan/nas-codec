@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61 and #62 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62 and #63 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -306,7 +306,8 @@ trip (Phase 7-A PR #58), its canonical reverse (Phase 7-B PR #59), and checked
 UInt64 overflow/bounded-slice rejection (Phase 8-A PR #60). It has
 also modelled EPD-group selector-offset agreement (Phase 6-B PR #61). It has
 also modelled bounded wire-selector extraction and dispatch consistency
-(Phase 6-C PR #62). It has
+(Phase 6-C PR #62), and invalid simple-message rejection boundaries
+(Phase 8-B PR #63). It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, length
 derivations, runtime named-field lookup, counts, conditional presence
 evaluation, dynamic ProtoBuf instance identity, real reference evaluator,

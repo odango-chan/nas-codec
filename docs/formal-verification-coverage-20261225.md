@@ -26,9 +26,10 @@ main
                                                                                   └─ #60 Phase 8-A ErrorBoundary  4d776f8
                                                                                        └─ #61 Phase 6-B DispatchOffset  d87f754
                                                                                            └─ #62 Phase 6-C HeaderSelector  d09b942
+                                                                                               └─ #63 Phase 8-B MessageRejection  48630fd
 ```
 
-All nineteen are OPEN / Draft proof PRs. They change only the isolated
+All twenty are OPEN / Draft proof PRs. They change only the isolated
 `formal/lean` proof package and its workflow; none changes production Go code,
 the Descriptor contract or the public API. The formal chain is independent of
 the Codec PR stack and is not an ancestor of the integration candidate.
@@ -56,11 +57,12 @@ the Codec PR stack and is not an ancestor of the integration candidate.
 | #60 | 8-A — ErrorBoundaryProof | `4d776f865b9d251ca0343152c2310f9f6b3d61fe` | [51814978099](https://github.com/odango-chan/nas-codec/actions/runs/51814978099) — SUCCESS |
 | #61 | 6-B — DispatchOffsetProof | `d87f754f138108f0d8a3ec64d58c1abdd16f9cc2` | [51816238080](https://github.com/odango-chan/nas-codec/actions/runs/51816238080) — SUCCESS |
 | #62 | 6-C — HeaderSelectorProof | `d09b9428f7df6bdfb2f301e7d9c8bd31758fcdd2` | [51817251223](https://github.com/odango-chan/nas-codec/actions/runs/51817251223) — SUCCESS |
+| #63 | 8-B — MessageRejectionProof | `48630fd1e4ef95e2262130057e8deb8e171c4bcf` | [51818290757](https://github.com/odango-chan/nas-codec/actions/runs/51818290757) — SUCCESS |
 
-The Lean workflow builds all nineteen proof modules, requires an explicit axiom
-audit for each of 160 named theorems, rejects `sorryAx`, and allows only
+The Lean workflow builds all twenty proof modules, requires an explicit axiom
+audit for each of 166 named theorems, rejects `sorryAx`, and allows only
 reviewed Lean core axioms (`propext`, `Classical.choice`, `Quot.sound`). The
-snapshot contains 170 theorem declarations in nineteen modules; the remaining
+snapshot contains 176 theorem declarations in twenty modules; the remaining
 helper theorems are still kernel-checked by the module build.
 
 ## Relation to the unified candidate
@@ -103,6 +105,7 @@ not a proof of the whole Codec.
 | Phase 7-A `MessageRoundTripProof.lean` | `Decode(Encode(x)) = x` for a generic micro-message with one header octet and optional one-octet length-delimited payload below 256 bytes; supporting one-octet length-prefix lemma | Micro-message model only; no reverse `Encode(Decode(b)) = b`, full Descriptor-driven layout, conditions/Placement or Go source refinement. |
 | Phase 7-B `MessageReverseRoundTripProof.lean` | `Encode(Decode(b)) = b` for valid canonical bytes of the same simple micro-message; cursor-advance and zero-cursor one-octet value lemmas | Micro-message model only; no full Descriptor-driven layout, multiple/variable/conditional fields, Placement, semantic normalization or Go source refinement. |
 | Phase 8-A `ErrorBoundaryProof.lean` | Checked UInt64 addition rejects overflow and returns exact sums; bounded slice success/rejection, result length and bounds postconditions, zero-length read | Generic abstract error model; no Go `int` implementation, complete Runtime error propagation, termination/resource bounds or Go source refinement. |
+| Phase 8-B `MessageRejectionProof.lean` | Empty/header-only, truncated payload, trailing bytes, excess length and exact-length behavior for the F07 micro-message | Generic micro-message only; no full Descriptor-driven Codec, complete Runtime error propagation or Go source refinement. |
 
 ## Coverage against the required properties
 
@@ -125,7 +128,7 @@ Legend:
 | Message dispatch coverage | **Partial (abstract dispatch lookup/offset agreement/header selector) + tested** | Phases 6-A/6-B/6-C prove EPD/message-type lookup, unknown EPD/selector rejection, unique found message, duplicate ambiguity, selector-offset agreement and bounded wire-selector extraction/dispatch consistency. They do not prove actual descriptor registry construction, descriptor-derived selector offsets or full descriptor-to-execution-path coverage. |
 | Conditional rule execution consistency | **Partial (abstract presence truth table) + tested** | Phase 4-A proves three-valued condition evaluation for an abstract AST, unknown short-circuit boundaries, determinism, and the three presence-relation truth tables. No Lean proof yet of the actual Descriptor evaluator, reference/scope resolution, readiness classification or Decode/Encode evaluator equivalence; candidate scope and formal-descriptor tests remain empirical. |
 | Completeness for the valid input domain | **Not proved** | The abstract field encoder accepts all in-range values for its fixed-width model, but no theorem states that every valid NAS/3GPP message in the full domain decodes and round-trips. The actual samples-only PR #52-head replay at integration head `030d5aa` gives 244/299 unique MATCH; that empirical rate is not a completeness result. |
-| Explicit rejection of invalid input | **Partial** | Lean proves out-of-range checked field encoding rejection, empty ByteArray rejection, and Phase 8-A checked UInt64 overflow/bounded-slice rejection. Candidate negative/CHECK tests cover malformed/truncated/unknown/comprehension-required/security-wrapped inputs and fail-closed conditions. No theorem proves every malformed full message is rejected with a defined error rather than merely failing later. |
+| Explicit rejection of invalid input | **Partial** | Lean proves out-of-range checked field encoding rejection, empty ByteArray rejection, Phase 8-A checked UInt64 overflow/bounded-slice rejection, and Phase 8-B truncated/trailing/excess-length rejection for the simple micro-message. Candidate negative/CHECK tests cover malformed/truncated/unknown/comprehension-required/security-wrapped inputs and fail-closed conditions. No theorem proves every malformed full message is rejected with a defined error rather than merely failing later. |
 
 ## Assumptions and unproved obligations
 
