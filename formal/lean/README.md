@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-B + Phase 6-B/6-C
+# Formal Placement proof experiment — Phase 0 through Phase 8-B (plus 3-D, 6-B/6-C)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -210,6 +210,30 @@ This models the selection arithmetic and fail-closed conflict/direction rules,
 not the actual descriptor's field lookup, how the discriminator value or
 message direction is obtained, or the Go source implementation.
 
+## Phase 3-D — contiguous-layout validator soundness (F03)
+
+Phase 3-D adds `PlacementValidationProof.lean`:
+
+- `checkContiguous` is a simple validator: each field must start at the current
+  cursor and advances the cursor by its declared width; acceptance returns the
+  total segment length.
+- `FieldsOrdered` captures the resulting start/advance invariant.
+- `check_contiguous_ordered`, `check_contiguous_length_ge` and
+  `fields_ordered_member_start_ge` establish the ordering and lower-bound
+  invariants.
+- `fields_ordered_disjoint` proves ordered fields are pairwise disjoint.
+- `check_contiguous_covers` proves accepted fields cover `[cursor, length)`.
+- `check_contiguous_accepts_sound` composes coverage and disjointness;
+  `check_contiguous_unique_owner` derives unique bit ownership from the
+  existing `segment_has_unique_owner` theorem.
+- `check_contiguous_rejects_gap` shows a field not starting at the cursor is
+  rejected.
+
+This is a contiguous fixed-width validator model. It does not prove the actual
+Placement compiler, variable-length/conditional fields, zero-width overlap
+semantics beyond this validator, all 24 Placement segments or the Go source
+implementation.
+
 ## Phase 4-A — Condition presence, branch and unknown handling (F04)
 
 Phase 4-A adds `ConditionPresenceProof.lean` and starts the F04 model:
@@ -406,6 +430,9 @@ propagation or Go source refinement.
 - Phase 3-C models LENGTH_WIDTH default/case width selection, unknown-direction
   rejection and conflicting-width rejection, but not runtime descriptor field
   lookup, direction/value extraction, or Go source refinement.
+- Phase 3-D proves soundness of a simple contiguous fixed-width field validator
+  (acceptance implies coverage, disjointness and unique ownership); it is not
+  the full Placement compiler or variable/conditional layout interpreter.
 - Phase 4-A models condition AST presence/unknown truth tables and the three
   presence relations, but not the real descriptor evaluator, reference/scope
   resolution, readiness classification, Decode/Encode evaluator equivalence or
@@ -447,7 +474,7 @@ propagation or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof PlacementValidationProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -461,11 +488,12 @@ lake env lean ErrorBoundaryProof.lean
 lake env lean DispatchOffsetProof.lean
 lake env lean HeaderSelectorProof.lean
 lake env lean MessageRejectionProof.lean
+lake env lean PlacementValidationProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-B + 6-B/6-C) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-B + 3-D/6-B/6-C) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -475,8 +503,8 @@ lake env lean MessageRejectionProof.lean
    nearest-hit/ambiguity resolution, EPD/message-type dispatch lookup, and a
    micro-message `Decode(Encode(x)) = x` and canonical reverse round trip are
    kernel-checked, together with checked UInt64 overflow, bounded-slice
-   rejection, selector-offset/header-selector extraction, and simple-message
-   invalid-input rejection.
+   rejection, selector-offset/header-selector extraction, simple-message
+   invalid-input rejection, and contiguous-layout validator soundness.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
@@ -495,8 +523,8 @@ lake env lean MessageRejectionProof.lean
 7. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
-8. Prove layout compiler acceptance implies coverage, disjointness, width, and
-   bounds conditions.
+8. Complete F03: connect the contiguous validator soundness result to the
+   actual Placement compiler, variable/conditional fields and all 24 segments.
 9. Model sequential Element Layout steps (length-delimited, repeated, nested,
    oneof, conditional blocks) and prove compositional round trips.
 10. Extend the verified model across all 24 Placement segments and then to the
