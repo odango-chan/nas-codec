@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 3-C
+# Formal Placement proof experiment — Phase 0 through Phase 4-A
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -210,6 +210,31 @@ This models the selection arithmetic and fail-closed conflict/direction rules,
 not the actual descriptor's field lookup, how the discriminator value or
 message direction is obtained, or the Go source implementation.
 
+## Phase 4-A — Condition presence, branch and unknown handling (F04)
+
+Phase 4-A adds `ConditionPresenceProof.lean` and starts the F04 model:
+
+- `ConditionExpr` is a small condition AST: constants, unknown, field
+  presence/value tests, negation, conjunction and disjunction.
+- `evalCondition` returns `Option Bool` with three-valued short-circuit
+  semantics. `unknown` is fail-closed unless the other operand already decides
+  the result: `false ∧ unknown = false`, `true ∨ unknown = true`, while
+  `true ∧ unknown`, `false ∨ unknown` and `¬unknown` are unknown.
+- The eval theorems cover determinism, unknown propagation, and the four
+  short-circuit boundary cases for conjunction/disjunction.
+- `PresenceRelation` models `biconditional`, `necessary-only` and
+  `sufficient-only`; `relationHolds` and `checkPresence` implement their truth
+  conditions. `checkPresence` maps an unknown expression to `none` and does not
+  guess a branch.
+- Presence theorems establish the biconditional iff, necessary-only absent
+  acceptance, necessary-only present requirement, and sufficient-only
+  true/false behavior.
+
+This is an abstract truth-table/AST model. It does not prove the actual
+descriptor condition evaluator, cross-message reference resolution, scope
+selection, condition-rule readiness classification, Decode/Encode evaluator
+equivalence or Go source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -218,7 +243,13 @@ message direction is obtained, or the Go source implementation.
 - Phase 3-C models LENGTH_WIDTH default/case width selection, unknown-direction
   rejection and conflicting-width rejection, but not runtime descriptor field
   lookup, direction/value extraction, or Go source refinement.
-- The formal model still does not cover full variable-length fields, conditional presence, sequential Element Layout execution, compiler acceptance, or all 24 Placement segments.
+- Phase 4-A models condition AST presence/unknown truth tables and the three
+  presence relations, but not the real descriptor evaluator, reference/scope
+  resolution, readiness classification, Decode/Encode evaluator equivalence or
+  Go source refinement.
+- The formal model still does not cover full variable-length fields, full
+  conditional presence evaluation, sequential Element Layout execution,
+  compiler acceptance, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
 
@@ -227,32 +258,36 @@ message direction is obtained, or the Go source implementation.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
 lake env lean LengthWidthProof.lean
+lake env lean ConditionPresenceProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–3-C) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–4-A) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
    following/inclusive boundary arithmetic, Go width restriction, constant and
-   named-field length measures, and LENGTH_WIDTH default/case selection
-   arithmetic are kernel-checked.
+   named-field length measures, LENGTH_WIDTH default/case selection
+   arithmetic, and condition-presence/unknown truth tables are kernel-checked.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
-3. Prove the actual Go source refinement: `[]byte` memory updates, `int`
+3. Connect F04 to the actual descriptor condition evaluator, reference/scope
+   resolution, readiness classification and Decode/Encode evaluator
+   equivalence.
+4. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
-4. Prove layout compiler acceptance implies coverage, disjointness, width, and
+5. Prove layout compiler acceptance implies coverage, disjointness, width, and
    bounds conditions.
-5. Model sequential Element Layout steps (length-delimited, repeated, nested,
+6. Model sequential Element Layout steps (length-delimited, repeated, nested,
    oneof, conditional blocks) and prove compositional round trips.
-6. Extend the verified model across all 24 Placement segments and then to the
+7. Extend the verified model across all 24 Placement segments and then to the
    complete Codec pipeline, including termination and exhaustive invalid-input
    rejection.

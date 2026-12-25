@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -39,6 +39,7 @@ jobs:
           lake env lean LengthBoundaryProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthMeasureProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthWidthProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ConditionPresenceProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -149,6 +150,23 @@ jobs:
               "select_length_width_unique",
               "select_length_width_conflict",
               "select_length_width_ok_all_candidates",
+              "eval_condition_unknown",
+              "eval_condition_deterministic",
+              "eval_condition_neg_unknown",
+              "eval_condition_conj_false_unknown",
+              "eval_condition_conj_true_unknown",
+              "eval_condition_conj_unknown_true",
+              "eval_condition_conj_unknown_false",
+              "eval_condition_disj_true_unknown",
+              "eval_condition_disj_false_unknown",
+              "eval_condition_disj_unknown_true",
+              "eval_condition_disj_unknown_false",
+              "check_presence_unknown",
+              "check_presence_biconditional_iff",
+              "check_presence_necessary_only_absent",
+              "check_presence_necessary_only_present_iff",
+              "check_presence_sufficient_only_true_iff",
+              "check_presence_sufficient_only_false_optional",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
