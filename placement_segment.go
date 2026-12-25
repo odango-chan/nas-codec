@@ -515,14 +515,7 @@ func (s *Schema) decodePlacementAfterLayoutAnchor(md protoreflect.MessageDescrip
 			// zero remaining octets means absent; otherwise decode it strictly.
 			read := false
 			var err error
-			if placementSegmentIsSingleOptionalTrailer(segment) {
-				if d.cursor == d.limit {
-					continue
-				}
-				read = true
-			} else {
-				read, err = s.placementSegmentPresentForDecode(segment, md, msg, ctx)
-			}
+			read, err = s.placementSegmentPresentForDecode(segment, md, msg, ctx)
 			if err != nil {
 				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}

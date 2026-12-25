@@ -1011,7 +1011,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 					if err := validateScalarRange(f, value); err != nil {
 						return false, annotate(err, func(e *Error) { e.Field = step.Field })
 					}
-					if !sequentialCountFitsWidth(width, int64(value)) {
+					if !sequentialCountFitsWidth(width, int(value)) {
 						return false, &Error{Code: ErrInvalidLength, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 							Message: fmt.Sprintf("value %d does not fit the %d-octet sequential scalar field", value, width)}
 					}
