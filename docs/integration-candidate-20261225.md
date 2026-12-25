@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96, #97 and #98 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96, #97, #98 and #99 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -340,7 +340,8 @@ LENGTH_WIDTH success characterization (Phase 3-I PR #94), and an exact
 ready rule-list characterization (Phase 4-E PR #95), and exact notReady/unknown
 rule-list characterizations (Phase 4-F PR #96), and a tree-path resolution
 type/member agreement composition (Phase 5-E PR #97), and a head-mismatch
-tree-path resolution fallback (Phase 5-F PR #98).
+tree-path resolution fallback (Phase 5-F PR #98), and immediate root resolution
+on a matching tree head (Phase 5-G PR #99).
 It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, actual
 Runtime length derivation/counts, runtime named-field lookup, actual Descriptor
