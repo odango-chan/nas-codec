@@ -60,7 +60,39 @@ theorem decode_encode_field
   unfold decodeField encodeField
   exact Nat.mod_eq_of_lt hvalue
 
+
+/-- Concrete 8-bit segment layout: 3 high bits, 2 middle bits, 3 low bits. -/
+def packSegment (a b c : Nat) : Nat :=
+  a * 32 + b * 8 + c
+
+def unpackA (wire : Nat) : Nat := wire / 32
+def unpackB (wire : Nat) : Nat := wire / 8 % 4
+def unpackC (wire : Nat) : Nat := wire % 8
+
+/--
+Packing and unpacking the 3|2|3 layout recovers every field exactly.
+The hypotheses bound each value to its declared bit width.
+-/
+theorem segment_3_2_3_round_trip
+    (a b c : Nat)
+    (ha : a < 8) (hb : b < 4) (hc : c < 8) :
+    unpackA (packSegment a b c) = a ∧
+    unpackB (packSegment a b c) = b ∧
+    unpackC (packSegment a b c) = c := by
+  unfold unpackA unpackB unpackC packSegment
+  omega
+
+/-- Every valid 3|2|3 segment is representable in one octet. -/
+theorem segment_3_2_3_fits_octet
+    (a b c : Nat)
+    (ha : a < 8) (hb : b < 4) (hc : c < 8) :
+    packSegment a b c < 256 := by
+  unfold packSegment
+  omega
+
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
+#print axioms segment_3_2_3_round_trip
+#print axioms segment_3_2_3_fits_octet
 
 end PlacementProof
