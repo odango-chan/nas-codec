@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Capability inclusion is a procedure rule, not a wire-layout dependency.
@@ -75,5 +78,49 @@ func TestRegistrationRequestSecurityCapabilitySpareLength(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A RegistrationRequest can carry two live FiveGsMobileIdentity instances.
+// Each SuciIdentity.suci_imsi condition must read the FiveGsMobileIdentity that
+// encloses that SuciIdentity, never the sibling additional_guti instance. This
+// uses only the committed synthetic base vector plus dynamic ProtoBuf values;
+// no external corpus bytes are added to the repository.
+func TestRegistrationRequestSUCIMultipleActiveIdentityInstances(t *testing.T) {
+	schema := loadExternalFullDescriptor(t)
+	if schema == nil {
+		t.Skip("external NAS descriptor unavailable")
+	}
+
+	baseWire := mustHex(t, "7e0041730007f401b000000091")
+	base, err := schema.Decode(baseWire, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("Decode committed RegistrationRequest base vector: %v", err)
+	}
+	root := base.Message.ProtoReflect()
+	identityField := p2f2RequireField(t, root.Descriptor(), "five_gs_mobile_identity")
+	gutiField := p2f2RequireField(t, root.Descriptor(), "additional_guti")
+	root.Set(identityField, protoreflect.ValueOfMessage(p2f2MobileIdentity(t, schema, "suci")))
+	root.Set(gutiField, protoreflect.ValueOfMessage(p2f2MobileIdentity(t, schema, "guti")))
+
+	// Both fields of the same descriptor type are present in one
+	// RegistrationRequest. The SUCI branch's condition is the regression.
+	wire, err := schema.Encode(base.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("Encode RegistrationRequest with simultaneous SUCI and GUTI identities: %v", err)
+	}
+	decoded, err := schema.Decode(wire, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("Decode RegistrationRequest with simultaneous SUCI and GUTI identities: %v", err)
+	}
+	encodedAgain, err := schema.Encode(decoded.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("re-Encode decoded RegistrationRequest: %v", err)
+	}
+	if !bytes.Equal(encodedAgain, wire) {
+		t.Fatalf("re-Encode = %x, want %x", encodedAgain, wire)
+	}
+	if !proto.Equal(base.Message, decoded.Message) {
+		t.Fatal("ProtoBuf semantic equality differs after Decode/Encode/Decode")
 	}
 }

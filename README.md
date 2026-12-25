@@ -20,6 +20,7 @@ element that conforms to the contract does not require message-specific Go code.
 - Phase 2-B Loader report: [phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md)
 - Phase 2-C generic wire report: [phase2c-generic-wire.md](docs/phase2c-generic-wire.md)
 - Phase 2-D.1 LENGTH_WIDTH / cross-message report: [phase2d1-length-width-crossref.md](docs/phase2d1-length-width-crossref.md)
+- R4 SUCI condition-scope remediation: [r4-suci-condition-scope-remediation.md](docs/r4-suci-condition-scope-remediation.md)
 - Phase 2-D.2-A conditional presence / consistency report: [phase2d2a-conditional-presence-consistency.md](docs/phase2d2a-conditional-presence-consistency.md)
 - Phase 2-D.2-B conditional-block encode report: [phase2d2b-conditional-block-encode.md](docs/phase2d2b-conditional-block-encode.md)
 - Phase 2-D.3 cumulative report: [phase2d3-overnight-report.md](docs/phase2d3-overnight-report.md) (includes Round 2, Round 3, Round 4, Round 5 and Round 6)

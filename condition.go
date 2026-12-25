@@ -389,88 +389,119 @@ func (s *Schema) evaluateOperand(op *ConditionOperand, msg protoreflect.Message,
 	}
 }
 
-// resolveMessageInstance finds the live instance of a referenced message in
-// the active scope stack. Every matching active scope instance and every
-// declared direct child message instance of every active scope is collected as
-// one candidate set. A referenced message may be the current message, an
-// enclosing (ancestor) message, or a direct child message of any active scope.
-// The same live message instance can be reachable both as an active scope and
-// as a field of its parent; candidates are deduplicated by actual ProtoBuf
-// message instance identity before they are counted. The lookup is by the
-// explicitly declared full message name only: a message name is never
-// approximated by a field name and no global registry of instances is kept.
-// More than one distinct present instance is ambiguous and fails closed; an
-// active scope instance is never preferred over a direct child instance. A
-// message type that is declared as a direct child but currently absent is
-// reported as reachable-but-absent, so a field lookup can return PRESENT=false
-// rather than guessing.
+// resolveMessageInstance finds the live instance of an explicitly referenced
+// message by walking the active scope path from the evaluating message outward.
+// A scope is a hit when its own instance has the referenced type (that
+// instance is the candidate) or, otherwise, when it declares direct child
+// fields of that type. The first hit is the lexical declaration scope; outer
+// scopes are shadowed and are not added to the candidate set. This is what
+// keeps a sibling or cousin instance in an outer scope from competing with the
+// instance that owns the current evaluation.
+//
+// Within a child-declaration hit scope, distinct present instances are all
+// candidates. They are deduplicated by actual ProtoBuf message instance
+// identity before they are counted. More than one candidate is ambiguous and
+// fails closed; no candidate field or position is preferred over another. The
+// lookup is only by the explicitly declared full message name: a name is never
+// approximated by a field name and no global registry of instances is kept. A
+// hit scope that declares the referenced type but has no present child instance
+// is reachable-but-absent, so a field lookup can return PRESENT=false rather
+// than guessing or falling through to an unrelated outer instance.
+//
+// A non-empty scope stack is an active lexical path: the evaluating message
+// must be one of its frames. An empty stack keeps the direct-evaluation
+// fallback, where the evaluating message is the sole scope. When the stack is
+// non-empty but does not contain the evaluating message, evaluation fails
+// closed instead of silently searching that message alone and ignoring the
+// active scopes.
 func (s *Schema) resolveMessageInstance(name string, msg protoreflect.Message, ctx *evalContext) (protoreflect.Message, bool, bool, error) {
 	target := protoreflect.FullName(name)
-	scopes := make([]protoreflect.Message, 0, len(safeScopes(ctx))+1)
-	if ctx != nil {
-		for _, scope := range ctx.scopes {
-			scopes = append(scopes, scope.message)
+	current := msg
+	if current == nil {
+		if scopes := safeScopes(ctx); len(scopes) > 0 {
+			current = scopes[len(scopes)-1].message
 		}
 	}
-	if len(scopes) == 0 && msg != nil {
-		scopes = append(scopes, msg)
-	}
-
-	candidates := make([]protoreflect.Message, 0, len(scopes))
-	seen := make(map[protoreflect.ProtoMessage]struct{}, len(scopes))
-	addCandidate := func(candidate protoreflect.Message) {
-		if candidate == nil {
-			return
-		}
-		key := candidate.Interface()
-		if _, ok := seen[key]; ok {
-			return
-		}
-		seen[key] = struct{}{}
-		candidates = append(candidates, candidate)
+	if current == nil {
+		return nil, false, false, nil
 	}
 
-	// Active scope instances: the current or an enclosing message instance.
-	for _, candidate := range scopes {
-		if candidate.Descriptor().FullName() == target {
-			addCandidate(candidate)
+	// Only scopes on the current message's active path are ancestors. The last
+	// occurrence is the current evaluation frame; any frames after it are inner
+	// frames, not ancestors, and are not reachable from this evaluation.
+	scopes := safeScopes(ctx)
+	currentIndex := -1
+	if len(scopes) > 0 {
+		for i := len(scopes) - 1; i >= 0; i-- {
+			if scopes[i].message != nil && scopes[i].message.Interface() == current.Interface() {
+				currentIndex = i
+				break
+			}
+		}
+		if currentIndex < 0 {
+			return nil, false, false, &Error{Code: ErrUnsupportedRule,
+				MessageTy: string(current.Descriptor().FullName()), Offset: -1,
+				Message: fmt.Sprintf("scope invariant violated: evaluating message %s is not present in the non-empty active scope stack (%d frames); refusing to resolve message %s",
+					current.Descriptor().FullName(), len(scopes), name)}
+		}
+	}
+	path := []protoreflect.Message{current}
+	if currentIndex > 0 {
+		for i := currentIndex - 1; i >= 0; i-- {
+			if scopes[i].message != nil {
+				path = append(path, scopes[i].message)
+			}
 		}
 	}
 
-	// Direct child message instances declared by every active scope. An absent
-	// optional child makes the type reachable but contributes no candidate.
-	declared := false
-	for _, candidate := range scopes {
-		md := candidate.Descriptor()
+	for _, scope := range path {
+		if scope.Descriptor().FullName() == target {
+			return scope, true, true, nil
+		}
+
+		candidates := make([]protoreflect.Message, 0, 1)
+		seen := make(map[protoreflect.ProtoMessage]struct{}, 1)
+		declared := false
+		md := scope.Descriptor()
 		for i := 0; i < md.Fields().Len(); i++ {
 			fd := md.Fields().Get(i)
-			if fd.Kind() != protoreflect.MessageKind || fd.IsMap() {
-				continue
-			}
-			if fd.Message().FullName() != target {
+			if fd.Kind() != protoreflect.MessageKind || fd.IsMap() || fd.Message().FullName() != target {
 				continue
 			}
 			declared = true
 			if fd.IsList() {
-				list := candidate.Get(fd).List()
+				list := scope.Get(fd).List()
 				for j := 0; j < list.Len(); j++ {
-					addCandidate(list.Get(j).Message())
+					candidate := list.Get(j).Message()
+					if _, ok := seen[candidate.Interface()]; ok {
+						continue
+					}
+					seen[candidate.Interface()] = struct{}{}
+					candidates = append(candidates, candidate)
 				}
 				continue
 			}
-			if fieldIsPresent(candidate, fd) {
-				addCandidate(candidate.Get(fd).Message())
+			if fieldIsPresent(scope, fd) {
+				candidate := scope.Get(fd).Message()
+				if _, ok := seen[candidate.Interface()]; ok {
+					continue
+				}
+				seen[candidate.Interface()] = struct{}{}
+				candidates = append(candidates, candidate)
 			}
 		}
+		if len(candidates) > 1 {
+			return nil, false, true, &Error{Code: ErrUnsupportedRule, MessageTy: name, Offset: -1,
+				Message: fmt.Sprintf("condition reference to message %s is ambiguous: %d distinct active instances", name, len(candidates))}
+		}
+		if len(candidates) == 1 {
+			return candidates[0], true, true, nil
+		}
+		if declared {
+			return nil, false, true, nil
+		}
 	}
-	if len(candidates) > 1 {
-		return nil, false, true, &Error{Code: ErrUnsupportedRule, MessageTy: name, Offset: -1,
-			Message: fmt.Sprintf("condition reference to message %s is ambiguous: %d distinct active instances", name, len(candidates))}
-	}
-	if len(candidates) == 1 {
-		return candidates[0], true, true, nil
-	}
-	return nil, false, declared, nil
+	return nil, false, false, nil
 }
 
 func safeScopes(ctx *evalContext) []messageScope {

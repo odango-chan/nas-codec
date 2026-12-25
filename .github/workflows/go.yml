@@ -119,6 +119,12 @@ jobs:
             TestPhase2CRealVectors
             TestPhase2D1FormalDescriptorFacts
             TestPhase2D1RealVectors
+            TestConditionScopeCurrentAncestorAndDirectChild
+            TestConditionScopeRepeatedChildrenUseOnlyTheirParent
+            TestConditionScopeSiblingCannotSatisfyCondition
+            TestConditionScopeEmptyStackFallback
+            TestConditionScopeNonEmptyStackBoundary
+            TestConditionScopeBoundaryDecodeEncodeConsistency
             TestPhase2D2AFormalConditionalBlockBindings
             TestPhase2D2AFormalDescriptorConsistencyFacts
             TestPhase2D2AFormalMutualExclusionLiveInstances
@@ -169,6 +175,7 @@ jobs:
             TestPhase2D6ServiceLevelAaLengthPresence
             TestRegistrationRequestCapabilityScope
             TestRegistrationRequestSecurityCapabilitySpareLength
+            TestRegistrationRequestSUCIMultipleActiveIdentityInstances
             TestCIoTSharedDiscriminator
             TestPhase2F2ExplicitPresenceDescriptor
             TestPhase2F2OptionalScalarPresenceStates
