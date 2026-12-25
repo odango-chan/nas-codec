@@ -330,7 +330,7 @@ func (s *Schema) encodeLayoutMessageFieldBytes(step LayoutStep, f *Field, parent
 		return nil, false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(parentMD.FullName()),
 			Message: "nested message layout may consume the remaining parent octets and is followed by more layout steps"}
 	}
-	if rule == nil && !bounded && !terminal {
+	if rule == nil && !bounded && !(terminal && len(e.pendingLengths) > 0) {
 		if _, fixed := s.fixedMessageValueOctets(childMD); !fixed {
 			return nil, false, &Error{Code: ErrUnsupportedRule, Field: step.Field, Offset: -1, MessageTy: string(parentMD.FullName()),
 				Message: "message field boundary cannot be determined from its declared length, fixed size or element layout"}
@@ -466,7 +466,7 @@ func (s *Schema) decodeLayoutMessageField(step LayoutStep, f *Field, md protoref
 		return nil
 	}
 	n, fixed := s.fixedMessageValueOctets(childMD)
-	if !fixed && terminal {
+	if !fixed && terminal && len(d.declaredEnds) > 0 {
 		// The enclosing element length is the boundary for a final nested
 		// message without a fixed-size child layout.
 		child := dynamicpb.NewMessage(childMD)
