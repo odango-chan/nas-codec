@@ -294,7 +294,7 @@ func TestUnknownNonComprehensionIEIsIgnored(t *testing.T) {
 	schema := loadFramingFixture(t)
 	base := "7c01910501ab0002cdef2a0111"
 	cases := []struct {
-		name string
+		name   string
 		suffix string
 	}{
 		{"unknown TV/T type 1", "99"},
