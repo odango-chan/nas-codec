@@ -196,7 +196,10 @@ theorem segment_3_2_3_decode_bounds
     (wire : Nat) (hwire : wire < 256) :
     unpackA wire < 8 ∧ unpackB wire < 4 ∧ unpackC wire < 8 := by
   unfold unpackA unpackB unpackC
-  omega
+  have hA : wire / 32 < 8 := by omega
+  have hB : wire / 8 % 4 < 4 := Nat.mod_lt _ (by decide)
+  have hC : wire % 8 < 8 := Nat.mod_lt _ (by decide)
+  exact ⟨hA, hB, hC⟩
 
 /--
 The opposite round trip: every octet in the 8-bit domain is reconstructed
