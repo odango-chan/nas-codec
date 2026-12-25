@@ -59,7 +59,7 @@ def run_ref(repo: Path, ref: str, cases, descriptor: Path, driver: Path, work_ro
         (driver_dir / "main.go").write_bytes(driver.read_bytes())
         payload = json.dumps(cases).encode()
         proc = subprocess.run(
-            ["go", "run", "./phase2e_replay_driver", str(descriptor.resolve())],
+            ["go", "run", "-tags=historicalbaseline", "./phase2e_replay_driver", str(descriptor.resolve())],
             cwd=work,
             input=payload,
             stdout=subprocess.PIPE,
