@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -36,6 +36,7 @@ jobs:
           lake env lean GoUInt8BridgeProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoByteUpdateProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoByteLoopProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthBoundaryProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -114,6 +115,18 @@ jobs:
               "go_read_bits_octets_eq_readBitsLoop",
               "go_read_after_write_bits_octets",
               "go_read_bit_at_octets_outside_after_write",
+              "decode_octets_lt",
+              "decode_big_endian_octets_lt",
+              "read_length_at_value_lt",
+              "read_length_at_truncated",
+              "read_length_at_encoded",
+              "following_octets_end_sound",
+              "following_octets_end_rejects",
+              "inclusive_octets_end_sound",
+              "inclusive_octets_end_rejects_short",
+              "inclusive_octets_end_rejects_beyond",
+              "read_length_at_encoded_following_boundary",
+              "read_length_at_encoded_inclusive_boundary",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
