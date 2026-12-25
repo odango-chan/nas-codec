@@ -50,7 +50,7 @@ theorem go_byte_mask_preserves_other_bits
       (7 - otherFromMSB.val) = false
     rw [BitVec.getLsbD_ofNat]
     simp [Nat.testBit_two_pow, hpos, hne']
-  cases value <;> simp [goByteWriteBit, hmask]
+  cases value <;> simp [goByteWriteBit, hmask, hpos]
 
 #print axioms go_byte_mask_sets_selected_bit
 #print axioms go_byte_mask_preserves_other_bits
