@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-I (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C/5-D, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C/5-D, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -855,6 +855,17 @@ pointwise result alignment. It does not prove the Go `int` loop implementation,
 whole-Codec termination/complexity, concrete Runtime error-code paths or Go
 source refinement.
 
+## Phase 8-J — correspondence length preservation
+
+Phase 8-J adds `FuelTraversalCorrespondenceLengthProof.lean`:
+
+- `stepCorrespondence_length_eq` proves pointwise step correspondence implies
+  equal input/result lengths.
+
+This connects the Phase 8-I inductive correspondence with length preservation.
+It does not prove the Go `int` loop implementation, whole-Codec termination/
+complexity, concrete Runtime error-code paths or Go source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -972,6 +983,8 @@ source refinement.
 - Phase 8-I proves pointwise alignment between successful traversal results
   and input element steps; it is not a Go loop implementation or whole-Codec
   termination proof.
+- Phase 8-J proves step correspondence preserves list lengths; it is not a Go
+  loop implementation or whole-Codec termination proof.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -983,7 +996,7 @@ source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof InstanceTreeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -1015,6 +1028,7 @@ lake env lean FuelTraversalFailureProof.lean
 lake env lean FuelTraversalNoneIffProof.lean
 lake env lean FuelTraversalSomeIffProof.lean
 lake env lean FuelTraversalCorrespondenceProof.lean
+lake env lean FuelTraversalCorrespondenceLengthProof.lean
 lake env lean DispatchOffsetProof.lean
 lake env lean HeaderSelectorProof.lean
 lake env lean MessageRejectionProof.lean
@@ -1029,7 +1043,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-I + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/5-D/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/5-D/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -1076,9 +1090,9 @@ lake env lean RegistryBuildDispatchProof.lean
 6. Complete F08: connect checked UInt64/bounded-slice, simple-message
    rejection, error-propagation and fuel-bounded traversal models (including
    success-implies-all-steps-succeed, failing-step-implies-failure, the exact
-   success/failure characterizations and pointwise result correspondence) to
-   Go `int` arithmetic, concrete Runtime error-code paths, whole-Codec
-   termination and resource bounds.
+   success/failure characterizations, pointwise result correspondence and
+   correspondence length preservation) to Go `int` arithmetic, concrete
+   Runtime error-code paths, whole-Codec termination and resource bounds.
 7. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
