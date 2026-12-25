@@ -1205,7 +1205,9 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 						return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 					}
 					d.cursor += width
-					if d.cursor > d.maxEnd { d.maxEnd = d.cursor }
+					if d.cursor > d.maxEnd {
+						d.maxEnd = d.cursor
+					}
 					if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
 						return err
 					}
