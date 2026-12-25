@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-D (plus 3-D/3-E/3-F, 4-B/4-C, 5-B/5-C, 6-B/6-C/6-D/6-E, 7-C)
+# Formal Placement proof experiment — Phase 0 through Phase 8-D (plus 3-D/3-E/3-F/3-G, 4-B/4-C, 5-B/5-C, 6-B/6-C/6-D/6-E, 7-C)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -270,6 +270,20 @@ Phase 3-F adds `PlacementCompositionProof.lean`:
 This is fixed-width sequential segment composition. It does not prove the R1
 Element Layout interpreter, variable/conditional/repeated/nested blocks, all
 24 Placement segments or Go source refinement.
+
+## Phase 3-G — exact length/count remainder equivalence (F02)
+
+Phase 3-G adds `LengthExactProof.lean`:
+
+- `count_exact_iff` proves that the derived length equals the total exactly
+  when `(total - header) % elementBits = 0` (with header within total and
+  nonzero element width).
+- `count_remainder_eq_zero_iff` proves the same exactness condition via the
+  remainder `total - derivedLength` being zero.
+
+This is exact-count arithmetic only. It does not prove the actual Runtime
+length derivation/count parser, malformed-length policy, variable widths or
+Go source refinement.
 
 ## Phase 4-A — Condition presence, branch and unknown handling (F04)
 
@@ -640,6 +654,8 @@ Runtime error-code paths or Go source refinement.
 - Phase 3-F proves fixed-width sequential segment coverage/disjointness
   composition and unique ownership; it is not the R1 Element Layout
   interpreter or variable/conditional/repeated/nested blocks.
+- Phase 3-G proves exact derived-length iff the count division has zero
+  remainder; it is not the Runtime length derivation/count parser.
 - Phase 4-A models condition AST presence/unknown truth tables and the three
   presence relations, but not the real descriptor evaluator, reference/scope
   resolution, readiness classification, Decode/Encode evaluator equivalence or
@@ -708,12 +724,13 @@ Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
 lake env lean LengthWidthProof.lean
 lake env lean LengthCountProof.lean
+lake env lean LengthExactProof.lean
 lake env lean ConditionPresenceProof.lean
 lake env lean BranchSelectionProof.lean
 lake env lean ReadinessClassificationProof.lean
@@ -738,7 +755,7 @@ lake env lean RegistryCheckerProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-D + 3-D/3-E/3-F/4-B/4-C/5-B/5-C/6-B/6-C/6-D/6-E/7-C) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-D + 3-D/3-E/3-F/3-G/4-B/4-C/5-B/5-C/6-B/6-C/6-D/6-E/7-C) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -756,7 +773,7 @@ lake env lean RegistryCheckerProof.lean
    sequential placement composition, a two-field fixed-width round trip, and
    abstract presence-readiness classification, a sound/complete registry
    checker, root-to-node instance-tree active paths, and fuel-bounded
-   traversal resource behavior.
+   traversal resource behavior, and exact length/count remainder equivalence.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
