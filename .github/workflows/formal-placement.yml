@@ -108,6 +108,9 @@ jobs:
               "go_stream_write_length",
               "go_stream_write_same",
               "go_stream_write_other",
+              "go_stream_loop_length",
+              "go_stream_loop_outside",
+              "go_stream_loop_roundtrip",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
