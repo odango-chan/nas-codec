@@ -47,6 +47,7 @@ jobs:
               "encode_octets_byte_bounds",
               "encode_octets_length",
               "decode_encode_octets",
+              "byte_array_multi_octet_round_trip",
               "decode_encode_field",
               "decode_encode_at_offset",
               "decode_at_offset_ignores_lower_field",
