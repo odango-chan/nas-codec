@@ -3,43 +3,58 @@
 This is an isolated Lean 4 proof prototype. It does not change the Go codec,
 Descriptor contract, public API, or runtime behavior.
 
-## Scope
-
-The first kernel-checked results are deliberately small:
+## Kernel-checked properties
 
 1. **Unique bit ownership** — assuming declared half-open ranges cover the
    segment and distinct fields are pairwise disjoint, every in-range bit has
    exactly one owner.
-2. **Field round trip** — a natural-number field value within its declared
-   bit-width is recovered exactly after representation in the corresponding
-   finite range.
+2. **Bounded field round trip** — a natural-number field value inside its
+   declared bit width is recovered exactly after representation in the
+   corresponding finite value range.
+3. **Concrete 8-bit segment round trip** — for an MSB-first 3|2|3 layout,
+   packing fields as `a * 32 + b * 8 + c` and extracting them with division
+   and remainder recovers all three source values under their width bounds.
+4. **Octet range** — every valid 3|2|3 packed value is less than 256.
+5. **Injectivity** — two valid 3|2|3 field tuples with the same packed value
+   must be equal component by component.
 
-The second theorem uses Lean Fin over the range 2 to the power of width as
-the bounded wire-value domain. It proves a field-level property, not byte
-ordering, whole-segment packing, conditional presence, or correspondence with
-the Go implementation.
+CI builds the explicit `PlacementProof` target, prints theorem axiom
+dependencies, and fails if `sorryAx` appears.
 
-## Non-goals
+## Important limitations
 
-- No changes to NAS schemas or generated protobuf APIs.
-- No changes to Go Encode/Decode implementation.
-- No sorry, custom axioms, or unverified assumptions in the stated theorems.
-- No claim that 24/24 Placement execution paths are formally verified.
-- No claim of end-to-end Codec correctness.
+- The concrete segment is currently modeled as a natural-number bit layout;
+  it is not yet a Go `[]byte` implementation or a proof of Go byte order.
+- These are foundational model theorems, not a proof of the Go codec.
+- No general arbitrary-width segment theorem, variable-length field,
+  conditional-presence, Element Layout, or all-24-Placement theorem is claimed.
+- The refinement relation between the Lean model and the Go implementation
+  remains future work.
+- The field round-trip theorem currently reports Lean's `propext` dependency;
+  the ownership and concrete segment theorems are separately audited.
+- No `sorry`, custom axioms, or unverified assumptions are accepted in the
+  stated proofs.
 
 ## Run locally
 
-From this directory, run: lake build
+From this directory, run:
 
-The build uses the pinned Lean toolchain in this package directory and Lean core only. CI installs that toolchain explicitly before running `lake build`.
+```sh
+lake build PlacementProof
+lake env lean PlacementProof.lean
+```
+
+The build uses the pinned Lean toolchain and Lean core only.
 
 ## Next proof obligations
 
-1. Define a concrete segment layout and prove packing/unpacking preserves all
-   field values under non-overlap, coverage, and width constraints.
-2. Prove the layout compiler's acceptance conditions imply those constraints.
-3. Model sequential Element Layout steps (length-delimited, repeated, nested,
+1. Generalize the 3|2|3 proof to arbitrary field widths and offsets.
+2. Define a byte-array representation and prove bit-order / byte-order
+   correspondence.
+3. Prove the layout compiler's acceptance conditions imply coverage,
+   disjointness, and width constraints.
+4. Model sequential Element Layout steps (length-delimited, repeated, nested,
    oneof, and conditional blocks) and prove compositional round trips.
-4. Establish a separately reviewable refinement relation between the Lean
+5. Establish a separately reviewable refinement relation between the Lean
    model and the Go implementation before making any implementation-level
    correctness claim.
