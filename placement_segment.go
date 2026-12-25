@@ -284,8 +284,8 @@ func (s *Schema) compileSequentialPlacementSegment(segment placementSegmentPlan)
 			}
 			step.Kind = layoutStepField
 		case field.Desc.Kind() == protoreflect.BytesKind:
-			if !hasNamedLength {
-				return nil, newError(ErrUnsupportedRule, "placement segment %d bytes field %s has no named-length boundary",
+			if _, fixed := sequentialBytesFieldOctets(field); !fixed && !hasNamedLength {
+				return nil, newError(ErrUnsupportedRule, "placement segment %d bytes field %s has no fixed or named-length boundary",
 					segment.number, field.Desc.FullName())
 			}
 			step.Kind = layoutStepField

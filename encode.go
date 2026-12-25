@@ -983,6 +983,22 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 					}
 					continue
 				}
+				if width, ok := sequentialBytesFieldOctets(f); ok {
+					raw := msg.Get(f.Desc).Bytes()
+					if len(raw) != width {
+						return false, &Error{Code: ErrInvalidLength, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+							Message: fmt.Sprintf("fixed-width bytes field has %d octets; expected %d", len(raw), width)}
+					}
+					if err := validateValueOctets(f, len(raw)); err != nil {
+						return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+					}
+					e.appendBytes(raw)
+					e.captureLayoutField(step.Field, len(raw))
+					if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
+						return false, err
+					}
+					continue
+				}
 				if f.Meta.BitOctet != nil {
 					return false, &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
 						Message: "bytes field declares bit_octet without bit_width"}

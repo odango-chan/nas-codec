@@ -21,3 +21,25 @@ func sequentialScalarFieldOctets(f *Field) (int, bool) {
 	width := int(*f.Meta.ValueMinOctets)
 	return width, width <= 8
 }
+
+ 
+// sequentialBytesFieldOctets returns a fixed byte width when it is declared
+// directly by the field metadata or by a delegated NAS boundary. A delegated
+// value domain can still be transported losslessly when its NAS framing is
+// fully known.
+func sequentialBytesFieldOctets(f *Field) (int, bool) {
+	if f == nil || f.Desc.Kind() != protoreflect.BytesKind {
+		return 0, false
+	}
+	if f.Delegation != nil && f.Delegation.Delegated != nil {
+		delegated := f.Delegation.Delegated
+		if delegated.BoundaryKnown && delegated.Boundary == delegationBoundaryFixedOctets && delegated.FixedOctets > 0 {
+			return int(delegated.FixedOctets), true
+		}
+	}
+	if f.Meta.ValueMinOctets == nil || f.Meta.ValueMaxOctets == nil ||
+		*f.Meta.ValueMinOctets == 0 || *f.Meta.ValueMinOctets != *f.Meta.ValueMaxOctets {
+		return 0, false
+	}
+	return int(*f.Meta.ValueMinOctets), true
+}

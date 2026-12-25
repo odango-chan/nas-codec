@@ -1140,6 +1140,27 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				}
 				continue
 			}
+			if f.Desc.Kind() == protoreflect.BytesKind {
+				if width, ok := sequentialBytesFieldOctets(f); ok {
+					if d.cursor+width > d.limit {
+						return &Error{Code: ErrTruncated, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+							Message: fmt.Sprintf("fixed-width bytes field needs %d octets but only %d are available", width, d.limit-d.cursor)}
+					}
+					raw := append([]byte(nil), d.data[d.cursor:d.cursor+width]...)
+					if err := validateValueOctets(f, len(raw)); err != nil {
+						return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+					}
+					msg.Set(f.Desc, protoreflect.ValueOfBytes(raw))
+					d.cursor += width
+					if d.cursor > d.maxEnd {
+						d.maxEnd = d.cursor
+					}
+					if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
+						return err
+					}
+					continue
+				}
+			}
 			if f.Desc.Kind() == protoreflect.BytesKind && f.Meta.BitOctet != nil && f.Meta.BitWidth == nil {
 				return &Error{Code: ErrInvalidDescriptor, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
 					Message: "bytes field declares bit_octet without bit_width"}
