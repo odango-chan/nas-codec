@@ -199,7 +199,7 @@ jobs:
           cp "$NAS_MAIN_BASE_DESCRIPTOR" "$out/nas_schema.main-base.descriptor.pb"
           cp tools/r4/replay.py "$out/replay-r4.py"
           cd "$out"
-          sha256sum replay nas_schema.descriptor.pb nas_schema.placement-pr52.descriptor.pb | tee SHA256SUMS
+          sha256sum replay nas_schema.descriptor.pb nas_schema.main-base.descriptor.pb nas_schema.placement-pr52.descriptor.pb | tee SHA256SUMS
       - name: Save replay driver and formal NAS descriptors
         uses: actions/upload-artifact@v4
         with:
