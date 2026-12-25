@@ -578,26 +578,37 @@ theorem packed_layout_values_unique
           rcases hlayout with ⟨hoffset, hwidth, htailLayout⟩
           rcases hleft with ⟨hvalue, hend, htailPacked⟩
           rcases hright with ⟨hotherValue, hotherEnd, hotherPacked⟩
+          have hotherValue' : other.value < 2 ^ field.width := by
+            simpa [hwidth] using hotherValue
+          have hotherPacked' : PackedBelow rightRest field.offset := by
+            simpa [hoffset] using hotherPacked
+          have hwire' :
+              encodeAtOffset field.offset field.value +
+                  encodePlacedFields leftRest =
+                encodeAtOffset field.offset other.value +
+                  encodePlacedFields rightRest := by
+            simpa [encodePlacedFields, placedFieldBits, encodeAtOffset,
+              hoffset] using hwire
           have hselected :=
             selected_field_value_unique_of_equal_wire
               [] [] leftRest rightRest
               field.offset field.width field.value other.value
-              hvalue (by simpa [hoffset] using hotherValue)
-              htailPacked
-              (by simpa [hoffset] using hotherPacked)
-              (by trivial) (by trivial)
-              (by
-                simpa [encodePlacedFields, placedFieldBits, encodeAtOffset,
-                  hoffset] using hwire)
+              hvalue hotherValue' htailPacked hotherPacked'
+              (by simp [FieldsAbove]) (by simp [FieldsAbove]) hwire'
+          have hwire'' :
+              field.value * 2 ^ field.offset +
+                  encodePlacedFields leftRest =
+                field.value * 2 ^ field.offset +
+                  encodePlacedFields rightRest := by
+            simpa [encodeAtOffset, hselected] using hwire'
           have htailWire : encodePlacedFields leftRest =
-              encodePlacedFields rightRest := by
-            apply Nat.add_left_cancel
-            simpa [encodePlacedFields, placedFieldBits, hoffset, hselected]
-              using hwire
+              encodePlacedFields rightRest :=
+            Nat.add_left_cancel hwire''
           have htailValues :=
             ih rightRest field.offset htailLayout htailPacked
-              (by simpa [hoffset] using hotherPacked) htailWire
+              hotherPacked' htailWire
           simp [hselected, htailValues]
+
 
 #print axioms packed_fields_fit_limit
 #print axioms fields_above_are_boundary_multiple
