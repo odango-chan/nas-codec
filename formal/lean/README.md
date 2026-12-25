@@ -36,7 +36,7 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 
 ## Next proof obligations
 
-1. Extend whole-layout uniqueness to a full bidirectional pack/unpack model over byte arrays, including exact segment lengths.
+1. Prove the reverse canonical round trip directly for Lean `ByteArray` values (the reverse direction is currently established for the octet-list model).
 2. Establish the Go codec's byte order and explicit bit numbering, then refine its actual byte-slice implementation to the Lean `ByteArray` model.
 3. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
 4. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
