@@ -132,9 +132,9 @@ func TestPlacementProtocolDescriptionPayloadInformationListRoundTrip(t *testing.
 	}
 
 	for _, tc := range []struct {
-		name string
+		name      string
 		extension bool
-		wire string
+		wire      string
 	}{
 		{name: "payload list follows flags when header extension is absent", wire: "000701410003010160"},
 		{name: "payload list follows header extension when present", extension: true, wire: "0009016101020003010160"},
