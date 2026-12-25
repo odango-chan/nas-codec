@@ -58,12 +58,12 @@ func check(err error) {
 }
 
 func main() {
-	if len(os.Args) != 3 {
-		panic("usage: driver <descriptor.pb> <expected-sha256>")
+	if len(os.Args) != 2 {
+		panic("usage: driver <descriptor.pb>")
 	}
 	pb, err := os.ReadFile(os.Args[1])
 	check(err)
-	s, err := n.Load(pb, n.LoadOptions{ExpectedSHA256: os.Args[2]})
+	s, err := n.Load(pb)
 	check(err)
 	var cases []cas
 	check(json.NewDecoder(os.Stdin).Decode(&cases))
