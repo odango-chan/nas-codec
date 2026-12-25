@@ -1039,6 +1039,8 @@ theorem packed_layout_values_unique
 #print axioms byte_array_msb_field_round_trip
 #print axioms descriptor_bit_offset_inside_octet
 #print axioms decode_encode_msb_field_at_offset
+#print axioms byte_array_msb_field_at_offset_round_trip
+#print axioms descriptor_coordinate_field_round_trip
 #print axioms byte_array_multi_octet_round_trip
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
