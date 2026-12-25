@@ -180,8 +180,16 @@ theorem decode_at_offset_ignores_higher_field
   have hfactor :
       value * 2 ^ offset + higher * 2 ^ (offset + width) =
         2 ^ offset * (value + higher * 2 ^ width) := by
-    rw [pow_add]
-    ring
+    rw [Nat.pow_add]
+    calc
+      value * 2 ^ offset + higher * (2 ^ offset * 2 ^ width) =
+          value * 2 ^ offset + (higher * 2 ^ width) * 2 ^ offset := by
+            congr 1
+            rw [Nat.mul_comm (2 ^ offset) (2 ^ width), ← Nat.mul_assoc]
+      _ = (value + higher * 2 ^ width) * 2 ^ offset := by
+            rw [← Nat.add_mul]
+      _ = 2 ^ offset * (value + higher * 2 ^ width) := by
+            rw [Nat.mul_comm]
   rw [hfactor]
   rw [Nat.mul_div_cancel_left (value + higher * 2 ^ width) hscale]
   rw [Nat.add_mod]
