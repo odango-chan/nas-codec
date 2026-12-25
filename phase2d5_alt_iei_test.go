@@ -33,8 +33,20 @@ func TestPhase2D5SyntheticAlternateIEI(t *testing.T) {
 	p2d2bRequireCode(t, err, ErrDuplicateIE, "", "alpha_alt", "")
 
 	duplicateAlternates := mustHex(t, "7e0601e1270105270105")
-	_, err = schema.Decode(duplicateAlternates, DecodeOptions{Context: alphaNoFeatureContext})
-	p2d2bRequireCode(t, err, ErrDuplicateIE, "", "alpha_alt", "")
+	repeatedAlt, err := schema.Decode(duplicateAlternates, DecodeOptions{Context: alphaNoFeatureContext})
+	if err != nil {
+		t.Fatalf("Decode repeated alternate IEI: %v", err)
+	}
+	if got := messageField(subMessageField(repeatedAlt.Message.ProtoReflect(), "alpha_alt"), "code").Uint(); got != 5 {
+		t.Fatalf("repeated alternate alpha_alt.code = %d, want first value 5", got)
+	}
+	repeatedAltEncoded, err := schema.Encode(repeatedAlt.Message, EncodeOptions{Context: alphaNoFeatureContext})
+	if err != nil {
+		t.Fatalf("canonical re-Encode repeated alternate IEI: %v", err)
+	}
+	if !bytes.Equal(repeatedAltEncoded, primaryWire) {
+		t.Fatalf("canonical re-Encode repeated alternate IEI = %x, want %x", repeatedAltEncoded, primaryWire)
+	}
 
 	malformed := mustHex(t, "7e0601e1270205")
 	_, err = schema.Decode(malformed, DecodeOptions{Context: alphaNoFeatureContext})
