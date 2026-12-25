@@ -164,9 +164,33 @@ theorem decode_encode_at_offset
       (Nat.mul_div_cancel_left value hscale : 2 ^ offset * value / 2 ^ offset = value)
   rw [hdiv, Nat.mod_eq_of_lt hvalue]
 
+/--
+A higher field whose start is at or beyond the end of the selected field
+does not change the selected field's decoded value. This is the first
+compositional non-interference lemma for disjoint adjacent placements.
+-/
+theorem decode_at_offset_ignores_higher_field
+    (offset width value higher : Nat)
+    (hvalue : value < 2 ^ width) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value +
+        encodeAtOffset (offset + width) higher) = value := by
+  unfold decodeAtOffset encodeAtOffset
+  have hscale : 0 < 2 ^ offset := Nat.pow_pos (by decide : 0 < 2)
+  have hfactor :
+      value * 2 ^ offset + higher * 2 ^ (offset + width) =
+        2 ^ offset * (value + higher * 2 ^ width) := by
+    rw [pow_add]
+    ring
+  rw [hfactor]
+  rw [Nat.mul_div_cancel_left (value + higher * 2 ^ width) hscale]
+  rw [Nat.add_mod]
+  simp [Nat.mod_eq_of_lt hvalue]
+
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
+#print axioms decode_at_offset_ignores_higher_field
 #print axioms checked_field_encode_accepts_valid
 #print axioms checked_field_encode_rejects_invalid
 #print axioms checked_field_round_trip
