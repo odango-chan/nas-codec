@@ -1,10 +1,10 @@
 # Custom options contract
 
-The public contract is [`contracts/nascodec/v1/nas_options.proto`](../contracts/nascodec/v1/nas_options.proto).
+The public NAS-specific contract is [`contracts/nascodec/v1/nas_options.proto`](../contracts/nascodec/v1/nas_options.proto).
 It is a Protocol Buffers file that declares custom options for
 `google.protobuf.FileOptions`, `MessageOptions` and `FieldOptions`. A schema that
-imports it describes both a protocol model (its messages and enums) and the NAS
-wire facts that Protocol Buffers itself cannot express.
+imports it describes both a NAS protocol model (its messages and enums) and the NAS wire facts that
+Protocol Buffers itself cannot express. It is not a cross-protocol schema DSL.
 
 The contract is versioned with its package path (`nascodec.v1`). Extension
 numbers 52210–52215 are stable:
@@ -23,9 +23,10 @@ numbers 52210–52215 are stable:
 - One file option `(nascodec.v1.nas_file)` on the schema file that carries rules.
   It must set `schema_version`, `rules_registry_version` and, for every rule
   referenced by a `*_rule_id` option, a matching `NasRuleDefinition` in `rules`.
-  `schema_version` is the caller's own schema version; the engine does not pin
-  one. `rules_registry_version` must be `5` for the current Engine. The Engine
-  natively supports only v5 and does not keep a v1 compatibility interpreter.
+  `schema_version` is the schema author's own version; the engine does not impose
+  a default schema version. `rules_registry_version` must be `7` for current
+  main. The Engine natively supports only v7 and does not keep a v1 compatibility
+  interpreter.
 - One `(nascodec.v1.nas_message)` option per top-level NAS message, declaring its
   EPD and message type code. The message's mandatory header must contain an enum
   field whose enum declares that message type code; the engine derives the
@@ -107,58 +108,114 @@ The engine reads only typed option fields and the structured rule payloads. It
 never derives an encoding fact from a ProtoBuf field name, from a rule `summary`,
 from `readiness_note`, or from free-form `notes`. Those fields are documentation.
 
-## Executable subset
+## Scope and known limitations
 
-The engine build in this repository implements the following declarations. A
-declaration outside this set fails closed when an operation needs it, with
-`UNSUPPORTED_RULE`, `UNSUPPORTED_FORMAT`, `INCOMPLETE_RULE` or
-`DELEGATION_REQUIRED`.
+The engine implements the framing primitives and rule kinds below. Anything else
+is rejected explicitly.
 
-| Area | Executable |
-|---|---|
-| Message dispatch | EPD group + message-type selector derived from header metadata; selector offset derived from the bit/octet header layout; non-dispatchable messages (no message type) are indexed but excluded from the EPD dispatch groups. |
-| Mandatory header | Fields through and including the message-type selector, with positions from `bit_octet`/`bit_msb`/`bit_width` or fixed octet widths; two half-octet fields may share one octet in either declaration order; the fixed header must be contiguous and octet-aligned. |
-| Mandatory imperative part | No-IEI mandatory fields after the selector and before the optional IEI part: a leading V block (fixed-width scalar, bytes or message-typed values, including shared half octets), then LV or LV-E fields for message-typed, bytes, string and fixed-width scalar values. |
-| Presence classification | IEI-bearing fields with explicit optional or conditional presence are indexed as the IEI part; mandatory non-IEI fields are classified by the selector boundary. Mandatory IEI occurrences are rejected at Load. A repeated ProtoBuf list field is indexed as a sequence of occurrences; its `repetition` metadata must agree with the list cardinality. Every wire-positioned field needs a unique `encoding_order`. |
-| IE framing | V (fixed header or mandatory V block), T (type-only optional/conditional occurrence with no value part), TV with 8-bit IEI, TV with 4-bit type 1 IEI, TLV, TLV-E. Every repeatable optional/conditional occurrence is reinterpreted per list element, preserving list order. |
-| Value layout | Field plan by `bit_octet`/`bit_msb`/`bit_width`, multi-octet bit fields, fixed bit regions, value ranges, optional byte fields with a known delegation boundary. |
-| Repeated lists in a value part | Element layout rule plus optional `count_source_field` / `ENCODED_ELEMENT_COUNT` count rule. |
-| Element layout steps | `FIELD` (bit-coordinate scalars, length-derived scalars, fixed or unframed bytes, message and repeated elements), `LENGTH_FIELD` (following-octets, named-field and constant measures with dynamic width), `ONE_OF_VARIANT` (message, bytes or scalar members selected by a discriminator, condition or delegated fallback; terminal members may use the element value limit), `DISCRIMINATOR_OCTET`, `REPEATED_ELEMENT` (`ELEMENT_COUNT`, `CONTAINER_END` or `NEXT_MARKER`), `CONDITIONAL_BLOCK` (recursive, Decode and Encode), `FIXED_OCTETS`, `END`. |
-| Rule kinds | `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT` (constant and same-message or live-scope cross-message list fields), `LENGTH_DERIVATION` (following, named and constant measures, including the length field itself), `LENGTH_WIDTH` (default width, discriminator/direction cases, one/two-octet widths), `CONSISTENCY` (`MUTUAL_EXCLUSION`, `SEQUENCE_PAIRING` with one-to-one adjacent pairing), `DELEGATED_STRUCTURE` with a known boundary. |
-| Condition operands | `CONTEXT_FLAG`, `FIELD_VALUE` (including implicit-presence scalar defaults), `FIELD_PRESENCE`, `MESSAGE_DIRECTION`; `all_of`, `any_of`, `not`. Field references resolve the current message, an enclosing message or an explicitly named direct-child message instance; multiple live instances are ambiguous and fail closed. |
-| Delegated boundaries | `LENGTH_DELIMITED`, `ENCLOSING_REMAINING`, `FIXED_OCTETS`, `VARIANT_OCTETS` (payload carried as `bytes`). |
+Supported:
 
-Declared but **not** executable in this engine build (fail closed):
+- Plain, unprotected NAS messages only.
+- Mandatory header fields with fixed octet width or bit coordinates (V framing),
+  through the selector, including shared half-octet fields and derived selector
+  offsets.
+- Mandatory imperative-part fields with no IEI after the selector: a fixed V
+  block (scalar, bytes or message-typed values, including shared half octets)
+  followed by LV or LV-E fields.
+- IE occurrences in V, TV (8-bit IEI and 4-bit type 1 IEI), TLV and TLV-E
+  framing, plus type-only (T) optional/conditional occurrences and repeated
+  optional/conditional IEI occurrences represented by ProtoBuf list fields.
+- Value structures driven by bit coordinates, including fields spanning several
+  octets, fixed/spare bit-region validation and value ranges.
+- Non-layout value structures: real one-of groups (message, bytes and scalar
+  members), non-repeated message fields, terminal unframed UTF-8 strings and
+  bytes, and value-plan following/constant length-derived scalar fields on
+  explicit octet-aligned bit coordinates. Decode is condition-aware for
+  bit-coordinate fields; condition-false bits must be zero unless covered by
+  another decoded field or a fixed region.
+- Repeated lists with an element layout rule and an optional encoded count field
+  (`ENCODED_ELEMENT_COUNT`).
+- Top-level repeated optional/conditional IE occurrences: each list element is
+  one IEI-framed occurrence, list order is wire order, and Decode/Encode
+  preserve it.
+- Element layouts with field steps, a length field followed by a oneof variant or
+  an unframed bytes value, repeated element steps (`ELEMENT_COUNT` /
+  `CONTAINER_END` / `NEXT_MARKER` termination), fixed octets, conditional blocks
+  on Decode and Encode (recursive, including nested blocks), and an explicit end
+  step. A conditional block that is false emits no bytes; a present field that
+  the skipped block would have encoded fails closed instead of being dropped.
+  Conditional one-of member FIELD steps and named-length-bounded nested message
+  layouts execute. Type 1 `LENGTH_WIDTH NONE` values share the discriminator
+  octet when the following oneof declares `shares_discriminator_octet`; the IEI
+  occupies the high bits, the member's `value_bits` value the low bits, and
+  Encode/Decode preserve the canonical octet.
+- Rule kinds: `CONDITIONAL`, `ELEMENT_LAYOUT`, `COUNT`, `LENGTH_DERIVATION`,
+  `LENGTH_WIDTH` (default width, discriminator cases and direction cases),
+  `CONSISTENCY` (`MUTUAL_EXCLUSION` and one-to-one adjacent `SEQUENCE_PAIRING`)
+  and `DELEGATED_STRUCTURE` whose boundary is known (length-delimited,
+  enclosing-remaining, fixed octets, variant octets).
+- Condition operands: caller context flag, field value, field presence, message
+  direction; boolean `all_of` / `any_of` / `not` composition. Field-value and
+  field-presence operands can reference the current message, an enclosing
+  message, or an explicitly named direct-child message; multiple live instances
+  are ambiguous and fail closed.
+- Conditional presence uses the same four-state validation on Decode and
+  Encode: condition true with the field present passes, true with the field
+  absent is `MISSING_MANDATORY`, false with the field present is
+  `CONDITION_VIOLATION`, and false with the field absent passes. This covers
+  ordinary and repeated fields; an inapplicable binding scope is skipped.
+- `REPEATED_REQUIRED` means at least one element on both Decode and Encode;
+  `REPEATED_OPTIONAL` permits zero elements and list order is wire order. A
+  conditionally gated required list is required only when its applicable
+  condition is true.
+- `MUTUAL_EXCLUSION` rejects two or more present bound fields (zero remains
+  governed by conditional presence). `SEQUENCE_PAIRING` validates one-to-one
+  adjacent First/Second pairing in live list order.
+- Opaque delegated payloads framed by a known boundary, carried as `bytes`.
+- Legacy alternate IEI codepoints declared by `alternate_iei` rules are accepted
+  on Decode only in their declared message, with the primary field's framing,
+  value bounds and duplicate semantics. Encode emits only the primary codepoint,
+  so a legacy alternate wire canonically re-encodes to the primary wire; unknown
+  or out-of-message codepoints remain `UNKNOWN_IEI`.
 
-- `NAS_RULE_KIND_ALTERNATE_IEI`: alternate codepoints are recognized only to
-  reject them explicitly; primary codepoints work normally.
-- `NAS_RULE_KIND_PLACEMENT`; `CONSISTENCY` kinds other than `MUTUAL_EXCLUSION`
-  and `SEQUENCE_PAIRING` (including `PRESENCE_PAIRING`), and a
-  `SEQUENCE_PAIRING` whose declared `one_to_one` or `adjacent` flag is false.
-- The type 1 `LENGTH_WIDTH` `NONE` case (the value shares the discriminator
-  octet): the case is recognized but fails with `UNSUPPORTED_RULE` instead of
-  guessing the shared-octet value.
-- `NAS_LAYOUT_STEP_KIND_DELEGATED_PAYLOAD` (the formal schema has no instance of
-  this step kind; field-level known-boundary delegation is executable).
-- One-of variants that share the discriminator octet, and non-terminal
-  open-ended one-of members without a named length.
-- Condition operands `SEQUENCE_PREDECESSOR` and `SEQUENCE_SUCCESSOR`.
-- Cross-message `LENGTH_DERIVATION` field references (the runtime returns
-  `UNSUPPORTED_RULE`; resolution is not guessed from a message full name).
-  Cross-message `COUNT` list fields resolve through the live scope stack; the
-  count field itself remains same-message and ambiguous instances fail closed.
-- Mandatory IEI occurrences (rejected at Load; the engine does not silently
-  classify them as optional IEs).
-- Any rule with `readiness = NAS_RULE_READINESS_INCOMPLETE`.
-- IEI-bearing `LV`/`LV-E` (the implemented `LV`/`LV-E` path is the mandatory
-  non-IEI imperative part); string-typed value-structure fields; one-ofs,
-  non-repeated message fields and length-derived scalars in value structures
-  that have no element layout.
+Not supported (fails closed with an explicit error):
 
-`NAS_RULE_READINESS_EXECUTABLE_WITH_CONTEXT` rules are executable only when the
-caller supplies the declared `context_key` in `DecodeOptions.Context` /
-`EncodeOptions.Context`. A missing key is `MISSING_CONTEXT`; a false value where
-inclusion is required is `CONDITION_VIOLATION`.
+- Ciphering, integrity protection, NAS security processing, message
+  authentication.
+- Message-specific or IE-specific Go parsers: none exist by design.
+- Unknown IEIs, duplicate non-repeatable IEs, spare bits with a non-declared
+  value, trailing octets, out-of-range values: always errors.
+- `INCOMPLETE` rules.
+- Rule kinds `PLACEMENT`, consistency kinds other than
+  `MUTUAL_EXCLUSION` and `SEQUENCE_PAIRING` (including `PRESENCE_PAIRING`),
+  `SEQUENCE_PAIRING` with a false `one_to_one`/`adjacent` flag, and unknown
+  kinds.
+- Layout step `DELEGATED_PAYLOAD`. Octet-aligned layout `bytes` fields with bit
+  coordinates execute; non-octet-aligned forms fail explicitly.
+- Other `shares_discriminator_octet` shapes without a preceding
+  `LENGTH_WIDTH NONE` rule (for example the CIoT small data container) remain
+  outside this mechanism.
+- Condition operands `SEQUENCE_PREDECESSOR` / `SEQUENCE_SUCCESSOR`.
+- Mandatory IEI occurrences (rejected at Load) and optional/conditional
+  non-IEI occurrences. Cross-message COUNT list-field references resolve only through the live message
+  scope stack; the count field itself remains same-message. Cross-message
+  LENGTH_DERIVATION field references remain unsupported.
+- IEI-bearing LV/LV-E occurrences (LV/LV-E remain supported for the mandatory
+  no-IEI imperative part); string-typed value fields other than terminal
+  unframed UTF-8 strings.
+- Dispatch of a non-dispatchable message (for example the security-protected
+  wrapper) or any message-type inference for it.
+- A default descriptor digest, a default schema version, or any built-in NAS
+  schema. The current optional SHA-256 compatibility field is not required and
+  is scheduled for removal under R2. Nothing is inferred from field names or
+  free-form `notes`/`summary` text.
+
+NAS message coverage is exactly the coverage of the schema the caller supplies.
+The library ships no built-in schema. The repository includes one optional,
+vendor-specific NewNAS Draft source fixture under `examples/newnas`; it is not a
+3GPP standard schema, is not a supported engine schema, and does not imply
+standard protocol conformance.
+
 
 ## Conditional presence
 
@@ -233,18 +290,23 @@ validator.
 - Unimplemented consistency kinds fail closed with `UNSUPPORTED_RULE` when a
   message instance triggers them.
 
-## Descriptor and schema identity
+## Schema and registry versions
 
-- The engine has **no default descriptor digest** and **no default schema
-  version**. `LoadOptions.ExpectedSHA256` pins bytes when supplied; otherwise the
-  digest is computed and reported by `Schema.DescriptorSHA256` but not checked.
-- `LoadOptions.SupportedSchemaVersions` restricts the declared schema version.
-  When empty, any version declared consistently by the schema files is accepted,
-  because the version belongs to the caller's schema.
-- `LoadOptions.SupportedRegistryVersions` defaults to the engine's closed
-  implemented set `{5}`. A non-empty caller list can only narrow that set; it
-  can never make an unimplemented registry version acceptable. The embedded
-  version must be in both sets.
+- `nascodec.v1` is the public NAS Options package namespace. It is not a NAS
+  schema release or a registry generation.
+- `schema_version` belongs to the schema author. Current main does not impose a
+  default schema version; callers may optionally narrow accepted values through
+  the transitional `LoadOptions.SupportedSchemaVersions` field.
+- `rules_registry_version` identifies the generation of NAS rule vocabulary.
+  Current main accepts Registry v7 only. `LoadOptions.SupportedRegistryVersions`
+  can only narrow that native set; it cannot enable another generation.
+- Registry acceptance and rule execution are separate gates. A v7 descriptor
+  can still contain a rule, operand or layout shape that is not executable; the
+  Engine must fail closed when an operation requires it.
+- The target Codec usage does not require a Descriptor SHA-256, digest pin or
+  artifact identity input. Current main still retains an optional
+  `ExpectedSHA256` compatibility field while R2 (#20) removes the runtime
+  artifact-binding API. Do not use or add that field in new examples.
 - A loaded `Schema` is immutable and safe for concurrent use. Derived caches are
   populated during `Load`.
 
@@ -262,11 +324,11 @@ Registry acceptance and rule execution are separate gates:
 - Decode/Encode fail closed when an operation needs a rule kind, layout step,
   condition operand or readiness class this engine does not implement.
 
-This engine build implements registry generation 5 only; registry v1 and
+This engine build implements registry generation 7 only; registry v1 and
 unknown generations are rejected with `UNSUPPORTED_REGISTRY_VERSION`, not
-interpreted through a compatibility path. The public contract file is unchanged.
-The exact coverage of the full 833-rule v5 registry is recorded in
-[rule-coverage-matrix.md](rule-coverage-matrix.md).
+interpreted through a compatibility path. Registry acceptance does not mean
+every rule in that generation is executable. The public contract file defines
+the available vocabulary; the executable subset above is the runtime boundary.
 
 ## Toolchain used for the committed fixtures
 
@@ -275,22 +337,22 @@ The exact coverage of the full 833-rule v5 registry is recorded in
 | `protoc` | libprotoc 37.0 |
 | Descriptor flags | `--include_imports` |
 | Imports | `google/protobuf/descriptor.proto` (third-party, see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)) |
-| Fixture source | [`testdata/schema/example.proto`](../testdata/schema/example.proto) (original, synthetic, non-normative; registry v5) |
+| Fixture source | [`testdata/schema/example.proto`](../testdata/schema/example.proto) (original, synthetic, non-normative; registry v7) |
 | Fixture descriptor | [`testdata/schema/example.descriptor.pb`](../testdata/schema/example.descriptor.pb) |
 | Generator | [`scripts/gen-test-fixture.sh`](../scripts/gen-test-fixture.sh) |
-| Framing fixture source | [`testdata/schema/framing.proto`](../testdata/schema/framing.proto) (original, synthetic, non-normative; registry v5) |
+| Framing fixture source | [`testdata/schema/framing.proto`](../testdata/schema/framing.proto) (original, synthetic, non-normative; registry v7) |
 | Framing fixture descriptor | [`testdata/schema/framing.descriptor.pb`](../testdata/schema/framing.descriptor.pb) |
 | Framing fixture generator | [`scripts/gen-framing-fixture.sh`](../scripts/gen-framing-fixture.sh) |
-| Container fixture source | [`testdata/schema/container.proto`](../testdata/schema/container.proto) (original, synthetic, non-normative; registry v5) |
+| Container fixture source | [`testdata/schema/container.proto`](../testdata/schema/container.proto) (original, synthetic, non-normative; registry v7) |
 | Container fixture descriptor | [`testdata/schema/container.descriptor.pb`](../testdata/schema/container.descriptor.pb) |
 | Container fixture generator | [`scripts/gen-container-fixture.sh`](../scripts/gen-container-fixture.sh) |
-| Phase 2-D.2-A synthetic fixture source | [`testdata/schema/phase2d2a.proto`](../testdata/schema/phase2d2a.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-A synthetic fixture source | [`testdata/schema/phase2d2a.proto`](../testdata/schema/phase2d2a.proto) (original, synthetic, non-normative; registry v7) |
 | Phase 2-D.2-A synthetic fixture descriptor | [`testdata/schema/phase2d2a.descriptor.pb`](../testdata/schema/phase2d2a.descriptor.pb) |
 | Phase 2-D.2-A fixture generator | [`scripts/gen-phase2d2a-fixture.sh`](../scripts/gen-phase2d2a-fixture.sh) |
-| Phase 2-D.2-A conditional-block fixture source | [`testdata/schema/phase2d2a_blocks.proto`](../testdata/schema/phase2d2a_blocks.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-A conditional-block fixture source | [`testdata/schema/phase2d2a_blocks.proto`](../testdata/schema/phase2d2a_blocks.proto) (original, synthetic, non-normative; registry v7) |
 | Phase 2-D.2-A conditional-block fixture descriptor | [`testdata/schema/phase2d2a_blocks.descriptor.pb`](../testdata/schema/phase2d2a_blocks.descriptor.pb) |
 | Phase 2-D.2-A conditional-block fixture generator | [`scripts/gen-phase2d2a-blocks-fixture.sh`](../scripts/gen-phase2d2a-blocks-fixture.sh) |
-| Phase 2-D.2-B synthetic fixture source | [`testdata/schema/phase2d2b.proto`](../testdata/schema/phase2d2b.proto) (original, synthetic, non-normative; registry v5) |
+| Phase 2-D.2-B synthetic fixture source | [`testdata/schema/phase2d2b.proto`](../testdata/schema/phase2d2b.proto) (original, synthetic, non-normative; registry v7) |
 | Phase 2-D.2-B synthetic fixture descriptor | [`testdata/schema/phase2d2b.descriptor.pb`](../testdata/schema/phase2d2b.descriptor.pb) |
 | Phase 2-D.2-B fixture generator | [`scripts/gen-phase2d2b-fixture.sh`](../scripts/gen-phase2d2b-fixture.sh) |
 | NewNAS example schema | [`examples/newnas/schema/nas_newnas.proto`](../examples/newnas/schema/nas_newnas.proto) |
@@ -308,10 +370,10 @@ the NewNAS example tests. The schema used by the test is the same schema
 published in `examples/newnas/schema`; there is no separate simplified
 test-only schema. Its eight-rule source fixture declares the true source
 registry generation 6 and is explicitly an extracted subset, not a complete
-generation-6 registry. The eight rules are not part of the CA-wide v5 registry.
-The engine accepts generation 5 only and rejects this example at Load with
+generation-6 registry. The eight rules are not part of the CA-wide v7 registry.
+The engine accepts generation 7 only and rejects this example at Load with
 `UNSUPPORTED_REGISTRY_VERSION`; its Decode/Encode status is `NOT_RUN`.
 
-The synthetic container fixture is an independent Registry-v5 regression for
+The synthetic container fixture is an independent Registry-v7 regression for
 the generic paths that the unsupported NewNAS example no longer executes. It is
 not derived from NewNAS and must not be cited as protocol evidence.
