@@ -47,16 +47,16 @@ def goUint64SourceBit (value : BitVec 64) (shift : Fin 64) : Bool :=
 theorem go_uint64_mask_extracts_source_bit
     (value : BitVec 64) (shift : Fin 64) :
     goUint64SourceBit value shift = value.getLsbD shift.val := by
+  have hmask_bit :
+      (goUint64Mask shift).getLsbD shift.val = true := by
+    simp [goUint64Mask, BitVec.getLsbD_twoPow, shift.isLt]
   have hmask_nonzero : goUint64Mask shift ≠ 0#64 := by
     intro hzero
-    have hbit := congrArg (fun x : BitVec 64 => x.getLsbD shift.val) hzero
-    have h := BitVec.getLsbD_twoPow 64 shift.val shift.val
-    simp [goUint64Mask, shift.isLt] at hbit
-  by_cases hbit : value.getLsbD shift.val = true
-  · have hand := BitVec.and_twoPow value shift.val
+    rw [hzero] at hmask_bit
+    simp at hmask_bit
+  have hand := BitVec.and_twoPow value shift.val
+  cases hbit : value.getLsbD shift.val <;>
     simp [goUint64SourceBit, goUint64Mask, hand, hbit, hmask_nonzero]
-  · have hand := BitVec.and_twoPow value shift.val
-    simp [goUint64SourceBit, goUint64Mask, hand, hbit]
 
 #print axioms go_byte_coordinate_reconstruct
 #print axioms go_byte_coordinate_in_range
