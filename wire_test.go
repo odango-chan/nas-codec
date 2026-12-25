@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-// These tests exercise the reusable wire primitives without a DescriptorSet, so
-// they run in the repository's default `go test ./...` gate.
+// These tests exercise package-private bit/octet primitives together with the
+// NAS-specific coordinate and IE-framing adapters, without a DescriptorSet.
 
-func TestBitCoordinatesUseMSBFirstMapping(t *testing.T) {
+func TestNASBitCoordinatesUseTS24007Mapping(t *testing.T) {
 	cases := []struct {
 		name  string
 		data  []byte
@@ -55,7 +55,7 @@ func TestBitCoordinatesUseMSBFirstMapping(t *testing.T) {
 	}
 }
 
-func TestReadBitsFailsClosed(t *testing.T) {
+func TestNASReadBitsFailsClosed(t *testing.T) {
 	if _, err := readBits([]byte{0x00}, 2, 8, 1); !IsCode(err, ErrTruncated) {
 		t.Fatalf("read past the end = %v, want ErrTruncated", err)
 	}
