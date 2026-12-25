@@ -1,8 +1,6 @@
 package nascodec
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"sort"
 	"sync"
 	"testing"
@@ -11,69 +9,28 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-// TestLoadPinsOptionalDigest verifies that the engine has no default digest
-// binding: an unpinned load succeeds, and a caller-supplied digest is verified
-// strictly, case-insensitively.
-func TestLoadPinsOptionalDigest(t *testing.T) {
-	data := fixtureBytes(t)
-	sum := sha256.Sum256(data)
-	digest := hex.EncodeToString(sum[:])
-
-	schema, err := Load(data, LoadOptions{})
+// TestLoadReadsProtocolMetadata verifies that Load accepts the descriptor's
+// own schema metadata and enforces the registry generation implemented by the
+// engine, without caller-supplied version or artifact identity options.
+func TestLoadReadsProtocolMetadata(t *testing.T) {
+	schema, err := Load(fixtureBytes(t))
 	if err != nil {
-		t.Fatalf("unpinned load: %v", err)
+		t.Fatalf("load fixture: %v", err)
 	}
-	if got := schema.DescriptorSHA256(); got != digest {
-		t.Errorf("reported digest = %q, want %q", got, digest)
+	if got := schema.SchemaVersion(); got == "" {
+		t.Fatal("loaded schema has no declared schema version")
 	}
-	if schema, err = Load(data, LoadOptions{ExpectedSHA256: digest}); err != nil {
-		t.Fatalf("pinned load: %v", err)
-	}
-	if got := schema.DescriptorSHA256(); got != digest {
-		t.Errorf("pinned digest = %q, want %q", got, digest)
-	}
-	upper := make([]byte, len(digest))
-	for i := range digest {
-		c := digest[i]
-		if c >= 'a' && c <= 'f' {
-			c -= 'a' - 'A'
-		}
-		upper[i] = c
-	}
-	if _, err := Load(data, LoadOptions{ExpectedSHA256: string(upper)}); err != nil {
-		t.Fatalf("uppercase pinned digest: %v", err)
-	}
-
-	if _, err := Load(data, LoadOptions{ExpectedSHA256: "0000000000000000000000000000000000000000000000000000000000000000"}); !IsCode(err, ErrDescriptorDigestMismatch) {
-		t.Fatalf("wrong pinned digest = %v, want ErrDescriptorDigestMismatch", err)
-	}
-}
-
-// TestLoadVersionGates verifies caller-controlled schema and registry version
-// acceptance. The engine has no built-in schema-version pin.
-func TestLoadVersionGates(t *testing.T) {
-	data := fixtureBytes(t)
-
-	if _, err := Load(data, LoadOptions{SupportedSchemaVersions: []string{"1.0.0"}}); err != nil {
-		t.Fatalf("accepted schema version: %v", err)
-	}
-	if _, err := Load(data, LoadOptions{SupportedSchemaVersions: []string{"9.9.9"}}); !IsCode(err, ErrUnsupportedSchemaVersion) {
-		t.Fatalf("unexpected schema version = %v, want ErrUnsupportedSchemaVersion", err)
-	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{ContractRulesRegistryVersion}}); err != nil {
-		t.Fatalf("accepted registry version: %v", err)
-	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{99}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("unsupported registry version = %v, want ErrUnsupportedRegistryVersion", err)
+	if got := schema.RulesRegistryVersion(); got != ContractRulesRegistryVersion {
+		t.Fatalf("registry version = %d, want engine version %d", got, ContractRulesRegistryVersion)
 	}
 }
 
 // TestLoadRejectsInvalidDescriptors verifies structural failure modes.
 func TestLoadRejectsInvalidDescriptors(t *testing.T) {
-	if _, err := Load(nil, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(nil); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("empty descriptor set = %v, want ErrInvalidDescriptor", err)
 	}
-	if _, err := Load([]byte{0xff, 0xff, 0xff}, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load([]byte{0xff, 0xff, 0xff}); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("garbage descriptor set = %v, want ErrInvalidDescriptor", err)
 	}
 
@@ -93,7 +50,7 @@ func TestLoadRejectsInvalidDescriptors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("descriptor set without schema file option = %v, want ErrInvalidDescriptor", err)
 	}
 
@@ -108,7 +65,7 @@ func TestLoadRejectsInvalidDescriptors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("descriptor set without options contract = %v, want ErrInvalidDescriptor", err)
 	}
 }
