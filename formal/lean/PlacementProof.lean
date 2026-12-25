@@ -172,6 +172,41 @@ theorem decode_encode_octets
       have hsplit := Nat.mod_add_div value 256
       omega
 
+/--
+Every fixed-length list of valid octets is the canonical little-endian
+representation of its decoded value. This is the reverse direction of the
+multi-octet list round trip.
+-/
+theorem encode_decode_octets
+    (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256) :
+    encodeOctets octets.length (decodeOctets octets) = octets := by
+  induction octets with
+  | nil =>
+      simp [encodeOctets, decodeOctets]
+  | cons octet rest ih =>
+      have hoctet := hvalid octet (by simp)
+      have hrest : ∀ item, item ∈ rest → item < 256 := by
+        intro item hmem
+        exact hvalid item (by simp [hmem])
+      have htail := ih hrest
+      have hmod : (octet + 256 * decodeOctets rest) % 256 = octet := by
+        rw [Nat.add_mod]
+        simp [Nat.mod_eq_of_lt hoctet]
+      have hdiv :
+          (octet + 256 * decodeOctets rest) / 256 =
+            decodeOctets rest := by
+        apply Nat.div_eq_of_lt_le
+        · calc
+            decodeOctets rest * 256 =
+                256 * decodeOctets rest := by omega
+            _ ≤ octet + 256 * decodeOctets rest := by omega
+        · calc
+            octet + 256 * decodeOctets rest <
+                (decodeOctets rest + 1) * 256 := by omega
+      simp only [List.length_cons, decodeOctets, encodeOctets]
+      rw [hmod, hdiv, htail]
+
 /-- Materialize a fixed-width little-endian octet list as a Lean ByteArray. -/
 def encodeOctetsByteArray (count value : Nat) : ByteArray :=
   ByteArray.mk ((encodeOctets count value).toArray.map UInt8.ofNat)
