@@ -47,6 +47,8 @@ jobs:
               "encode_octets_byte_bounds",
               "encode_octets_length",
               "decode_encode_octets",
+              "decode_encode_big_endian_octets",
+              "encode_decode_big_endian_octets",
               "encode_decode_octets",
               "byte_array_multi_octet_round_trip",
               "decode_encode_field",
