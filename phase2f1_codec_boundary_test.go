@@ -67,7 +67,7 @@ func TestPhase2F1StructuralErrorsPreserved(t *testing.T) {
 		{"unknown message type", []byte{0x7e, 0x06, 0x01, 0xff}, ErrUnknownMessageType},
 		{"invalid minimum length", mustHex(t, "7e0601e121012a"), ErrInvalidLength},
 		{"length beyond input", mustHex(t, "7e0601e121052a"), ErrTruncated},
-		{"unknown iei", mustHex(t, "7e0601e1ff"), ErrUnknownIEI},
+		{"unknown comprehension-required iei", mustHex(t, "7e0601e10f"), ErrUnknownIEI},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
