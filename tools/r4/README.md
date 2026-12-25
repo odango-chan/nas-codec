@@ -81,10 +81,17 @@ The current decoder now applies the Release 19 NAS compatibility rules:
 - `candidate-unique-283.csv`: unique candidate inputs excluding CHECK.
 - Optional `contexts-848.csv`: the historical context scenarios, reported
   separately from raw and unique sample denominators.
-- `summary.json`: explicit denominators and result counts.
+- `summary.json`: explicit denominators, status counts and attribution counts.
+- Each successful encode is decoded again. Outputs report both byte equality
+  and semantic ProtoBuf equality after canonical re-decode. A byte difference
+  with semantic equality is kept distinct from a semantic mismatch or a
+  re-decode error.
 
 Errors are emitted with their first code, offset, field, rule, context key and
-message type. The initial attribution remains
+message type. Decode/encode errors remain
 `UNCLASSIFIED_NEEDS_REVIEW`; a status code alone is not enough to label a
 Codec defect, Schema gap, unsupported capability, correct rejection, corpus
-problem, or permitted normalization difference.
+problem, or permitted normalization difference. A byte-different but
+semantically equal result is evidence of a normalization candidate, not
+automatic approval: field ordering and unknown-IE handling still require
+normative review.
