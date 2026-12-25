@@ -141,8 +141,28 @@ theorem segment_3_2_3_injective
     h₁.2.1.symm.trans (hB.trans h₂.2.1),
     h₁.2.2.symm.trans (hC.trans h₂.2.2)⟩
 
+
+/-- Decoding any octet produces values within the declared 3|2|3 field widths. -/
+theorem segment_3_2_3_decode_bounds
+    (wire : Nat) (hwire : wire < 256) :
+    unpackA wire < 8 ∧ unpackB wire < 4 ∧ unpackC wire < 8 := by
+  unfold unpackA unpackB unpackC
+  omega
+
+/--
+The opposite round trip: every octet in the 8-bit domain is reconstructed
+exactly after decoding its 3|2|3 fields and packing them again.
+-/
+theorem segment_3_2_3_decode_encode
+    (wire : Nat) (hwire : wire < 256) :
+    packSegment (unpackA wire) (unpackB wire) (unpackC wire) = wire := by
+  unfold packSegment unpackA unpackB unpackC
+  omega
+
 #print axioms segment_3_2_3_round_trip
 #print axioms segment_3_2_3_fits_octet
 #print axioms segment_3_2_3_injective
+#print axioms segment_3_2_3_decode_bounds
+#print axioms segment_3_2_3_decode_encode
 
 end PlacementProof
