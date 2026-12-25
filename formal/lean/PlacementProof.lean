@@ -386,6 +386,91 @@ theorem byte_array_msb_field_round_trip
   simp [decodeMSBFieldByteArray, encodeMSBFieldByteArray,
     decode_encode_msb_field_octets width value hvalue, hmap]
 
+/-- Translate the Go descriptor coordinate pair to a zero-based MSB bit offset. -/
+def descriptorBitOffset (octet msb : Nat) : Nat :=
+  (octet - 1) * 8 + (8 - msb)
+
+/-- A valid descriptor coordinate starts inside its declared octet. -/
+theorem descriptor_bit_offset_inside_octet
+    (octet msb : Nat) (hoctet : 1 ≤ octet)
+    (hmsb : 1 ≤ msb) (hmsb8 : msb ≤ 8) :
+    descriptorBitOffset octet msb < octet * 8 := by
+  unfold descriptorBitOffset
+  omega
+
+/-- Number of low-order zero bits after a field in a fixed-size segment. -/
+def fieldTailPadding (octetCount start width : Nat) : Nat :=
+  octetCount * 8 - (start + width)
+
+/-- Encode one field at an arbitrary zero-based MSB-first segment offset. -/
+def encodeMSBFieldAtOffsetOctets
+    (octetCount start width value : Nat) : List Nat :=
+  encodeBigEndianOctets octetCount
+    (value * 2 ^ fieldTailPadding octetCount start width)
+
+/-- Decode one field at an arbitrary zero-based MSB-first segment offset. -/
+def decodeMSBFieldAtOffsetOctets
+    (octetCount start width : Nat) (octets : List Nat) : Option Nat :=
+  if octets.length = octetCount then
+    some (decodeBigEndianOctets octets /
+      2 ^ fieldTailPadding octetCount start width)
+  else
+    none
+
+/--
+An in-range field at any bit offset round-trips through a fixed-size
+MSB-first segment buffer, provided the field fits in that buffer.
+-/
+theorem decode_encode_msb_field_at_offset
+    (octetCount start width value : Nat)
+    (hfit : start + width ≤ octetCount * 8)
+    (hvalue : value < 2 ^ width) :
+    decodeMSBFieldAtOffsetOctets octetCount start width
+      (encodeMSBFieldAtOffsetOctets octetCount start width value) =
+      some value := by
+  let padding := fieldTailPadding octetCount start width
+  have hpad : width + padding ≤ 8 * octetCount := by
+    dsimp [padding, fieldTailPadding]
+    omega
+  have hpower :
+      2 ^ width * 2 ^ padding ≤ 256 ^ octetCount := by
+    calc
+      2 ^ width * 2 ^ padding = 2 ^ (width + padding) := by
+        rw [Nat.pow_add]
+      _ ≤ 2 ^ (8 * octetCount) :=
+        Nat.pow_le_pow_right (by decide) hpad
+      _ = 256 ^ octetCount := by
+        rw [Nat.pow_mul]
+        rw [show 2 ^ 8 = 256 by decide]
+  have hscaled :
+      value * 2 ^ padding < 256 ^ octetCount := by
+    calc
+      value * 2 ^ padding < 2 ^ width * 2 ^ padding :=
+        Nat.mul_lt_mul_of_pos_right hvalue (Nat.pow_pos (by decide))
+      _ ≤ 256 ^ octetCount := hpower
+  have hround := decode_encode_big_endian_octets octetCount
+    (value * 2 ^ padding) hscaled
+  let scale := 2 ^ padding
+  have hscale : 0 < scale := by
+    dsimp [scale]
+    exact Nat.pow_pos (by decide)
+  have hdivide : value * scale / scale = value := by
+    apply Nat.div_eq_of_lt_le
+    · simp [Nat.mul_comm]
+    · exact Nat.mul_lt_mul_of_pos_right (Nat.lt_succ_self value) hscale
+  have hlength :
+      (encodeMSBFieldAtOffsetOctets octetCount start width value).length =
+        octetCount := by
+    simp [encodeMSBFieldAtOffsetOctets, encodeBigEndianOctets,
+      encode_octets_length]
+  have hencoded :
+      decodeBigEndianOctets
+        (encodeMSBFieldAtOffsetOctets octetCount start width value) =
+        value * 2 ^ padding := by
+    simpa [encodeMSBFieldAtOffsetOctets, padding, fieldTailPadding] using hround
+  simp [decodeMSBFieldAtOffsetOctets, hlength, hencoded,
+    fieldTailPadding, scale, padding, hdivide]
+
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
   ByteArray.mk #[UInt8.ofNat wire.val]
