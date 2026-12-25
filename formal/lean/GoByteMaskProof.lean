@@ -1,5 +1,4 @@
 import Std.Tactic
-import Std.Tactic
 import GoBitLoopProof
 
 namespace PlacementProof
