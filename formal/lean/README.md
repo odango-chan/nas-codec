@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-D (plus 3-D/3-E/3-F/3-G, 4-B/4-C, 5-B/5-C, 6-B/6-C/6-D/6-E, 7-C/7-D)
+# Formal Placement proof experiment — Phase 0 through Phase 8-D (plus 3-D/3-E/3-F/3-G, 4-B/4-C, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F, 7-C/7-D)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -501,6 +501,22 @@ This connects a concrete checker to the abstract registry invariant. It does
 not prove the actual descriptor registry construction, descriptor-derived
 offsets, full descriptor-to-execution-path coverage or Go source refinement.
 
+## Phase 6-F — executable registry constructor contract (F06)
+
+Phase 6-F adds `RegistryConstructionProof.lean`:
+
+- `buildRegistry entries` accepts `entries` only when `checkRegistry entries`
+  is true, otherwise returns `none`.
+- `build_registry_sound` proves any accepted result is the input list and is
+  `RegistryWellFormed`; `build_registry_complete` proves every well-formed
+  registry is accepted.
+- `build_registry_some_iff` characterizes acceptance; `build_registry_none_iff`
+  proves rejection exactly when the registry is not well formed.
+
+This connects the checker to a concrete accept/reject constructor contract. It
+does not prove the actual descriptor registry construction, descriptor-derived
+offsets, full descriptor-to-execution-path coverage or Go source refinement.
+
 ## Phase 7-A — micro-message Decode(Encode(x)) round trip (F07)
 
 Phase 7-A adds `MessageRoundTripProof.lean` and starts the F07 message-level
@@ -712,6 +728,9 @@ Runtime error-code paths or Go source refinement.
 - Phase 6-E proves an executable Boolean registry checker is sound and
   complete for the `RegistryWellFormed` invariant; the actual registry
   construction remains outside the model.
+- Phase 6-F proves an executable registry constructor accepts exactly the
+  well-formed registries; the actual descriptor registry construction remains
+  outside the model.
 - Phase 7-A proves `Decode(Encode(x)) = x` for a generic micro-message with one
   header octet and an optional one-octet length-delimited payload; it does not
   prove the reverse direction, full message layouts, Descriptor-driven
@@ -746,7 +765,7 @@ Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -774,11 +793,12 @@ lake env lean PlacementValidationProof.lean
 lake env lean PlacementCompositionProof.lean
 lake env lean RegistryValidationProof.lean
 lake env lean RegistryCheckerProof.lean
+lake env lean RegistryConstructionProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-D + 3-D/3-E/3-F/3-G/4-B/4-C/5-B/5-C/6-B/6-C/6-D/6-E/7-C/7-D) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-D + 3-D/3-E/3-F/3-G/4-B/4-C/5-B/5-C/6-B/6-C/6-D/6-E/6-F/7-C/7-D) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -797,7 +817,8 @@ lake env lean RegistryCheckerProof.lean
    abstract presence-readiness classification, a sound/complete registry
    checker, root-to-node instance-tree active paths, and fuel-bounded
    traversal resource behavior, exact length/count remainder equivalence, and
-   an arbitrary-length one-octet field-list round trip.
+   an arbitrary-length one-octet field-list round trip, and an executable
+   registry constructor accept/reject contract.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
@@ -808,8 +829,9 @@ lake env lean RegistryCheckerProof.lean
    equivalence.
 4. Complete F06: actual descriptor registry construction and full
    descriptor-to-execution-path coverage (selector-offset agreement, bounded
-   header-selector extraction, registry well-formedness and a sound/complete
-   checker are now modelled by Phases 6-B/6-C/6-D/6-E).
+   header-selector extraction, registry well-formedness, a sound/complete
+   checker and accept/reject constructor contract are now modelled by Phases
+   6-B/6-C/6-D/6-E/6-F).
 5. Complete F07: lift the micro-message, two-field and arbitrary octet-field
    list round trips to full Descriptor-driven layouts, variable-width/
    repeated/conditional fields, semantic normalization and the actual Runtime
