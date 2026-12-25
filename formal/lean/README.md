@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-A + Phase 6-B
+# Formal Placement proof experiment — Phase 0 through Phase 8-A + Phase 6-B/6-C
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -300,6 +300,23 @@ This closes the selector-offset agreement sub-property of F06 in the abstract
 model. It still does not prove the actual descriptor registry construction,
 header parsing or full descriptor-to-execution-path coverage.
 
+## Phase 6-C — message-header selector extraction
+
+Phase 6-C adds `HeaderSelectorProof.lean`:
+
+- `readSelectorAt` reads the one-octet message-type selector at the agreed EPD
+  group offset and returns `none` when the header ended before that offset.
+- `read_selector_at_some` / `_none` cover successful and truncated header
+  reads; `read_selector_at_byte_bound` proves a read selector is a byte.
+- `dispatch_found_selector_matches_wire` composes the agreed group offset, a
+  successful dispatch and the wire selector at that offset into one entry with
+  matching offset, message type and target message.
+
+This closes the abstract header-selector extraction and dispatch-consistency
+sub-property. It still does not prove the actual descriptor registry
+construction, selector-offset construction from descriptors or full
+descriptor-to-execution-path coverage.
+
 ## Phase 7-A — micro-message Decode(Encode(x)) round trip (F07)
 
 Phase 7-A adds `MessageRoundTripProof.lean` and starts the F07 message-level
@@ -381,6 +398,9 @@ termination/complexity, or Go source refinement.
 - Phase 6-B adds selector-offset agreement across an EPD group and the selected
   entry offset for a successful dispatch; registry construction/header parsing
   remain outside the model.
+- Phase 6-C models bounded wire-selector extraction and its consistency with a
+  successful dispatch; registry construction and full execution-path coverage
+  remain outside the model.
 - Phase 7-A proves `Decode(Encode(x)) = x` for a generic micro-message with one
   header octet and an optional one-octet length-delimited payload; it does not
   prove the reverse direction, full message layouts, Descriptor-driven
@@ -402,7 +422,7 @@ termination/complexity, or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof DispatchOffsetProof HeaderSelectorProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -414,6 +434,7 @@ lake env lean MessageRoundTripProof.lean
 lake env lean MessageReverseRoundTripProof.lean
 lake env lean ErrorBoundaryProof.lean
 lake env lean DispatchOffsetProof.lean
+lake env lean HeaderSelectorProof.lean
 ```
 
 ## Next proof obligations
@@ -435,9 +456,9 @@ lake env lean DispatchOffsetProof.lean
 3. Connect F04/F05 to the actual descriptor condition evaluator, dynamic
    reference/instance resolution, readiness classification and Decode/Encode
    evaluator equivalence.
-4. Complete F06: descriptor registry construction, message header parsing, and
-   full descriptor-to-execution-path coverage (selector-offset agreement is now
-   modelled by Phase 6-B).
+4. Complete F06: descriptor registry construction and full
+   descriptor-to-execution-path coverage (selector-offset agreement and bounded
+   header-selector extraction are now modelled by Phases 6-B/6-C).
 5. Complete F07: lift the micro-message round trip to full Descriptor-driven
    layouts, repeated/conditional fields, semantic normalization and the actual
    Runtime implementation.
