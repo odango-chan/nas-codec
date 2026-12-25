@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95 and #96 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96 and #97 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -338,7 +338,8 @@ composition (Phase 5-D PR #90), and pointwise traversal/result correspondence
 an exact LENGTH_WIDTH failure characterization (Phase 3-H PR #93), and an exact
 LENGTH_WIDTH success characterization (Phase 3-I PR #94), and an exact
 ready rule-list characterization (Phase 4-E PR #95), and exact notReady/unknown
-rule-list characterizations (Phase 4-F PR #96).
+rule-list characterizations (Phase 4-F PR #96), and a tree-path resolution
+type/member agreement composition (Phase 5-E PR #97).
 It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, actual
 Runtime length derivation/counts, runtime named-field lookup, actual Descriptor
