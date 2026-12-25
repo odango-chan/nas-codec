@@ -19,7 +19,7 @@ This isolated Lean 4 experiment does not change the Go codec, Descriptor contrac
 - **Checked field encoding:** for arbitrary natural-number width and value, in-range values are accepted, out-of-range values are rejected, and accepted values decode to the original value. This explicitly models overflow rejection rather than silent modulo truncation.
 - **Concrete 8-bit segment:** the 3|2|3 layout round-trips in both directions, fits in one octet, and is injective over its valid field domain.
 - **Generic little-endian integer model:** fixed-width octet-list encode/decode round trips in both directions, plus a Lean `ByteArray` bridge. This is an arithmetic representation lemma, not a claim about the Go wire primitive.
-- **Go-aligned MSB-first octet model:** added big-endian fixed-width encode/decode round trips in both directions. This matches the byte order of the Go `readBitsAt` / `writeBitsAt` primitive for octet-aligned fields. Arbitrary non-octet-aligned widths and the full `bitOffset(octet, msb)` coordinate mapping remain to be proved.
+- **Go-aligned MSB-first octet model:** added big-endian fixed-width encode/decode round trips in both directions. This matches the byte order of the Go `readBitsAt` / `writeBitsAt` primitive for octet-aligned fields. An additional arbitrary-width field model now pads unused low bits in the final octet and proves round-trip recovery for widths not divisible by eight. The full `bitOffset(octet, msb)` coordinate mapping and multiple adjacent fields remain to be proved.
 - **ByteArray boundary:** a bounded octet is converted to a Lean `ByteArray` and decoded back exactly; empty input is rejected.
 
 CI builds the explicit Lean target, prints axiom dependencies for every listed theorem, and fails if any audited theorem is missing or sorryAx appears.
@@ -37,7 +37,7 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 
 ## Next proof obligations
 
-1. Extend the Go-aligned model to arbitrary bit widths and explicit `(octet, msb)` offsets, including zero padding in the final octet.
+1. Prove the explicit `(octet, msb)` coordinate transform and composition of multiple adjacent/disjoint fields.
 2. Bridge the MSB-first model to Lean `ByteArray` in both directions.
 3. Refine the Go `readBitsAt` / `writeBitsAt` implementation to the Lean model.
 3. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
