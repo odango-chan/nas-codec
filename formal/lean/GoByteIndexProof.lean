@@ -53,8 +53,16 @@ theorem go_uint64_mask_extracts_source_bit
       (BitVec.twoPow 64 shift.val).toNat = 2 ^ shift.val := by
     simp [BitVec.toNat_twoPow, Nat.mod_eq_of_lt hpow_lt]
   have hand := BitVec.and_twoPow value shift.val
-  cases hbit : value.getLsbD shift.val <;>
-    simp [goUint64SourceBit, goUint64Mask, hand, hbit, hpow_value]
+  cases hbit : value.getLsbD shift.val with
+  | false =>
+      have hbitElem : value[shift.val] = false := by
+        simpa [BitVec.getLsbD_eq_getElem shift.isLt] using hbit
+      simp [goUint64SourceBit, goUint64Mask, hand, hbit, hbitElem, hpow_value]
+  | true =>
+      have hbitElem : value[shift.val] = true := by
+        simpa [BitVec.getLsbD_eq_getElem shift.isLt] using hbit
+      have hpow_pos : 0 < 2 ^ shift.val := Nat.pow_pos (by decide)
+      simp [goUint64SourceBit, goUint64Mask, hand, hbit, hbitElem, hpow_value, hpow_pos]
 
 #print axioms go_byte_coordinate_reconstruct
 #print axioms go_byte_coordinate_in_range
