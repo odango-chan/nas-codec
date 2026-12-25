@@ -1003,6 +1003,25 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				continue
 			}
 			if f.Meta.BitOctet == nil || f.Meta.BitWidth == nil {
+				if width, ok := sequentialScalarFieldOctets(f); ok {
+					value, err := s.valueFieldEncodeValue(f, msg, ctx)
+					if err != nil {
+						return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+					}
+					if err := validateScalarRange(f, value); err != nil {
+						return false, annotate(err, func(e *Error) { e.Field = step.Field })
+					}
+					if !sequentialCountFitsWidth(width, int64(value)) {
+						return false, &Error{Code: ErrInvalidLength, Field: step.Field, Offset: -1, MessageTy: string(md.FullName()),
+							Message: fmt.Sprintf("value %d does not fit the %d-octet sequential scalar field", value, width)}
+					}
+					e.writeUintCursor(value, width)
+					e.captureLayoutField(step.Field, width)
+					if err := s.encodePlacementAfterAnchorMode(md, step.Field, "", msg, ctx, e, placementSegmentMode); err != nil {
+						return false, err
+					}
+					continue
+				}
 				rule, err := s.resolveLayoutCountRule(step, f)
 				if err != nil {
 					return false, err

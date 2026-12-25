@@ -377,7 +377,7 @@ func (s *Schema) placementPlansForMessage(md protoreflect.MessageDescriptor) []*
 // already describes the complete Placement trailer in wire order. The layout
 // remains authoritative for field boundaries and optional-tail handling.
 func (s *Schema) placementCoveredBySequentialLayout(plan *placementPlan) bool {
-	if plan.anchorField == nil {
+	if plan == nil || plan.anchorField == nil || len(plan.segments) == 0 {
 		return false
 	}
 	for _, rule := range s.rules {
@@ -386,25 +386,34 @@ func (s *Schema) placementCoveredBySequentialLayout(plan *placementPlan) bool {
 		}
 		steps := rule.ElementLayout.Steps
 		for i, step := range steps {
-			if step.Field != string(plan.anchorField.Desc.Name()) || step.LengthFromField == "" {
+			if step.Field != string(plan.anchorField.Desc.Name()) {
 				continue
 			}
 			j := i + 1
-			valid := true
+			covered := true
 			for _, segment := range plan.segments {
-				if segment.sharesOctetWithPrevious || len(segment.fields) != 1 || j >= len(steps) {
-					valid = false
+				if segment.sharesOctetWithPrevious {
+					covered = false
 					break
 				}
-				field := segment.fields[0]
-				next := steps[j]
-				if next.Field != string(field.Desc.Name()) || (next.Kind != layoutStepLengthField && (next.Kind != layoutStepField || next.LengthFromField == "")) {
-					valid = false
+				for _, field := range segment.fields {
+					if j >= len(steps) {
+						covered = false
+						break
+					}
+					next := steps[j]
+					if next.Field != string(field.Desc.Name()) ||
+						(next.Kind != layoutStepField && next.Kind != layoutStepRepeatedElement && next.Kind != layoutStepLengthField) {
+						covered = false
+						break
+					}
+					j++
+				}
+				if !covered {
 					break
 				}
-				j++
 			}
-			if valid && j < len(steps) && steps[j].Kind == layoutStepEnd {
+			if covered && j < len(steps) && steps[j].Kind == layoutStepEnd {
 				return true
 			}
 		}
@@ -610,17 +619,6 @@ func (s *Schema) encodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 		}
 	}
 	return nil
-}
-
-func placementSegmentIsSingleOptionalTrailer(segment placementSegmentPlan) bool {
-	if len(segment.fields) != 1 || segment.sharesOctetWithPrevious {
-		return false
-	}
-	field := segment.fields[0]
-	return field != nil && field.Meta.Presence == presenceOptional &&
-		field.Condition == nil && field.Meta.VariablePosition &&
-		field.Desc.Kind() == protoreflect.MessageKind &&
-		field.ElementLayout != nil
 }
 
 func (s *Schema) placementSegmentPresentForEncode(segment placementSegmentPlan, md protoreflect.MessageDescriptor, msg protoreflect.Message, ctx *evalContext) (bool, error) {

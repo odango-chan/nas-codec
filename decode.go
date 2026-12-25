@@ -1189,6 +1189,28 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 					}
 					continue
 				}
+				if width, ok := sequentialScalarFieldOctets(f); ok {
+					if d.cursor+width > d.limit {
+						return &Error{Code: ErrTruncated, Field: step.Field, Offset: d.cursor, MessageTy: string(md.FullName()),
+							Message: "sequential scalar field exceeds the available element octets"}
+					}
+					var value uint64
+					for j := 0; j < width; j++ {
+						value = value<<8 | uint64(d.data[d.cursor+j])
+					}
+					if err := s.setScalar(msg, f.Desc, value); err != nil {
+						return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+					}
+					if err := validateValueRange(f, value); err != nil {
+						return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
+					}
+					d.cursor += width
+					if d.cursor > d.maxEnd { d.maxEnd = d.cursor }
+					if err := s.decodePlacementAfterLayoutAnchorMode(md, step.Field, "", msg, d, ctx, placementSegmentMode); err != nil {
+						return err
+					}
+					continue
+				}
 				rule, err := s.resolveLayoutCountRule(step, f)
 				if err != nil {
 					return err
