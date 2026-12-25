@@ -18,14 +18,15 @@ This isolated Lean 4 experiment does not change the Go codec, Descriptor contrac
 - **Width-multiple non-interference:** adding any multiple of the selected field's modulus at its bit offset leaves the decoded field unchanged. This abstracts the combined contribution of fields wholly above it; it is not yet a complete arbitrary multi-field layout proof.
 - **Checked field encoding:** for arbitrary natural-number width and value, in-range values are accepted, out-of-range values are rejected, and accepted values decode to the original value. This explicitly models overflow rejection rather than silent modulo truncation.
 - **Concrete 8-bit segment:** the 3|2|3 layout round-trips in both directions, fits in one octet, and is injective over its valid field domain.
-- **Multi-octet segment round trip:** a fixed-width little-endian octet-list encoder emits exactly the requested number of bytes, every emitted octet is below 256, and decoding any value below `256^count` reconstructs it exactly. The model is also materialized as a fixed-length Lean `ByteArray`, and the ByteArray decoder checks the expected segment length. The codec's actual byte-order convention remains a separate refinement obligation. Conversely, every fixed-length list of valid octets is reproduced exactly by decoding and re-encoding it, so the list model is bijective over the fixed-length byte domain.
+- **Generic little-endian integer model:** fixed-width octet-list encode/decode round trips in both directions, plus a Lean `ByteArray` bridge. This is an arithmetic representation lemma, not a claim about the Go wire primitive.
+- **Go-aligned MSB-first octet model:** added big-endian fixed-width encode/decode round trips in both directions. This matches the byte order of the Go `readBitsAt` / `writeBitsAt` primitive for octet-aligned fields. Arbitrary non-octet-aligned widths and the full `bitOffset(octet, msb)` coordinate mapping remain to be proved.
 - **ByteArray boundary:** a bounded octet is converted to a Lean `ByteArray` and decoded back exactly; empty input is rejected.
 
 CI builds the explicit Lean target, prints axiom dependencies for every listed theorem, and fails if any audited theorem is missing or sorryAx appears.
 
 ## Important limitations
 
-- The multi-octet theorem proves a little-endian natural-number/list model and its fixed-length Lean `ByteArray` bridge. It does not yet prove that the Go codec uses this byte order, the same bit numbering, or the same Placement offsets.
+- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. The new big-endian model matches this primitive for octet-aligned fields; it does not yet prove the arbitrary-width case or the descriptor coordinate transform `bitOffset(octet, msb) = (octet - 1) * 8 + (8 - msb)`.
 - The general packed-field theorem covers fixed ordered layouts with arbitrary gaps, but does not yet model variable-length fields, conditional-presence, sequential Element Layout execution, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
@@ -36,8 +37,9 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 
 ## Next proof obligations
 
-1. Prove the reverse canonical round trip directly for Lean `ByteArray` values (the reverse direction is currently established for the octet-list model).
-2. Establish the Go codec's byte order and explicit bit numbering, then refine its actual byte-slice implementation to the Lean `ByteArray` model.
+1. Extend the Go-aligned model to arbitrary bit widths and explicit `(octet, msb)` offsets, including zero padding in the final octet.
+2. Bridge the MSB-first model to Lean `ByteArray` in both directions.
+3. Refine the Go `readBitsAt` / `writeBitsAt` implementation to the Lean model.
 3. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
 4. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
 5. Establish a refinement relation to Go implementation before claiming implementation-level correctness.
