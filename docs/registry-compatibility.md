@@ -90,15 +90,14 @@ NAS_CODEC_FULL_DESCRIPTOR=/path/to/nas_schema.descriptor.pb \
   go test -count=1 -run '^TestFullDescriptor' -v .
 ```
 
-The test asserts the descriptor digest
-`0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6`,
-schema `2.2.0`, registry `5`, 833 rules, 58 messages (57 dispatchable and one
+The test asserts the descriptor's declared schema version `2.4.0`,
+native registry version `8`, 833 rules, 58 messages (57 dispatchable and one
 non-dispatchable envelope wrapper), 233 fixed-header fields and 71 mandatory
 imperative fields (45 V and 26 LV/LV-E). The descriptor itself is not copied
-into this repository.
+into this repository; no digest identity is required by the codec.
 
 ## Compatibility statement
 
-The public `nascodec.v1` Protobuf contract was not changed. Registry v5 is
-accepted natively by default; no caller-supplied version override is needed.
+The public `nascodec.v1` Protobuf contract was not changed. Registry v8 is
+accepted natively; callers cannot override the engine's supported generation.
 Registry v1 is **not** supported by any compatibility path.
