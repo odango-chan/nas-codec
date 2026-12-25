@@ -35,6 +35,21 @@ type pendingLayoutLength struct {
 // effectiveLengthMeasure resolves the measure declared by a length-derivation
 // rule for one live message instance. Discriminator cases are selected with the
 // same closed value vocabulary used by COUNT rules.
+// hasEnclosingLengthBoundary reports whether the current element layout has
+// already declared a length that delimits its remaining octets. Named-field
+// measurements do not establish an enclosing boundary.
+func (e *layoutEncoder) hasEnclosingLengthBoundary() bool {
+	if e == nil {
+		return false
+	}
+	for _, pending := range e.pendingLengths {
+		if pending.kind == pendingLengthFollowing || pending.kind == pendingLengthConstant {
+			return true
+		}
+	}
+	return false
+}
+
 type effectiveLengthMeasure struct {
 	measure        int32
 	constantOctets uint32

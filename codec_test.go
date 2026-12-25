@@ -515,12 +515,37 @@ func TestCompoundCondition(t *testing.T) {
 // TestDeclaredUnsupportedRuleKinds checks that rules the engine cannot execute
 // are still decoded into the registry, so rejecting them is an explicit
 // unsupported-kind decision rather than a missing-rule accident.
+func TestPlacementRuleExecutableOnlyWithSegments(t *testing.T) {
+	schema := loadFixture(t)
+	rule := &Rule{
+		ID:   "R-TEST-PLACEMENT",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "anchor",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: "nascodec.test.v1.AlphaInfoValue", Field: "payload"}},
+			}},
+		},
+	}
+	if err := schema.checkRuleExecutable(rule); err != nil {
+		t.Fatalf("non-empty Placement rule should pass the executable-kind gate: %v", err)
+	}
+
+	placeholder := &Rule{ID: "R-EMPTY-PLACEMENT", Kind: ruleKindPlacement, Placement: &PlacementRule{}}
+	if err := schema.checkRuleExecutable(placeholder); err == nil {
+		t.Fatal("empty Placement placeholder must remain non-executable")
+	} else if !IsCode(err, ErrUnsupportedRule) {
+		t.Fatalf("empty Placement placeholder error = %v, want UNSUPPORTED_RULE", err)
+	}
+}
+
 func TestDeclaredUnsupportedRuleKinds(t *testing.T) {
 	schema := loadFixture(t)
 	for id, wantKind := range map[string]int32{
 		"R-ALPHA-LENGTH-WIDTH": ruleKindLengthWidth,
 		"R-ALPHA-CONSISTENCY":  ruleKindConsistency,
-		"R-ALPHA-PLACEMENT":    ruleKindPlacement,
 	} {
 		rule, ok := schema.Rule(id)
 		if !ok {

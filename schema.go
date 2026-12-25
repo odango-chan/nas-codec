@@ -89,6 +89,7 @@ type Schema struct {
 	// messages). It is a cache derived from the DescriptorSet.
 	fieldsByMessage map[protoreflect.FullName][]*Field
 	fieldByName     map[protoreflect.FullName]map[protoreflect.Name]*Field
+	placementPlans  map[placementPlanKey]*placementPlan
 }
 
 type extSet struct {
@@ -204,6 +205,7 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 		ieRuleCache:     map[protoreflect.FullName][]*Rule{},
 		fieldsByMessage: map[protoreflect.FullName][]*Field{},
 		fieldByName:     map[protoreflect.FullName]map[protoreflect.Name]*Field{},
+		placementPlans:  map[placementPlanKey]*placementPlan{},
 	}
 
 	if err := s.resolveExtensions(); err != nil {
@@ -225,6 +227,9 @@ func Load(descriptorSet []byte, opts LoadOptions) (*Schema, error) {
 		return nil, err
 	}
 	if err := s.validateRuleReferences(); err != nil {
+		return nil, err
+	}
+	if err := s.buildPlacementPlans(); err != nil {
 		return nil, err
 	}
 	if err := s.validateConsistencyRules(); err != nil {
