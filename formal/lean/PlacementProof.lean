@@ -365,81 +365,6 @@ theorem packed_fields_fit_limit
         (Nat.pow_le_pow_right (by decide : 1 ≤ 2) hend)
 
 /--
-Every field in this list is valid and starts at or above the supplied
-boundary. The predicate is intentionally independent of list ordering.
--/
-def FieldsAbove (fields : List PlacedField) (boundary : Nat) : Prop :=
-  ∀ field, field ∈ fields →
-    boundary ≤ field.offset ∧ field.value < 2 ^ field.width
-
-/--
-The sum of any finite collection of valid fields wholly at or above a bit
-boundary is an exact multiple of that boundary's power of two.
--/
-theorem fields_above_are_boundary_multiple
-    (fields : List PlacedField) (boundary : Nat)
-    (habove : FieldsAbove fields boundary) :
-    ∃ multiple, encodePlacedFields fields = multiple * 2 ^ boundary := by
-  induction fields with
-  | nil =>
-      exact ⟨0, by simp [encodePlacedFields]⟩
-  | cons field rest ih =>
-      have hfield := habove field (by simp)
-      have hrest : FieldsAbove rest boundary := by
-        intro other hmem
-        exact habove other (by simp [hmem])
-      obtain ⟨multiple, hmultiple⟩ := ih hrest
-      obtain ⟨hoffset, hwidth⟩ := hfield
-      let delta := field.offset - boundary
-      have hsplit : boundary + delta = field.offset := by
-        dsimp [delta]
-        omega
-      have hfactor :
-          field.value * 2 ^ field.offset =
-            (field.value * 2 ^ delta) * 2 ^ boundary := by
-        rw [← hsplit, Nat.pow_add]
-        ac_rfl
-      refine ⟨field.value * 2 ^ delta + multiple, ?_⟩
-      simp only [encodePlacedFields, placedFieldBits]
-      rw [hfactor, hmultiple, Nat.add_mul]
-
-/--
-A selected field can be recovered from an arbitrary finite list of valid
-higher fields and an arbitrary packed lower suffix. No adjacency or fixed
-number of fields is required.
--/
-theorem decode_field_from_packed_sides
-    (higher lower : List PlacedField)
-    (offset width value : Nat)
-    (hvalue : value < 2 ^ width)
-    (hlower : PackedBelow lower offset)
-    (hhigher : FieldsAbove higher (offset + width)) :
-    decodeAtOffset offset width
-      (encodePlacedFields higher +
-        encodeAtOffset offset value +
-        encodePlacedFields lower) = value := by
-  obtain ⟨multiple, hmultiple⟩ :=
-    fields_above_are_boundary_multiple higher (offset + width) hhigher
-  have hlowerBound := packed_fields_fit_limit lower offset hlower
-  have hpow :
-      2 ^ (offset + width) = 2 ^ offset * 2 ^ width := by
-    rw [Nat.pow_add]
-    rfl
-  have hhigherFactor :
-      encodePlacedFields higher =
-        encodeAtOffset offset (multiple * 2 ^ width) := by
-    rw [hmultiple, hpow]
-    simp [encodeAtOffset, Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
-  have hcore :=
-    decode_at_offset_ignores_bounded_lower_and_width_multiple
-      offset width value (encodePlacedFields lower) multiple
-      hvalue hlowerBound
-  unfold decodeAtOffset at hcore ⊢
-  rw [hhigherFactor]
-  simpa [encodeAtOffset, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
-    using hcore
-
-/--
 A bounded aggregate of lower bits and an aligned aggregate of higher bits
 may coexist: neither changes the selected field after division and modulus.
 The lower aggregate is represented by its exact numeric bound; the higher
@@ -509,6 +434,81 @@ theorem decode_at_offset_ignores_bounded_lower_and_higher_field
       offset width value lowerWire (higherValue * 2 ^ delta) hvalue hlower
   simpa [decodeAtOffset, encodeAtOffset, hfactor,
     Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm] using hbase
+
+/--
+Every field in this list is valid and starts at or above the supplied
+boundary. The predicate is intentionally independent of list ordering.
+-/
+def FieldsAbove (fields : List PlacedField) (boundary : Nat) : Prop :=
+  ∀ field, field ∈ fields →
+    boundary ≤ field.offset ∧ field.value < 2 ^ field.width
+
+/--
+The sum of any finite collection of valid fields wholly at or above a bit
+boundary is an exact multiple of that boundary's power of two.
+-/
+theorem fields_above_are_boundary_multiple
+    (fields : List PlacedField) (boundary : Nat)
+    (habove : FieldsAbove fields boundary) :
+    ∃ multiple, encodePlacedFields fields = multiple * 2 ^ boundary := by
+  induction fields with
+  | nil =>
+      exact ⟨0, by simp [encodePlacedFields]⟩
+  | cons field rest ih =>
+      have hfield := habove field (by simp)
+      have hrest : FieldsAbove rest boundary := by
+        intro other hmem
+        exact habove other (by simp [hmem])
+      obtain ⟨multiple, hmultiple⟩ := ih hrest
+      obtain ⟨hoffset, hwidth⟩ := hfield
+      let delta := field.offset - boundary
+      have hsplit : boundary + delta = field.offset := by
+        dsimp [delta]
+        omega
+      have hfactor :
+          field.value * 2 ^ field.offset =
+            (field.value * 2 ^ delta) * 2 ^ boundary := by
+        rw [← hsplit, Nat.pow_add]
+        ac_rfl
+      refine ⟨field.value * 2 ^ delta + multiple, ?_⟩
+      simp only [encodePlacedFields, placedFieldBits]
+      rw [hfactor, hmultiple, Nat.add_mul]
+
+/--
+A selected field can be recovered from an arbitrary finite list of valid
+higher fields and an arbitrary packed lower suffix. No adjacency or fixed
+number of fields is required.
+-/
+theorem decode_field_from_packed_sides
+    (higher lower : List PlacedField)
+    (offset width value : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : PackedBelow lower offset)
+    (hhigher : FieldsAbove higher (offset + width)) :
+    decodeAtOffset offset width
+      (encodePlacedFields higher +
+        encodeAtOffset offset value +
+        encodePlacedFields lower) = value := by
+  obtain ⟨multiple, hmultiple⟩ :=
+    fields_above_are_boundary_multiple higher (offset + width) hhigher
+  have hlowerBound := packed_fields_fit_limit lower offset hlower
+  have hpow :
+      2 ^ (offset + width) = 2 ^ offset * 2 ^ width := by
+    rw [Nat.pow_add]
+    rfl
+  have hhigherFactor :
+      encodePlacedFields higher =
+        encodeAtOffset offset (multiple * 2 ^ width) := by
+    rw [hmultiple, hpow]
+  have hcore :=
+    decode_at_offset_ignores_bounded_lower_and_width_multiple
+      offset width value (encodePlacedFields lower) multiple
+      hvalue hlowerBound
+  unfold decodeAtOffset at hcore ⊢
+  rw [hhigherFactor]
+  simpa [encodeAtOffset, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
+    using hcore
+
 
 #print axioms packed_fields_fit_limit
 #print axioms segment_has_unique_owner
