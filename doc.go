@@ -1,4 +1,4 @@
-// Package nascodec implements a descriptor-driven 5GS NAS codec engine.
+// Package nascodec implements Jiesheng (结绳), a descriptor-driven 5GS NAS codec engine.
 //
 // The engine is not a message-specific NAS parser. It loads a Protocol Buffers
 // FileDescriptorSet supplied by the caller. That set must carry NAS wire metadata
