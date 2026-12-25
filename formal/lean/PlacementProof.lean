@@ -158,10 +158,9 @@ theorem decode_encode_at_offset
     (hvalue : value < 2 ^ width) :
     decodeAtOffset offset width (encodeAtOffset offset value) = value := by
   unfold decodeAtOffset encodeAtOffset
-  have hscale : 0 < 2 ^ offset := Nat.pow_pos (by decide : 0 < 2)
   have hdiv : value * 2 ^ offset / 2 ^ offset = value := by
     rw [Nat.mul_comm value (2 ^ offset)]
-    exact Nat.mul_div_cancel_left value (2 ^ offset) hscale
+    exact Nat.mul_div_cancel_left value (2 ^ offset)
   rw [hdiv, Nat.mod_eq_of_lt hvalue]
 
 #print axioms segment_has_unique_owner
