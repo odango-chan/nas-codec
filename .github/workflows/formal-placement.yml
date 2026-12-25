@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof ErrorBoundaryProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -44,6 +44,7 @@ jobs:
           lake env lean MessageDispatchProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean MessageReverseRoundTripProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ErrorBoundaryProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -194,6 +195,15 @@ jobs:
               "read_length_at_cursor",
               "read_length_at_zero_one_value",
               "encode_decode_simple",
+              "checked_uint64_add_sound",
+              "checked_uint64_add_rejects",
+              "checked_uint64_add_zero_left",
+              "slice_within_some",
+              "slice_within_none",
+              "slice_within_bounds",
+              "slice_within_length",
+              "slice_within_zero",
+              "slice_within_take",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
