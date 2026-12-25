@@ -176,6 +176,7 @@ jobs:
             TestPhase2F2FiveGsMobileIdentityConditionalPresence
             TestPhase2F2IdentityResponseZeroFieldsDecodeEncode
             TestPhase2F2IdentityResponseMissingMandatoryStillRejected
+            TestPhase2D7PacketFilterFixedOneofBoundary
           )
           pattern=$(IFS='|'; echo "${required[*]}")
           log="$RUNNER_TEMP/formal.log"
