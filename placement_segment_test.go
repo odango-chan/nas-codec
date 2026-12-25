@@ -1050,8 +1050,16 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 			t.Logf("Placement %s segment %d: segment codec executable", plan.rule.ID, segment.number)
 		}
 	}
-	t.Logf("formal Placement inventory: 10 rules; %d segments executable by segment codec; %d covered by Element Layout; %d remain fail-closed",
-		supportedSegments, layoutCoveredSegments, unsupportedSegments)
+	totalSegments := supportedSegments + layoutCoveredSegments + unsupportedSegments
+	if totalSegments != 24 {
+		t.Fatalf("formal Placement segment count = %d, want 24", totalSegments)
+	}
+	if supportedSegments != 3 || layoutCoveredSegments != 21 || unsupportedSegments != 0 {
+		t.Fatalf("formal Placement execution coverage = %d segment-codec + %d Element-Layout + %d fail-closed; want 3 + 21 + 0",
+			supportedSegments, layoutCoveredSegments, unsupportedSegments)
+	}
+	t.Logf("formal Placement inventory: 10 rules; %d/%d segments executable (segment codec: %d; Element Layout: %d; fail-closed: %d)",
+		totalSegments, totalSegments, supportedSegments, layoutCoveredSegments, unsupportedSegments)
 }
 
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
