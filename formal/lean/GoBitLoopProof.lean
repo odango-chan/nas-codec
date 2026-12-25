@@ -2,6 +2,16 @@ import PlacementProof
 
 namespace PlacementProof
 
+theorem set_stream_bit_preserves_length
+    (bits : List Bool) (index : Nat) (value : Bool) :
+    (setStreamBit bits index value).length = bits.length := by
+  induction bits generalizing index with
+  | nil => simp [setStreamBit]
+  | cons head tail ih =>
+      cases index with
+      | zero => simp [setStreamBit]
+      | succ index => simp [setStreamBit, ih]
+
 /--
 A Boolean bit stream uses the same coordinate convention as Go's
 readBitsAt/writeBitsAt: index zero is the most-significant bit of octet zero.
@@ -120,7 +130,7 @@ theorem read_after_write_bits_loop
     readBitsLoop (writeBitsLoop bits start width value) start width =
       valueBitsMSB width value := by
   induction width generalizing bits start with
-  | zero => simp [readBitsLoop, writeBitsLoop, valueBitsMSB]
+  | zero => simp [readBitsLoop, valueBitsMSB]
   | succ width ih =>
       simp only [readBitsLoop, writeBitsLoop, valueBitsMSB]
       have htailFit : start + 1 + width ≤ bits.length := by omega
@@ -136,7 +146,7 @@ theorem read_after_write_bits_loop
         exact get_stream_bit_after_set_same bits start _ (by omega)
       rw [hfirst]
       rw [ih (setStreamBit bits start
-        ((value / 2 ^ width) % 2 == 1)) (start + 1) (by simpa [setStreamBit] using htailFit)]
+        ((value / 2 ^ width) % 2 == 1)) (start + 1) (by simpa [set_stream_bit_preserves_length] using htailFit)]
 
 /--
 The writer leaves all bits outside its half-open destination interval unchanged.
