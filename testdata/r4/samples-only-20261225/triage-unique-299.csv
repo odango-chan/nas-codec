@@ -1,0 +1,300 @@
+row,source,label,message,review,status,error_code,error_rule,error_field,classification,rationale
+1,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+2,OxiRush,5GMMSecurityModeCommand,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+3,OxiRush,5GMMRegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+4,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+5,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+6,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+7,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+8,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+9,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+10,OxiRush,5GMMServiceAccept,ServiceAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+12,OxiRush,5GMMMODeregistrationAccept,DeregistrationAcceptUeOriginating,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+13,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+15,OxiRush,5GMMRegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+16,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+17,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+19,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+20,OxiRush,5GMMAuthenticationReject,AuthenticationReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+21,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+22,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+24,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+26,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+28,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+30,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+32,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+34,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+36,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+38,OxiRush,5GMMRegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+39,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+40,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+41,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+43,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+45,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+47,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+49,OxiRush,5GMMRegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+50,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+51,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+53,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+55,OxiRush,5GMMRegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+56,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+57,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+58,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+59,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+64,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+66,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+68,OxiRush,5GMMRegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+69,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+70,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+72,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+74,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+75,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+76,OxiRush,5GMMSecurityModeCommand,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+77,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+78,OxiRush,5GMMSecurityModeCommand,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+79,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+80,OxiRush,5GMMSecurityModeCommand,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+81,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+82,OxiRush,5GMMSecurityModeCommand,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+83,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+84,OxiRush,5GMMSecurityModeCommand,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+85,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+86,OxiRush,5GMMSecurityModeCommand,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+87,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+89,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+91,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+93,OxiRush,5GMMRegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+94,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+95,OxiRush,5GMMDLNASTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+98,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+100,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+102,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+104,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+106,OxiRush,5GMMAuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+108,OxiRush,5GMMRegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+109,OxiRush,5GMMConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+110,OxiRush,5GMMStatus,FiveGmmStatus,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+111,OxiRush,5GMMRegistrationRequest,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+112,OxiRush,5GMMAuthenticationResponse,AuthenticationResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+113,OxiRush,5GMMSecurityModeComplete,SecurityModeComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+114,OxiRush,5GMMRegistrationComplete,RegistrationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+115,OxiRush,5GMMULNASTransport,UlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+116,OxiRush,5GMMConfigurationUpdateComplete,ConfigurationUpdateComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+117,OxiRush,5GMMULNASTransport,UlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+118,OxiRush,5GMMMODeregistrationRequest,DeregistrationRequestUeOriginating,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+119,OxiRush,registration-request-nea2,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+120,OxiRush,service-request-nea2,ServiceRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+121,OxiRush,deregistration-request-nea2,DeregistrationRequestUeOriginating,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+122,OxiRush,control-plane-service-request-nea2,ControlPlaneServiceRequest,,DECODE,CONDITION_VIOLATION,R-CPSERVICEREQ-PDU-SESSION-ID,pdu_session_id,SCHEMA_OWNER_CPSR_RELATION,ControlPlaneServiceRequest.pdu_session_id biconditional vs one-way inclusion; Schema Owner decision pending.
+123,OxiRush,control-plane-service-request-small-data-nea2,ControlPlaneServiceRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+124,OxiRush,registration-request-cleartext-nea2,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+131,OxiRush,RegistrationRequest,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+132,OxiRush,RegistrationRequest-optional,RegistrationRequest,,DECODE,CONDITION_VIOLATION,R-REGREQ-REQUESTED-T3512-VALUE,requested_t3512_value,SAMPLE_SYNTHETIC_OPTIONAL_INVALID,OxiRush synthetic optional-IE vector has requested_t3512_value without mico_indication; the necessary-only rule is correct across the checked spec editions.
+133,OxiRush,RegistrationAccept,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+134,OxiRush,RegistrationAccept-optional,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+136,OxiRush,RegistrationReject,RegistrationReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+137,OxiRush,RegistrationReject-optional,RegistrationReject,,DECODE,CONDITION_VIOLATION,R-REGREJ-LOWER-BOUND-TIMER-VALUE,lower_bound_timer_value,SAMPLE_OPTIONAL_VECTOR_INVALID,OxiRush optional-IE vector includes a timer/backoff IE while its necessary-only cause condition is false.
+138,OxiRush,DeregistrationRequestUeOriginating,DeregistrationRequestUeOriginating,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+139,OxiRush,DeregistrationRequestUeOriginating-optional,DeregistrationRequestUeOriginating,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+140,OxiRush,DeregistrationRequestUeTerminated,DeregistrationRequestUeTerminated,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+141,OxiRush,DeregistrationRequestUeTerminated-optional,DeregistrationRequestUeTerminated,,DECODE,CONDITION_VIOLATION,R-DEREGREQUETERM-LOWER-BOUND-TIMER-VALUE,lower_bound_timer_value,SAMPLE_OPTIONAL_VECTOR_INVALID,OxiRush optional-IE vector includes a timer/backoff IE while its necessary-only cause condition is false.
+143,OxiRush,DeregistrationAcceptUeTerminated,DeregistrationAcceptUeTerminated,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+145,OxiRush,ServiceRequest,ServiceRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+146,OxiRush,ServiceRequest-optional,ServiceRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+147,OxiRush,ServiceReject,ServiceReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+148,OxiRush,ServiceReject-optional,ServiceReject,,DECODE,CONDITION_VIOLATION,R-SERVICEREJ-LOWER-BOUND-TIMER-VALUE,lower_bound_timer_value,SAMPLE_OPTIONAL_VECTOR_INVALID,OxiRush optional-IE vector includes a timer/backoff IE while its necessary-only cause condition is false.
+150,OxiRush,ServiceAccept-optional,ServiceAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+151,OxiRush,ConfigurationUpdateCommand,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+152,OxiRush,ConfigurationUpdateCommand-optional,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+153,OxiRush,AuthenticationRequest,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+155,OxiRush,AuthenticationResponse,AuthenticationResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+158,OxiRush,AuthenticationReject-optional,AuthenticationReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+159,OxiRush,AuthenticationFailure,AuthenticationFailure,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+160,OxiRush,AuthenticationFailure-optional,AuthenticationFailure,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+161,OxiRush,AuthenticationResult,AuthenticationResult,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+162,OxiRush,AuthenticationResult-optional,AuthenticationResult,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+163,OxiRush,IdentityRequest,IdentityRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+164,OxiRush,IdentityResponse,IdentityResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+165,OxiRush,SecurityModeCommand,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+166,OxiRush,SecurityModeCommand-optional,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+167,OxiRush,SecurityModeComplete,SecurityModeComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+168,OxiRush,SecurityModeComplete-optional,SecurityModeComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+169,OxiRush,SecurityModeReject,SecurityModeReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+170,OxiRush,FiveGmmStatus,FiveGmmStatus,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+171,OxiRush,Notification,Notification,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+172,OxiRush,NotificationResponse,NotificationResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+173,OxiRush,NotificationResponse-optional,NotificationResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+174,OxiRush,UlNasTransport,UlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+175,OxiRush,UlNasTransport-optional,UlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+176,OxiRush,DlNasTransport,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+177,OxiRush,DlNasTransport-optional,DlNasTransport,,DECODE,CONDITION_VIOLATION,R-DLNASTRANSPORT-LOWER-BOUND-TIMER-VALUE,lower_bound_timer_value,SAMPLE_OPTIONAL_VECTOR_INVALID,OxiRush optional-IE vector includes a timer/backoff IE while its necessary-only cause condition is false.
+178,OxiRush,ControlPlaneServiceRequest,ControlPlaneServiceRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+179,OxiRush,ControlPlaneServiceRequest-optional,ControlPlaneServiceRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+180,OxiRush,NetworkSliceSpecificAuthenticationCommand,NetworkSliceSpecificAuthenticationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+181,OxiRush,NetworkSliceSpecificAuthenticationComplete,NetworkSliceSpecificAuthenticationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+182,OxiRush,NetworkSliceSpecificAuthenticationResult,NetworkSliceSpecificAuthenticationResult,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+183,OxiRush,RelayKeyRequest,RelayKeyRequest,,DECODE,INVALID_LENGTH,,relay_key_request_parameters,SCHEMA_SPEC_CONFLICT_RELAYK,Message table says LV/22-65537 while clause 9.11.3.89 says type 6 with a two-octet length; the Codec follows the descriptor LV framing.
+184,OxiRush,RelayKeyAccept,RelayKeyAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+185,OxiRush,RelayKeyAccept-optional,RelayKeyAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+186,OxiRush,RelayKeyReject,RelayKeyReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+187,OxiRush,RelayKeyReject-optional,RelayKeyReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+188,OxiRush,RelayAuthenticationRequest,RelayAuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+189,OxiRush,RelayAuthenticationResponse,RelayAuthenticationResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+190,OxiRush,PduSessionEstablishmentRequest,PduSessionEstablishmentRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+191,OxiRush,PduSessionEstablishmentRequest-optional,PduSessionEstablishmentRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+192,OxiRush,PduSessionEstablishmentAccept,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-PDUSESSESTACC-PDU-ADDRESS,pdu_address,SAMPLE_MISSING_REQUIRED_IE,Selected PDU session type is IPv4 but PDU address IEI 0x29 is absent; the rule requires it.
+193,OxiRush,PduSessionEstablishmentAccept-optional,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-PDUSESSESTACC-PDU-ADDRESS,pdu_address,SAMPLE_MISSING_REQUIRED_IE,Selected PDU session type is IPv4 but PDU address IEI 0x29 is absent; the rule requires it.
+194,OxiRush,PduSessionEstablishmentReject,PduSessionEstablishmentReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+195,OxiRush,PduSessionEstablishmentReject-optional,PduSessionEstablishmentReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+196,OxiRush,PduSessionAuthenticationCommand,PduSessionAuthenticationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+197,OxiRush,PduSessionAuthenticationCommand-optional,PduSessionAuthenticationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+198,OxiRush,PduSessionAuthenticationComplete,PduSessionAuthenticationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+199,OxiRush,PduSessionAuthenticationComplete-optional,PduSessionAuthenticationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+200,OxiRush,PduSessionAuthenticationResult,PduSessionAuthenticationResult,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+201,OxiRush,PduSessionAuthenticationResult-optional,PduSessionAuthenticationResult,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+202,OxiRush,PduSessionModificationRequest,PduSessionModificationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+203,OxiRush,PduSessionModificationRequest-optional,PduSessionModificationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+204,OxiRush,PduSessionModificationReject,PduSessionModificationReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+205,OxiRush,PduSessionModificationReject-optional,PduSessionModificationReject,,DECODE,CONDITION_VIOLATION,R-PDUSESSMODREJ-BACK-OFF-TIMER-VALUE,back_off_timer_value,SAMPLE_OPTIONAL_VECTOR_INVALID,OxiRush optional-IE vector includes a timer/backoff IE while its necessary-only cause condition is false.
+206,OxiRush,PduSessionModificationCommand,PduSessionModificationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+207,OxiRush,PduSessionModificationCommand-optional,PduSessionModificationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+208,OxiRush,PduSessionModificationComplete,PduSessionModificationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+209,OxiRush,PduSessionModificationComplete-optional,PduSessionModificationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+210,OxiRush,PduSessionModificationCommandReject,PduSessionModificationCommandReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+211,OxiRush,PduSessionModificationCommandReject-optional,PduSessionModificationCommandReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+212,OxiRush,PduSessionReleaseRequest,PduSessionReleaseRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+213,OxiRush,PduSessionReleaseRequest-optional,PduSessionReleaseRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+214,OxiRush,PduSessionReleaseReject,PduSessionReleaseReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+215,OxiRush,PduSessionReleaseReject-optional,PduSessionReleaseReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+216,OxiRush,PduSessionReleaseCommand,PduSessionReleaseCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+217,OxiRush,PduSessionReleaseCommand-optional,PduSessionReleaseCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+218,OxiRush,PduSessionReleaseComplete,PduSessionReleaseComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+219,OxiRush,PduSessionReleaseComplete-optional,PduSessionReleaseComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+220,OxiRush,FiveGsmStatus,FiveGsmStatus,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+221,OxiRush,ServiceLevelAuthenticationCommand,ServiceLevelAuthenticationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+222,OxiRush,ServiceLevelAuthenticationComplete,ServiceLevelAuthenticationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+223,OxiRush,RemoteUeReport,RemoteUeReport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+224,OxiRush,RemoteUeReportResponse,RemoteUeReportResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+225,OxiRush,RegistrationRequest-lab,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+226,OxiRush,AuthenticationRequest-lab,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+227,OxiRush,SecurityModeCommand-lab,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+228,OxiRush,RegistrationAccept-lab,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+229,OxiRush,UlNasTransport-lab,UlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+230,OxiRush,ConfigurationUpdateCommand-lab,ConfigurationUpdateCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+231,OxiRush,DlNasTransport-lab,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+232,OxiRush,ServiceAccept-lab,ServiceAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+234,OxiRush,DlNasTransport-lab-release,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+235,OxiRush,DeregistrationRequestUeOriginating-lab,DeregistrationRequestUeOriginating,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+236,OxiRush,PduSessionEstablishmentRequestWithRequests,PduSessionEstablishmentRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+237,OxiRush,PduSessionEstablishmentRequestWithPap,PduSessionEstablishmentRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+238,OxiRush,PduSessionEstablishmentAcceptWithAddresses,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-PDUSESSESTACC-PDU-ADDRESS,pdu_address,SAMPLE_MISSING_REQUIRED_IE,Selected PDU session type is IPv4 but PDU address IEI 0x29 is absent; the rule requires it.
+239,hzane,binary,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-QFD-EPS-BEARER-IDENTITY-MO,eps_bearer_identity,SCHEMA_OWNER_QFD_RELATION,QosFlowParameter.eps_bearer_identity biconditional vs TS 24.501 necessary-only; Schema Owner decision pending.
+240,hzane,binary,PduSessionReleaseCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+241,hzane,binary,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+242,hzane,binary,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+244,hzane,binary,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+245,hzane,binary,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+246,hzane,binary,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+247,hzane,binary,PduSessionEstablishmentRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+248,hzane,binary,PduSessionReleaseRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+249,hzane,binary,PduSessionReleaseComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+250,hzane,binary,RegistrationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+252,hzane,binary,DeregistrationRequestUeOriginating,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+253,hzane,binary,AuthenticationResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+254,hzane,binary,IdentityResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+255,hzane,binary,SecurityModeComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+256,hzane,binary,UlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+257,hzane,binary,UlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+258,free5gc,input 5GMM Status,Notification,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+260,free5gc,input 5GSM Status,FiveGsmStatus,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+262,free5gc,input Case 1,AuthenticationFailure,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+263,free5gc,input Case 2,AuthenticationFailure,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+266,free5gc,input 5GS AuthRej,AuthenticationReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+268,free5gc,input 5GS AuthReq,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+269,free5gc,input EAP AuthReq,AuthenticationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+272,free5gc,input 5GS AuthRsp,AuthenticationResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+274,free5gc,input EAP AuthResult,AuthenticationResult,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+276,free5gc,input Configuration Update Complete,RegistrationReject,,DECODE,TRUNCATED,,,SAMPLE_UPSTREAM_TEST_DEFECT,free5gc test input uses message type 0x44 (RegistrationReject) while expected CfgUpdateComplete marshals as 0x55; corrected 0x55 decodes.
+277,free5gc,input Invalid Configuration Update Complete,,CHECK,DECODE,TRUNCATED,,,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+283,free5gc,input Case 1,DeregistrationRequestUeOriginating,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+285,free5gc,input Case 1 - Mandatory only,DeregistrationRequestUeTerminated,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+286,free5gc,input Case 2 - Mandatory + 5GMM cause + T3346 Value,DeregistrationRequestUeTerminated,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+289,free5gc,input Case 1,DlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+293,free5gc,input Case 1,IdentityResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+295,free5gc,input Parse plain PDUSessEstReq,PduSessionEstablishmentRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+297,free5gc,input Parse NIA0 RegComplete with arbitrary MAC,,CHECK,DECODE,UNKNOWN_MESSAGE_TYPE,,,UNSUPPORTED_SECURITY_WRAPPER,Security header type is non-zero; the plain-codec contract excludes the security-protected wrapper.
+298,free5gc,input Parse NEA0 encrypted PDUSessEstReq without security header,,CHECK,DECODE,UNKNOWN_MESSAGE_TYPE,,,UNSUPPORTED_SECURITY_WRAPPER,Security header type is non-zero; the plain-codec contract excludes the security-protected wrapper.
+300,free5gc,input Valid Notification Response with PDU Session Status,NotificationResponse,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+303,free5gc,input Unknown single octet IE is ignored,NotificationResponse,,DIFF,,,,LEGAL_NON_UNIQUE_ENCODING,Byte-different but semantic-equal (IE order canonicalized or unknown non-comprehension IE omitted); not byte-equal.
+306,free5gc,input Notif,Notification,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+310,free5gc,input Real packet 001,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-QFD-EPS-BEARER-IDENTITY-MO,eps_bearer_identity,SCHEMA_OWNER_QFD_RELATION,QosFlowParameter.eps_bearer_identity biconditional vs TS 24.501 necessary-only; Schema Owner decision pending.
+311,free5gc,"input length = 1,  < 4",,CHECK,DECODE,TRUNCATED,,,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+312,free5gc,"input length = 2,  < 4",,CHECK,DECODE,TRUNCATED,,,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+313,free5gc,"input length = 3,  < 4",,CHECK,DECODE,TRUNCATED,,,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+314,free5gc,"input length = 4, w/o mandatory IEs",PduSessionEstablishmentAccept,CHECK,DECODE,TRUNCATED,,,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+315,free5gc,"input for 2 bytes length IEs (LV-E), only 1 byte left in the buffer",PduSessionEstablishmentAccept,CHECK,DECODE,TRUNCATED,,authorized_qos_rules,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+316,free5gc,"input LV-E IE, only length part in the buffer",PduSessionEstablishmentAccept,CHECK,DECODE,TRUNCATED,,authorized_qos_rules,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+317,free5gc,input LV-E IE's len (9) > len(5) left in the buffer,PduSessionEstablishmentAccept,CHECK,DECODE,TRUNCATED,,authorized_qos_rules,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+318,free5gc,input Mandatory IE not appear in order,PduSessionEstablishmentAccept,CHECK,DECODE,TRUNCATED,,authorized_qos_rules,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+319,free5gc,input With unimplemented Optional IE,PduSessionEstablishmentAccept,,DECODE,INVALID_LENGTH,,length,SAMPLE_OR_SCHEMA_QUESTION_MAPPED_EPS,free5gc test uses arbitrary bytes 01 02 03 04 as MappedEpsBearerContexts; the schema models structured content per TS 24.501.
+320,free5gc,input With repeated IEs,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-PDUSESSESTACC-PDU-ADDRESS,pdu_address,SAMPLE_MISSING_REQUIRED_IE,Selected PDU session type is IPv4 but PDU address IEI 0x29 is absent; the rule requires it.
+321,free5gc,input w/o optional IEs,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-PDUSESSESTACC-PDU-ADDRESS,pdu_address,SAMPLE_MISSING_REQUIRED_IE,Selected PDU session type is IPv4 but PDU address IEI 0x29 is absent; the rule requires it.
+322,free5gc,input Positive Case 1,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-QFD-EPS-BEARER-IDENTITY-MO,eps_bearer_identity,SCHEMA_OWNER_QFD_RELATION,QosFlowParameter.eps_bearer_identity biconditional vs TS 24.501 necessary-only; Schema Owner decision pending.
+323,free5gc,expected Case 1,PduSessionEstablishmentAccept,,DECODE,MISSING_MANDATORY,R-QFD-EPS-BEARER-IDENTITY-MO,eps_bearer_identity,SCHEMA_OWNER_QFD_RELATION,QosFlowParameter.eps_bearer_identity biconditional vs TS 24.501 necessary-only; Schema Owner decision pending.
+324,free5gc,input Case 1,PduSessionEstablishmentReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+326,free5gc,input Case 1,PduSessionEstablishmentRequest,,DECODE,INVALID_LENGTH,,suggested_interface_identifier,SCHEMA_OWNER_SUGGESTED_IID_LENGTH,Occurrence bound is 9 value octets vs generic PduAddress 29; Schema Owner decision pending.
+327,free5gc,expected Case 1,PduSessionEstablishmentRequest,,DECODE,INVALID_LENGTH,,suggested_interface_identifier,SCHEMA_OWNER_SUGGESTED_IID_LENGTH,Occurrence bound is 9 value octets vs generic PduAddress 29; Schema Owner decision pending.
+328,free5gc,input Case 1,PduSessionModificationCommandReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+329,free5gc,expected Case 1,PduSessionModificationCommandReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+330,free5gc,input Case 1,PduSessionModificationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+331,free5gc,input Case 2 another 5 optional IEs,PduSessionModificationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+332,free5gc,input Case 3 another 3 optional IEs,PduSessionModificationCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+336,free5gc,input Case 1,PduSessionModificationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+337,free5gc,expected Case 1,PduSessionModificationComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+338,free5gc,input Case 1,PduSessionModificationReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+340,free5gc,input Case 1,PduSessionModificationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+341,free5gc,input Case 2 - another 5 optional IEs,PduSessionModificationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+342,free5gc,input Case 3 - another 3 optional IEs,PduSessionModificationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+343,free5gc,expected Case 1,PduSessionModificationRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+346,free5gc,input Case 1,PduSessionReleaseCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+347,free5gc,expected Case 1,PduSessionReleaseCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+348,free5gc,input Case 1,PduSessionReleaseComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+349,free5gc,input Case full,PduSessionReleaseComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+351,free5gc,expected Case full,PduSessionReleaseComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+352,free5gc,input Case 1,PduSessionReleaseReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+354,free5gc,input Case 1,PduSessionReleaseRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+355,free5gc,input Case 2 - full case,PduSessionReleaseRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+357,free5gc,expected Case 2 - full case,PduSessionReleaseRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+358,free5gc,input Case 1 - 6 Optional IEs,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+359,free5gc,input Case 2 - 5 Optional IEs,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+360,free5gc,input Case 3 - 5 Optional IEs,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+361,free5gc,input Case 4 - 5 Optional IEs,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+362,free5gc,input Case 5 - 5 Optional IEs,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+363,free5gc,input Case 6 - 5 Optional IEs,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+365,free5gc,expected Case 1 - 6 Optional IEs,RegistrationAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+374,free5gc,input Case 1,RegistrationReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+376,free5gc,input case 1 - test data from wireshark,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+377,free5gc,input case 2 another 5 optional IEs,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-UE-SECURITY-CAPABILITY,ue_security_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+378,free5gc,input case 3 another 5 optional IEs,RegistrationRequest,,DECODE,FIXED_BITS,,ue_usage_setting,SAMPLE_RESERVED_BITS_NONZERO,free5gc test vector has non-zero spare/reserved bits; the schema enforces the spec zero value.
+379,free5gc,input case 4 another 5 optional IEs,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+380,free5gc,input case 5 another 5 optional IEs,RegistrationRequest,,DECODE,FIXED_BITS,,five_gs_update_type,SAMPLE_RESERVED_BITS_NONZERO,free5gc test vector has non-zero spare/reserved bits; the schema enforces the spec zero value.
+381,free5gc,input case 6 another 5 optional IEs,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+382,free5gc,input case 7 another 5 optional IEs,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+383,free5gc,input case 1 - S1 S1UENwCapability bytes len not match,RegistrationRequest,CHECK,DECODE,TRUNCATED,,,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+384,free5gc,input case 2 - RegReqCntr has no container type decoded before container value,RegistrationRequest,CHECK,DECODE,MISSING_MANDATORY,R-REGREQ-PAYLOAD-CONTAINER-TYPE,payload_container_type,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+385,free5gc,expected case 1 - test data from wireshark,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+387,free5gc,expected case 3 another 5 optional IEs,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+389,free5gc,expected case 5 another 5 optional IEs,RegistrationRequest,,ENCODE,MISSING_MANDATORY,R-REGREQ-FIVE-GMM-CAPABILITY,five_gmm_capability,SCHEMA_SCOPE_ENCODE_ONLY,Decode succeeds; Encode rejects missing conditional field because the declared rule scope is ENCODE. Schema Owner to confirm scope BOTH vs sample invalid.
+392,free5gc,input 5GS SecModeCmd,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+393,free5gc,expected 5GS SecModeCmd,SecurityModeCommand,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+394,free5gc,input Case 1,SecurityModeComplete,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+396,free5gc,input Case 1,SecurityModeReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+398,free5gc,input invalid len: 6,,CHECK,DECODE,UNKNOWN_EPD,,,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+399,free5gc,input wrong epd: Epd5GSSessMgmtMsg,,CHECK,DECODE,UNKNOWN_MESSAGE_TYPE,,,NEGATIVE_SAMPLE_EXPECTED_REJECTION,"CHECK negative input rejected with a structured error; expected rejection, not a positive decode failure."
+400,free5gc,input valid input,,CHECK,DECODE,UNKNOWN_MESSAGE_TYPE,,,UNSUPPORTED_SECURITY_WRAPPER,Security header type is non-zero; the plain-codec contract excludes the security-protected wrapper.
+401,free5gc,input Case 1,ServiceAccept,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+403,free5gc,input Case 1,ServiceReject,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+405,free5gc,input Case 1,ServiceRequest,,DIFF,,,,LEGAL_NON_UNIQUE_ENCODING,Byte-different but semantic-equal (IE order canonicalized or unknown non-comprehension IE omitted); not byte-equal.
+406,free5gc,expected Case 1,ServiceRequest,,MATCH,,,,MATCH,Decode and Encode are byte-equal.
+407,free5gc,input Case 1,UlNasTransport,,DIFF,,,,LEGAL_NON_UNIQUE_ENCODING,Byte-different but semantic-equal (IE order canonicalized or unknown non-comprehension IE omitted); not byte-equal.
+408,free5gc,expected Case 1,UlNasTransport,,MATCH,,,,MATCH,Decode and Encode are byte-equal.

@@ -64,6 +64,11 @@ and verified before use:
   `candidate-unique-283-comparison.csv` — one row per input with identity and
   each descriptor's status, attribution, first error fields, round-trip flags,
   and accepted-vs-integration equality.
+- `triage-unique-299.csv` — first-pass per-row classification of all 299
+  unique samples; see the summary in
+  [`docs/r4-samples-only-triage-20261225.md`](../../../docs/r4-samples-only-triage-20261225.md).
+  The triage does not finally adjudicate Schema/Source Owner questions and
+  does not alter any corpus byte.
 - `integration/<descriptor>/<denominator>.jsonl.gz` — the full integration
   output rows, including `encode_hex` and error text, compressed losslessly.
 - `integration/<descriptor>/summary.json` — the replay tool's original
