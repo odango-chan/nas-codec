@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 7-A
+# Formal Placement proof experiment — Phase 0 through Phase 7-B
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -301,6 +301,25 @@ does not prove the reverse `Encode(Decode(b)) = b`, uniqueness for all inputs,
 actual Descriptor-driven layout, multiple/variable fields, conditions,
 Placement, or Go source refinement.
 
+## Phase 7-B — canonical reverse message round trip (F07)
+
+Phase 7-B adds `MessageReverseRoundTripProof.lean` and proves the reverse
+direction for canonical simple-message bytes:
+
+- `read_length_at_cursor`: a successful `readLengthAt` advances the cursor by
+  exactly the requested width.
+- `read_length_at_zero_one_value`: a successful one-octet read at cursor zero
+  decodes exactly `data.take 1`.
+- `encode_decode_simple`: for valid octet bytes and a message decoded by
+  `decodeSimple`, `encodeSimple m = data`. The proof derives the unique
+  one-octet length prefix, the exact boundary, the payload slice and the
+  take/drop split of the original bytes.
+
+Together with Phase 7-A, the simple micro-message satisfies both
+`Decode(Encode(x)) = x` (payload length below 256) and canonical
+`Encode(Decode(b)) = b` for valid bytes. This remains a generic micro-message,
+not the actual Descriptor-driven NAS codec.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -324,6 +343,9 @@ Placement, or Go source refinement.
   header octet and an optional one-octet length-delimited payload; it does not
   prove the reverse direction, full message layouts, Descriptor-driven
   execution or Go source refinement.
+- Phase 7-B adds the reverse `Encode(Decode(b)) = b` for canonical valid bytes
+  of the same micro-message; it still does not prove full message layouts,
+  conditions/Placement, semantic normalization or Go source refinement.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -335,7 +357,7 @@ Placement, or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof ConditionPresenceProof ScopeResolutionProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -344,11 +366,12 @@ lake env lean ConditionPresenceProof.lean
 lake env lean ScopeResolutionProof.lean
 lake env lean MessageDispatchProof.lean
 lake env lean MessageRoundTripProof.lean
+lake env lean MessageReverseRoundTripProof.lean
 ```
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–7-A) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–7-B) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -356,7 +379,8 @@ lake env lean MessageRoundTripProof.lean
    named-field length measures, LENGTH_WIDTH default/case selection
    arithmetic, condition-presence/unknown truth tables, lexical scope
    nearest-hit/ambiguity resolution, EPD/message-type dispatch lookup, and a
-   micro-message `Decode(Encode(x)) = x` round trip are kernel-checked.
+   micro-message `Decode(Encode(x)) = x` and canonical reverse round trip are
+   kernel-checked.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, model length derivations and counts,
    conditional/overlapping boundaries, overflow and Go source refinement.
@@ -365,9 +389,9 @@ lake env lean MessageRoundTripProof.lean
    evaluator equivalence.
 4. Complete F06: selector-offset agreement, descriptor registry construction,
    message header parsing, and full descriptor-to-execution-path coverage.
-5. Complete F07: prove the reverse `Encode(Decode(b)) = b` for canonical
-   unique inputs, then lift the round trip to full Descriptor-driven layouts,
-   repeated/conditional fields and semantic normalization.
+5. Complete F07: lift the micro-message round trip to full Descriptor-driven
+   layouts, repeated/conditional fields, semantic normalization and the actual
+   Runtime implementation.
 6. Prove the actual Go source refinement: `[]byte` memory updates, `int`
    arithmetic/overflow, negative offsets, slice bounds checks, error returns,
    caller width limits, and the source-to-model relation.
