@@ -45,6 +45,8 @@ jobs:
               "decode_at_offset_ignores_width_multiple",
               "decode_at_offset_ignores_higher_field",
               "decode_at_offset_ignores_higher_field_after_gap",
+              "decode_at_offset_ignores_bounded_lower_and_width_multiple",
+              "decode_at_offset_ignores_bounded_lower_and_higher_field",
               "checked_field_encode_accepts_valid",
               "checked_field_encode_rejects_invalid",
               "checked_field_round_trip",
