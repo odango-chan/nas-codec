@@ -330,7 +330,7 @@ theorem decode_encode_msb_field_octets
     exact Nat.pow_pos (by decide)
   have hdivide : value * scale / scale = value := by
     apply Nat.div_eq_of_lt_le
-    · simp [Nat.mul_comm]
+    · exact Nat.le_rfl
     · exact Nat.mul_lt_mul_of_pos_right (Nat.lt_succ_self value) hscale
   have hencoded :
       decodeBigEndianOctets (encodeMSBFieldOctets width value) =
@@ -468,8 +468,11 @@ theorem decode_encode_msb_field_at_offset
         (encodeMSBFieldAtOffsetOctets octetCount start width value) =
         value * 2 ^ padding := by
     simpa [encodeMSBFieldAtOffsetOctets, padding, fieldTailPadding] using hround
-  simp [decodeMSBFieldAtOffsetOctets, hlength, hencoded,
-    fieldTailPadding, scale, padding, hdivide]
+  have hdivide' :
+      value * 2 ^ fieldTailPadding octetCount start width /
+        2 ^ fieldTailPadding octetCount start width = value := by
+    simpa [scale, padding, fieldTailPadding] using hdivide
+  simp [decodeMSBFieldAtOffsetOctets, hlength, hencoded, hdivide']
 
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
