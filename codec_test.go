@@ -385,7 +385,7 @@ func TestDecodeNegative(t *testing.T) {
 		if err != nil {
 			t.Fatalf("decode unknown non-comprehension IEI: %v", err)
 		}
-		if got := string(decoded.MessageType.Desc.FullName()); got != "ca.protocol.nas.v1.AlphaMessage" {
+		if got := string(decoded.MessageType.Desc.FullName()); got != "nascodec.test.v1.AlphaMessage" {
 			t.Fatalf("decoded message = %s, want AlphaMessage", got)
 		}
 	})
