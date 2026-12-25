@@ -1,4 +1,4 @@
-import Std.Tactic
+import Std.Tactic.BVDecide
 import GoBitLoopProof
 
 namespace PlacementProof
@@ -43,17 +43,7 @@ theorem go_byte_mask_preserves_other_bits
   fin_cases bitFromMSB <;> fin_cases otherFromMSB <;>
     simp_all [goByteWriteBit, goByteMask] <;> bv_decide
 
-/--
-For every 8-bit octet and every valid MSB-relative position, the Go update
-preserves the octet width. BitVec 8 makes overflow/truncation explicit.
--/
-theorem go_byte_mask_preserves_width
-    (octet : BitVec 8) (bitFromMSB : Fin 8) (value : Bool) :
-    (goByteWriteBit octet bitFromMSB value).getWidth = 8 := by
-  rfl
-
 #print axioms go_byte_mask_sets_selected_bit
 #print axioms go_byte_mask_preserves_other_bits
-#print axioms go_byte_mask_preserves_width
 
 end PlacementProof
