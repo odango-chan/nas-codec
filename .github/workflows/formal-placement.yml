@@ -39,6 +39,7 @@ jobs:
           lines = Path("proof-audit.log").read_text().splitlines()
           required = [
               "segment_has_unique_owner",
+              "packed_fields_fit_limit",
               "decode_encode_field",
               "decode_encode_at_offset",
               "decode_at_offset_ignores_lower_field",
