@@ -36,6 +36,9 @@ jobs:
           for theorem in \
             segment_has_unique_owner \
             decode_encode_field \
+            checked_field_encode_accepts_valid \
+            checked_field_encode_rejects_invalid \
+            checked_field_round_trip \
             segment_3_2_3_round_trip \
             segment_3_2_3_fits_octet \
             segment_3_2_3_injective; do
