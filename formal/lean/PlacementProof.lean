@@ -102,10 +102,15 @@ theorem segment_3_2_3_injective
     a₁ = a₂ ∧ b₁ = b₂ ∧ c₁ = c₂ := by
   have h₁ := segment_3_2_3_round_trip a₁ b₁ c₁ ha₁ hb₁ hc₁
   have h₂ := segment_3_2_3_round_trip a₂ b₂ c₂ ha₂ hb₂ hc₂
-  rw [heq] at h₁
-  exact ⟨(h₁.1.trans h₂.1.symm),
-    (h₁.2.1.trans h₂.2.1.symm),
-    (h₁.2.2.trans h₂.2.2.symm)⟩
+  have hA : unpackA (packSegment a₁ b₁ c₁) =
+      unpackA (packSegment a₂ b₂ c₂) := congrArg unpackA heq
+  have hB : unpackB (packSegment a₁ b₁ c₁) =
+      unpackB (packSegment a₂ b₂ c₂) := congrArg unpackB heq
+  have hC : unpackC (packSegment a₁ b₁ c₁) =
+      unpackC (packSegment a₂ b₂ c₂) := congrArg unpackC heq
+  exact ⟨h₁.1.symm.trans (hA.trans h₂.1),
+    h₁.2.1.symm.trans (hB.trans h₂.2.1),
+    h₁.2.2.symm.trans (hC.trans h₂.2.2)⟩
 
 #print axioms segment_3_2_3_round_trip
 #print axioms segment_3_2_3_fits_octet
