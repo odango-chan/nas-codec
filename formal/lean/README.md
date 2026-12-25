@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 / Phase 1
+# Formal Placement proof experiment — Phase 0 / Phase 1 / Phase 2-A
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -37,9 +37,23 @@ This closes the mathematical ByteArray composition gap for the abstract packed-f
 
 CI builds both Lean modules and checks the axiom audit for the Phase 0 and Phase 1 theorem sets. `sorryAx` remains forbidden.
 
+## Phase 2-A — imperative-style Go bit-loop model
+
+Phase 2-A adds `GoBitLoopProof.lean`. It models the bit-by-bit control flow used by Go `readBitsAt` and `writeBitsAt` over a Boolean MSB-first stream:
+
+- The writer advances a cursor one bit at a time and selects source bits from most-significant to least-significant order.
+- The reader visits the same cursor range in the same order.
+- Reading the exact in-range field immediately after the writer loop recovers the source bit sequence.
+- Every bit outside the writer's half-open destination interval is preserved.
+- The in-range read-after-write theorem explicitly requires the destination interval to fit the existing stream.
+
+This is an algorithm-level model of the loop structure and establishes the neighboring-bit preservation invariant. It is not yet a full machine-level refinement of the Go source: the remaining bridge must formalize the Go byte mask / bitwise OR / AND-NOT operations, the mapping between `[]byte` and the Boolean stream, the `uint64` domain and width constraints, and the Go bounds/error behavior. No production Go code is modified.
+
+The formal CI builds all three modules and checks the Phase 0, Phase 1 and Phase 2-A theorem axiom audits; `sorryAx` is forbidden.
+
 ## Important limitations
 
-- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. The Lean model proves arbitrary-width field extraction, descriptor coordinate conversion, and abstract multi-field ByteArray composition; the source-level refinement to the concrete Go loops remains open.
+- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phase 2-A proves the imperative-style Boolean bit-loop model and outside-range preservation; the exact Go byte-mask and `[]byte` refinement remains open.
 - The formal model still does not cover variable-length fields, conditional presence, sequential Element Layout execution, compiler acceptance, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
@@ -52,6 +66,8 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 
 1. **Phase 1 complete:** prove abstract multi-field composition through one shared fixed-size ByteArray, including selected-field recovery.
 2. Prove the in-place Go `writeBitsAt` / `readBitsAt` loops refine the shared-buffer semantics, including neighboring-field preservation.
-3. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
-4. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
-5. Extend the verified model across all 24 Placement segments and then to the complete Codec pipeline.
+3. **Phase 2-A complete:** prove the imperative-style MSB-first bit loop's read-after-write property and neighboring-bit preservation in the Boolean stream model.
+4. Prove the Go byte-mask operations and `[]byte` indexing refine the Boolean stream model, including uint64 and error/bounds behavior.
+5. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
+6. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
+7. Extend the verified model across all 24 Placement segments and then to the complete Codec pipeline.
