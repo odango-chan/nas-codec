@@ -990,6 +990,7 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 	}
 
 	supportedSegments := 0
+	layoutCoveredSegments := 0
 	unsupportedSegments := 0
 	for _, plan := range schema.placementPlans {
 		if plan.anchorField == nil && plan.anchorOneof == nil {
@@ -1008,6 +1009,16 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 		}
 		if !layoutFound {
 			t.Logf("Placement %s has no message-level Element Layout; value-path anchor validation applies", plan.rule.ID)
+		}
+		// A complete ordered Element Layout is a valid execution path for the
+		// trailer even when its fields are not independently compilable as
+		// Placement segments. Count that path separately from the segment codec.
+		if schema.placementCoveredBySequentialLayout(plan) {
+			for _, segment := range plan.segments {
+				layoutCoveredSegments++
+				t.Logf("Placement %s segment %d: covered by ordered Element Layout", plan.rule.ID, segment.number)
+			}
+			continue
 		}
 		for _, segment := range plan.segments {
 			if _, err := schema.compilePlacementSegment(segment); err != nil {
@@ -1039,7 +1050,8 @@ func TestPlacementFormalRegistryInventory(t *testing.T) {
 			t.Logf("Placement %s segment %d: segment codec executable", plan.rule.ID, segment.number)
 		}
 	}
-	t.Logf("formal Placement inventory: 10 rules; %d segments executable; %d segments remain fail-closed", supportedSegments, unsupportedSegments)
+	t.Logf("formal Placement inventory: 10 rules; %d segments executable by segment codec; %d covered by Element Layout; %d remain fail-closed",
+		supportedSegments, layoutCoveredSegments, unsupportedSegments)
 }
 
 func TestCompilePlacementSegmentRejectsCrossSegmentSharedOctet(t *testing.T) {
