@@ -3,7 +3,7 @@
 > Historical experiment note: Phase 2-F.1 originally introduced a public Parse/Validate split. The Owner decision of 2026-12-23 supersedes that API. The current library exposes Load / Decode / Encode only; this replay tool has been updated to compare only the strict Decode/Encode behavior. It no longer reports Parse or Validate outcomes.
 
 This tool compares the Phase 2-F.1 base commit with the current implementation
-using the same external Phase 2-E corpus and pinned ca-schemas descriptor.
+using the same external Phase 2-E corpus and ca-schemas descriptor.
 Neither the corpus nor the descriptor is vendored here.
 
 ## Inputs
@@ -31,7 +31,8 @@ python tools/phase2f1/replay.py \
 
 `--baseline-ref` is the Phase 2-F.1 base commit and is checked out with
 `git archive`; `--new-ref` defaults to `HEAD`. Both revisions are executed with
-`GOWORK=off`.
+`GOWORK=off`. The baseline-only driver uses the historical `LoadOptions` call
+shape required by that old commit; the current driver calls `Load(descriptorSet)`.
 
 ## Outputs
 
