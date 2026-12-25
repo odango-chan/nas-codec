@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-D (plus 3-D/3-E/3-F/3-G, 4-B/4-C, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F, 7-C/7-D)
+# Formal Placement proof experiment — Phase 0 through Phase 8-D (plus 3-D/3-E/3-F/3-G, 4-B/4-C, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F, 7-C/7-D/7-E)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -594,6 +594,22 @@ one-octet fields. It still does not prove Descriptor-driven variable-width
 layouts, conditional/repeated nested fields, Placement or Go source
 refinement.
 
+## Phase 7-E — optional one-octet field presence round trip
+
+Phase 7-E adds `OptionalFieldProof.lean`:
+
+- `OptionalFieldMessage` has a one-octet header and an optional one-octet
+  value; `encodeOptional` writes the presence tag and value, and
+  `decodeOptional` accepts only canonical one-value/two-value shapes.
+- `decode_encode_optional` proves `Decode(Encode(x)) = x` for in-range header
+  and optional value.
+- `encode_decode_optional` proves canonical `Encode(Decode(b)) = b` for valid
+  octet bytes and well-formed optional presence.
+
+This adds optional presence to the octet-field round-trip model. It does not
+prove Descriptor-driven condition evaluation, variable-width/repeated nested
+fields, Placement, semantic normalization or Go source refinement.
+
 ## Phase 8-A — checked overflow and bounded slice errors (F08)
 
 Phase 8-A adds `ErrorBoundaryProof.lean` and starts the F08 error/boundary
@@ -742,6 +758,8 @@ Runtime error-code paths or Go source refinement.
   Descriptor-driven layout or variable/conditional/repeated field model.
 - Phase 7-D extends fixed one-octet fields to arbitrary field counts; it is
   still not a Descriptor-driven variable-width layout or Go source refinement.
+- Phase 7-E adds canonical optional one-octet presence round trip; it is still
+  not Descriptor-driven condition evaluation or variable-width nested layout.
 - Phase 8-A models checked UInt64 overflow rejection and bounded slice
   success/rejection, but not the Go `int` implementation, complete Runtime
   error propagation, termination/resource bounds or Go source refinement.
@@ -765,7 +783,7 @@ Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -783,6 +801,7 @@ lake env lean MessageRoundTripProof.lean
 lake env lean MessageReverseRoundTripProof.lean
 lake env lean TwoFieldRoundTripProof.lean
 lake env lean OctetFieldListProof.lean
+lake env lean OptionalFieldProof.lean
 lake env lean ErrorBoundaryProof.lean
 lake env lean ErrorPropagationProof.lean
 lake env lean FuelTraversalProof.lean
@@ -798,7 +817,7 @@ lake env lean RegistryConstructionProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-D + 3-D/3-E/3-F/3-G/4-B/4-C/5-B/5-C/6-B/6-C/6-D/6-E/6-F/7-C/7-D) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-D + 3-D/3-E/3-F/3-G/4-B/4-C/5-B/5-C/6-B/6-C/6-D/6-E/6-F/7-C/7-D/7-E) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -818,7 +837,8 @@ lake env lean RegistryConstructionProof.lean
    checker, root-to-node instance-tree active paths, and fuel-bounded
    traversal resource behavior, exact length/count remainder equivalence, and
    an arbitrary-length one-octet field-list round trip, and an executable
-   registry constructor accept/reject contract.
+   registry constructor accept/reject contract, and optional one-octet field
+   presence round trip.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
@@ -832,10 +852,10 @@ lake env lean RegistryConstructionProof.lean
    header-selector extraction, registry well-formedness, a sound/complete
    checker and accept/reject constructor contract are now modelled by Phases
    6-B/6-C/6-D/6-E/6-F).
-5. Complete F07: lift the micro-message, two-field and arbitrary octet-field
-   list round trips to full Descriptor-driven layouts, variable-width/
-   repeated/conditional fields, semantic normalization and the actual Runtime
-   implementation.
+5. Complete F07: lift the micro-message, two-field, arbitrary octet-field list
+   and optional-presence round trips to full Descriptor-driven layouts,
+   variable-width/repeated/conditional fields, semantic normalization and the
+   actual Runtime implementation.
 6. Complete F08: connect checked UInt64/bounded-slice, simple-message
    rejection, error-propagation and fuel-bounded traversal models to Go `int`
    arithmetic, concrete Runtime error-code paths, whole-Codec termination and

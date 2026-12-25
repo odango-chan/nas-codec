@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -52,6 +52,7 @@ jobs:
           lake env lean MessageReverseRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean TwoFieldRoundTripProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean OctetFieldListProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean OptionalFieldProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ErrorBoundaryProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ErrorPropagationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean FuelTraversalProof.lean 2>&1 | tee -a proof-audit.log
@@ -322,6 +323,8 @@ jobs:
               "build_registry_complete",
               "build_registry_some_iff",
               "build_registry_none_iff",
+              "decode_encode_optional",
+              "encode_decode_optional",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
