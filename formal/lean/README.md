@@ -70,13 +70,14 @@ Phase 2-C adds `GoByteIndexProof.lean` and proves the arithmetic and fixed-width
 - `go_byte_coordinate_reconstruct`: every stream bit index is exactly `8 * (i / 8) + (i % 8)`.
 - `go_byte_coordinate_in_range`: `i % 8` is always a valid intra-octet coordinate.
 - `go_byte_coordinate_octet_in_range`: if the stream index is below `octetCount * 8`, then `i / 8` selects an existing octet.
+- `go_byte_array_stream_bit`: the bounded byte-list stream model selects exactly byte `i/8` and bit `7-(i%8)`; `get_stream_bit_map_range` proves the finite stream indexing step.
 - `go_uint64_mask_extracts_source_bit`: the fixed-width `BitVec 64` model of Go's `value & (1 << shift) != 0` selects exactly the requested source bit for a valid shift in `0..63`.
 
-These results make the quotient/remainder coordinate transform and uint64 mask semantics explicit. They do not yet prove the complete Go `[]byte` access or the loop's bounds safety: the byte container conversion, byte-array update relation, width restrictions at callers, and multi-octet read/write loop composition remain separate obligations.
+These results make the quotient/remainder coordinate transform, bounded byte-list stream view, and uint64 mask semantics explicit. The byte-list theorem is a mathematical model of the Go slice indexing pattern; it is not yet a proof that Go `[]byte` / `byte` values refine Lean `BitVec 8`. The UInt8/ByteArray representation bridge, in-place byte-array update relation, width restrictions at callers, and multi-octet read/write loop composition remain separate obligations.
 
 ## Important limitations
 
-- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-C prove the abstract loop behavior, single-octet mask operations, coordinate quotient/remainder, and fixed-width uint64 source-mask selection. The concrete Go `[]byte` refinement and complete loop composition remain open.
+- The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-C prove the abstract loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, and fixed-width uint64 source-mask selection. The concrete Go `[]byte` / `byte` to Lean `ByteArray` / `BitVec 8` refinement and complete loop composition remain open.
 - The formal model still does not cover variable-length fields, conditional presence, sequential Element Layout execution, compiler acceptance, or all 24 Placement segments.
 - The refinement relation between Lean definitions and actual Go runtime code remains future work.
 - Lean standard logical axioms reported by #print axioms are recorded rather than silently treated as custom assumptions; sorryAx is forbidden.
@@ -91,7 +92,7 @@ From this directory run: lake build PlacementProof; lake env lean PlacementProof
 2. Prove the in-place Go `writeBitsAt` / `readBitsAt` loops refine the shared-buffer semantics, including neighboring-field preservation.
 3. **Phase 2-A complete:** prove the imperative-style MSB-first bit loop's read-after-write property and neighboring-bit preservation in the Boolean stream model.
 4. **Phase 2-B complete:** prove the single-octet `|` / `&^` mask operation using fixed-width bitvectors.
-5. **Phase 2-C partial:** prove the `i/8`, `i%8` coordinate decomposition, octet-range bound, and valid uint64 source-bit mask extraction. Still prove the actual Go `byte` / `uint8` and `[]byte` update/read refinement, width restrictions, and error/bounds behavior.
+5. **Phase 2-C partial:** prove the `i/8`, `i%8` coordinate decomposition, octet-range bound, bounded byte-list stream indexing, and valid uint64 source-bit mask extraction. Still prove the actual Go `byte` / `uint8` and `[]byte` update/read refinement, width restrictions, and error/bounds behavior.
 6. Prove layout compiler acceptance implies coverage, disjointness, width, and bounds conditions.
 7. Model sequential Element Layout steps (length-delimited, repeated, nested, oneof, conditional blocks) and prove compositional round trips.
 8. Extend the verified model across all 24 Placement segments and then to the complete Codec pipeline.
