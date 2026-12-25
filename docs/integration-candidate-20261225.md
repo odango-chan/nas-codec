@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74 and #75 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75 and #76 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -318,7 +318,8 @@ round trip (Phase 7-C PR #71), and abstract presence-readiness classification
 (Phase 4-C PR #72), and a sound/complete executable registry checker
 (Phase 6-E PR #73), and root-to-node instance-tree active paths
 (Phase 5-C PR #74), and a fuel-bounded traversal resource model
-(Phase 8-D PR #75). It has
+(Phase 8-D PR #75), and exact length/count remainder equivalence
+(Phase 3-G PR #76). It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, actual
 Runtime length derivation/counts, runtime named-field lookup, actual Descriptor
 condition/branch evaluation, actual ProtoBuf graph construction, real reference evaluator,
