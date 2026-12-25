@@ -90,8 +90,37 @@ theorem segment_3_2_3_fits_octet
   unfold packSegment
   omega
 
+
+/-- Checked field encoding rejects values that do not fit the declared width. -/
+def encodeFieldChecked (width value : Nat) : Option (Fin (2 ^ width)) :=
+  if h : value < 2 ^ width then
+    some ⟨value, h⟩
+  else
+    none
+
+/-- Every in-range value is accepted by checked field encoding. -/
+theorem checked_field_encode_accepts_valid
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    encodeFieldChecked width value = some ⟨value, hvalue⟩ := by
+  simp [encodeFieldChecked, hvalue]
+
+/-- Every out-of-range value is rejected rather than silently truncated. -/
+theorem checked_field_encode_rejects_invalid
+    (width value : Nat) (hvalue : ¬ value < 2 ^ width) :
+    encodeFieldChecked width value = none := by
+  simp [encodeFieldChecked, hvalue]
+
+/-- Decoding an accepted checked field returns the original value. -/
+theorem checked_field_round_trip
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    (encodeFieldChecked width value).map Fin.val = some value := by
+  simp [encodeFieldChecked, hvalue]
+
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
+#print axioms checked_field_encode_accepts_valid
+#print axioms checked_field_encode_rejects_invalid
+#print axioms checked_field_round_trip
 
 /-- The concrete segment encoding is injective over its valid field domain. -/
 theorem segment_3_2_3_injective
