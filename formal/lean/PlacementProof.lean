@@ -1,5 +1,3 @@
-import Mathlib
-
 namespace PlacementProof
 
 /-- A field occupies a half-open interval of segment-relative bits. -/
@@ -41,7 +39,7 @@ theorem segment_has_unique_owner
 
 /-- A field value is represented modulo the range of its declared bit width. -/
 def encodeField (width value : Nat) : Fin (2 ^ width) :=
-  ⟨value % (2 ^ width), Nat.mod_lt _ (by positivity)⟩
+  ⟨value % (2 ^ width), Nat.mod_lt _ (Nat.pow_pos (by decide : 0 < 2) width)⟩
 
 /-- Decoding a field returns its represented natural-number value. -/
 def decodeField {width : Nat} (value : Fin (2 ^ width)) : Nat :=
