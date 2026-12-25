@@ -34,10 +34,9 @@ jobs:
             exit 1
           fi
           python3 - <<'PY'
-          import re
           from pathlib import Path
 
-          log = Path("proof-audit.log").read_text()
+          lines = Path("proof-audit.log").read_text().splitlines()
           required = [
               "segment_has_unique_owner",
               "decode_encode_field",
@@ -54,15 +53,20 @@ jobs:
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
-              pattern = rf"'PlacementProof\\.{theorem}'(?: does not depend on any axioms| depends on axioms: \\[(.*?)\\])"
-              match = re.search(pattern, log)
-              if not match:
-                  raise SystemExit(f"Missing axiom audit for {theorem}")
-              dependencies = set(filter(None, (match.group(1) or "").split(", ")))
+              needle = "'PlacementProof." + theorem + "'"
+              matches = [line for line in lines if needle in line]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one axiom audit for {theorem}, got {len(matches)}")
+              line = matches[0]
+              if "does not depend on any axioms" in line:
+                  dependencies = set()
+              elif "depends on axioms: [" in line and line.endswith("]"):
+                  raw = line.split("depends on axioms: [", 1)[1][:-1]
+                  dependencies = set(filter(None, raw.split(", ")))
+              else:
+                  raise SystemExit(f"Unrecognized axiom audit output for {theorem}: {line}")
               unexpected = dependencies - allowed
               if unexpected:
-                  raise SystemExit(
-                      f"Unexpected axiom dependency for {theorem}: {sorted(unexpected)}"
-                  )
+                  raise SystemExit(f"Unexpected axiom dependency for {theorem}: {sorted(unexpected)}")
           print("All required theorem audits present; only reviewed Lean core axioms used.")
           PY
