@@ -342,6 +342,50 @@ theorem decode_encode_msb_field_octets
     simpa [count] using hlength
   simp [decodeMSBFieldOctets, hlength', hencoded, padding, scale, hdivide]
 
+/--
+UInt8 conversion preserves a list of natural-number octets when every entry
+is in the byte domain.
+-/
+theorem uint8_octet_list_round_trip
+    (octets : List Nat)
+    (hvalid : ∀ octet, octet ∈ octets → octet < 256) :
+    List.map UInt8.toNat (List.map UInt8.ofNat octets) = octets := by
+  induction octets with
+  | nil => rfl
+  | cons octet rest ih =>
+      have hoctet := hvalid octet (by simp)
+      have hrest : ∀ item, item ∈ rest → item < 256 := by
+        intro item hmem
+        exact hvalid item (by simp [hmem])
+      simp [ih hrest, Nat.mod_eq_of_lt hoctet]
+
+/-- Materialize the Go-aligned MSB-first field encoding as a Lean ByteArray. -/
+def encodeMSBFieldByteArray (width value : Nat) : ByteArray :=
+  ByteArray.mk ((encodeMSBFieldOctets width value).toArray.map UInt8.ofNat)
+
+/-- Decode a Lean ByteArray using the Go-aligned MSB-first field model. -/
+def decodeMSBFieldByteArray (width : Nat) (bytes : ByteArray) : Option Nat :=
+  decodeMSBFieldOctets width (bytes.data.toList.map UInt8.toNat)
+
+/--
+The arbitrary-width MSB-first field round trip also holds through the
+concrete Lean ByteArray representation.
+-/
+theorem byte_array_msb_field_round_trip
+    (width value : Nat) (hvalue : value < 2 ^ width) :
+    decodeMSBFieldByteArray width (encodeMSBFieldByteArray width value) =
+      some value := by
+  have hvalid :
+      ∀ octet, octet ∈ encodeMSBFieldOctets width value → octet < 256 := by
+    intro octet hmem
+    apply encode_octets_byte_bounds (bitFieldOctetCount width)
+      (value * 2 ^ bitFieldPadding width) octet
+    simpa [encodeMSBFieldOctets, encodeBigEndianOctets] using hmem
+  have hmap := uint8_octet_list_round_trip
+    (encodeMSBFieldOctets width value) hvalid
+  simp [decodeMSBFieldByteArray, encodeMSBFieldByteArray,
+    decode_encode_msb_field_octets width value hvalue, hmap]
+
 /-- Convert one bounded octet into an actual Lean ByteArray value. -/
 def encodeOctetByteArray (wire : Fin 256) : ByteArray :=
   ByteArray.mk #[UInt8.ofNat wire.val]
