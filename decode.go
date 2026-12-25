@@ -169,26 +169,16 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		} else if f.Meta.IEIWidthBits != nil {
 			ieiWidth = int(*f.Meta.IEIWidthBits)
 		}
-		actualIEI := uint32(b)
-		if ieiWidth == 4 {
-			actualIEI = uint32(b >> 4)
-		}
-		if previous, ok := seenIEI[f.Desc.Name()]; ok {
-			if previous != actualIEI {
-				return nil, &Error{Code: ErrDuplicateIE, Offset: offset, Field: string(f.Desc.Name()),
-					Message: "different alternate IEIs map to the same information element"}
+		if _, seen := seenIEI[f.Desc.Name()]; seen && !f.Desc.IsList() {
+			// TS 24.501 7.6.3: when an information element is repeated,
+			// only the first occurrence is handled, including when a
+			// primary and an alternate IEI identify the same field.
+			if _, err := s.readIEFraming(f, r, offset); err != nil {
+				return nil, err
 			}
-			if !f.Desc.IsList() {
-				// TS 24.501 7.6.3: when the same IEI is repeated and
-				// repetition is not specified, only the first is handled.
-				if _, err := s.readIEFraming(f, r, offset); err != nil {
-					return nil, err
-				}
-				continue
-			}
-		} else {
-			seenIEI[f.Desc.Name()] = actualIEI
+			continue
 		}
+		seenIEI[f.Desc.Name()] = struct{}{}
 
 		if f.Desc.Kind() != protoreflect.MessageKind {
 			return nil, &Error{Code: ErrUnsupportedFormat, Offset: offset, Field: string(f.Desc.Name()),
