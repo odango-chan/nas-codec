@@ -151,8 +151,8 @@ theorem segment_3_2_3_injective
     (ha₂ : a₂ < 8) (hb₂ : b₂ < 4) (hc₂ : c₂ < 8)
     (heq : packSegment a₁ b₁ c₁ = packSegment a₂ b₂ c₂) :
     a₁ = a₂ ∧ b₁ = b₂ ∧ c₁ = c₂ := by
-  have h₁ := segment_3_2_3_round_trip a₁ b₁ c₁ ha₁ hb₁ hc₁
-  have h₂ := segment_3_2_3_round_trip a₂ b₂ c₂ ha₂ hb₂ hc₂
+  have h₁ := segment_3_2_3_round_trip a₁ b₁ c₁ hb₁ hc₁
+  have h₂ := segment_3_2_3_round_trip a₂ b₂ c₂ hb₂ hc₂
   have hA : unpackA (packSegment a₁ b₁ c₁) =
       unpackA (packSegment a₂ b₂ c₂) := congrArg unpackA heq
   have hB : unpackB (packSegment a₁ b₁ c₁) =
@@ -176,7 +176,7 @@ The opposite round trip: every octet in the 8-bit domain is reconstructed
 exactly after decoding its 3|2|3 fields and packing them again.
 -/
 theorem segment_3_2_3_decode_encode
-    (wire : Nat) (hwire : wire < 256) :
+    (wire : Nat) :
     packSegment (unpackA wire) (unpackB wire) (unpackC wire) = wire := by
   unfold packSegment unpackA unpackB unpackC
   omega
