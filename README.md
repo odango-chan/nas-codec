@@ -8,10 +8,10 @@ The only protocol model it uses is a Protocol Buffers `FileDescriptorSet` that
 the caller supplies and that carries NAS wire metadata in the typed custom
 options declared by this repository's public contract.
 
-The engine is generic: message dispatch, information-element framing, bit
-layout, conditional presence, counts and derived lengths are all interpreted
-from descriptor metadata. Adding a message or information element that conforms
-to the contract does not require message-specific Go code.
+The NAS engine is descriptor-driven: message dispatch, information-element
+framing, bit layout, conditional presence, counts and derived lengths are all
+interpreted from NAS descriptor metadata. Adding a message or information
+element that conforms to the contract does not require message-specific Go code.
 
 - Module: `github.com/odango-chan/nas-codec`
 - License: [0BSD](LICENSE)
@@ -72,6 +72,20 @@ The engine has no dependency on any NAS runtime, 5G core implementation, or
 vendor protocol model. Its only third-party dependency is
 `google.golang.org/protobuf`.
 
+## Implementation boundaries
+
+NAS-specific concepts stay in the NAS implementation: EPD and message-type
+dispatch, NAS message headers, IEI matching, V/TV/LV/TLV framing, NAS presence
+and condition rules, NAS envelopes, and the TS 24.007 bit-coordinate mapping.
+The coordinate adapter is isolated in `nas_coordinates.go`; the underlying
+bit-offset and octet reader/writer helpers remain unexported and package-local
+in `wire.go`.
+
+These private helpers are implementation details, not a public multi-protocol
+wire API. This repository has no demonstrated second-protocol consumer, so R3
+does not extract a shared package, add a plugin layer or introduce a universal
+Wire DSL. PFCP and NGAP production codecs remain out of scope.
+
 ## Loader / Registry v8
 
 Registry v8 keeps 258 `SEMANTIC_ONLY` conditions available for inspection.
@@ -108,9 +122,10 @@ whole Phase 2 capability upgrade is complete.
   actually needs them. Rule payloads, field references and nested layout
   references are resolved at Load; layout cycles are rejected.
 
-Contract, Schema and Registry are distinct versions: `nascodec.v1` and registry
-v5 are unchanged by Phase 2-B; the schema version follows the ca-schemas
-package's own rules. See [docs/phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md).
+Contract, Schema and Registry are distinct versions. At the historical Phase 2-B
+baseline, `nascodec.v1` and Registry v5 were unchanged; the current engine
+baseline is Registry v8. The schema version follows the ca-schemas package's own
+rules. See [docs/phase2b-loader-registry-v5.md](docs/phase2b-loader-registry-v5.md).
 
 The engine has no dependency on any NAS runtime, 5G core implementation, or
 vendor protocol model. Its only third-party dependency is
