@@ -977,6 +977,8 @@ theorem packed_layout_values_unique
 #print axioms encode_decode_big_endian_octets
 #print axioms decode_encode_msb_field_octets
 #print axioms byte_array_msb_field_round_trip
+#print axioms descriptor_bit_offset_inside_octet
+#print axioms decode_encode_msb_field_at_offset
 #print axioms byte_array_multi_octet_round_trip
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
