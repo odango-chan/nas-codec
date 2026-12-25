@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -40,6 +40,7 @@ jobs:
           lake env lean LengthMeasureProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthWidthProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean LengthCountProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthExactProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ConditionPresenceProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean BranchSelectionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ReadinessClassificationProof.lean 2>&1 | tee -a proof-audit.log
@@ -310,6 +311,8 @@ jobs:
               "traverse_bounded_some_length_eq",
               "traverse_bounded_enough",
               "traverse_bounded_insufficient",
+              "count_exact_iff",
+              "count_remainder_eq_zero_iff",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
