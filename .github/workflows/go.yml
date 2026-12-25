@@ -149,6 +149,10 @@ jobs:
               exit 1
             fi
           done
+      - name: Report recovered NAS corpus replay
+        env:
+          NAS_CODEC_RUN_CORPUS_DIAGNOSTIC: "1"
+        run: go test -count=1 -v -run '^TestCorpusRecoveryPlainNASDiagnostic$' .
       - name: Test
         run: go test -count=1 ./...
       - name: Race test

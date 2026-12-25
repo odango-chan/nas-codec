@@ -1,0 +1,10 @@
+Metric	Count	Notes
+OxiRush fixture records	105	Verbatim upstream TSV records; no security-key capture file included.
+free5GC historical rows	151	Rows mapped from the historical ledger.
+free5GC rows exact-matched to historical fingerprints	110	Only rows where extracted upstream bytes reproduce the recorded fingerprint.
+free5GC verified unique byte strings	73	Deduplicated by exact wire-hex equality.
+free5GC rows not verified	41	See free5gc-extracted.tsv; not counted as recovered historical bytes.
+Merged unique wire messages	168	OxiRush fixtures + exact-matched free5GC bytes, deduplicated by exact byte-string equality.
+Merged unique records with both sources	8	Same complete wire bytes found in both OxiRush and free5GC.
+Fuzz seeds	3	Kept separate from canonical corpus.
+hzane binaries	19	Provenance only; binaries not copied (GPL-3.0 review needed).
