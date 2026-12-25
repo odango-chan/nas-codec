@@ -92,7 +92,7 @@ theorem write_bits_loop_preserves_before
   | succ width ih =>
       simp only [writeBitsLoop]
       rw [ih (setStreamBit bits start
-        ((value / 2 ^ width) % 2 == 1)) (start + 1) index (by omega)]
+        ((value / 2 ^ width) % 2 == 1)) (start + 1) (by omega)]
       exact get_stream_bit_after_set_other bits start index _ (by omega)
 
 /-- A writer iteration preserves every bit at or after the end of its range. -/
@@ -106,7 +106,7 @@ theorem write_bits_loop_preserves_after
   | succ width ih =>
       simp only [writeBitsLoop]
       rw [ih (setStreamBit bits start
-        ((value / 2 ^ width) % 2 == 1)) (start + 1) value index (by omega)]
+        ((value / 2 ^ width) % 2 == 1)) (start + 1) (by omega)]
       exact get_stream_bit_after_set_other bits start index _ (by omega)
 
 /--
@@ -136,7 +136,7 @@ theorem read_after_write_bits_loop
         exact get_stream_bit_after_set_same bits start _ (by omega)
       rw [hfirst]
       rw [ih (setStreamBit bits start
-        ((value / 2 ^ width) % 2 == 1)) (start + 1) htailFit]
+        ((value / 2 ^ width) % 2 == 1)) (start + 1) (by simpa [setStreamBit] using htailFit)]
 
 /--
 The writer leaves all bits outside its half-open destination interval unchanged.
