@@ -193,6 +193,34 @@ func TestWireFixtureMalformedIE(t *testing.T) {
 	}
 }
 
+func TestUnknownIEIFramingUses5GSRangeBoundaries(t *testing.T) {
+	schema := loadWireFixture(t)
+	cases := []struct {
+		name string
+		wire string
+	}{
+		{"type 4 IEI 0x6F uses one-octet length", "7d0602816f01aa720101"},
+		{"type 6 IEI 0x70 uses two-octet length", "7d060281700001aa720101"},
+		{"type 1/T IEI 0xFF is one octet", "7d060281ff720101"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			decoded, err := schema.Decode(mustHex(t, tc.wire), DecodeOptions{})
+			if err != nil {
+				t.Fatalf("decode unknown IEI followed by known IE: %v", err)
+			}
+			list := decoded.Message.ProtoReflect().Get(wireField(decoded.Message.ProtoReflect(), "repeated_ie")).List()
+			if list.Len() != 1 {
+				t.Fatalf("known repeated_ie count = %d, want 1", list.Len())
+			}
+			value := list.Get(0).Message()
+			if got := value.Get(value.Descriptor().Fields().ByName("value")).Uint(); got != 1 {
+				t.Fatalf("known repeated_ie value = %d, want 1", got)
+			}
+		})
+	}
+}
+
 func TestWireFixtureLoaderRejectsInconsistentTypeAndRepetition(t *testing.T) {
 	base := loadWireFixture(t)
 	raw, err := os.ReadFile(wireFixtureDescriptorPath)
