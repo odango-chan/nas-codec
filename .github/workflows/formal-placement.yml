@@ -24,5 +24,6 @@ jobs:
       - uses: leanprover/lean-action@v1
         with:
           use-mathlib-cache: false
+          lake-package-directory: formal/lean
       - name: Build and kernel-check proofs
         run: lake build
