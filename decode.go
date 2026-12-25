@@ -150,8 +150,10 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		b := nas[offset]
 		f, alt := mt.findIE(b)
 		if f == nil {
-			return nil, &Error{Code: ErrUnknownIEI, Offset: offset,
-				Message: fmt.Sprintf("IEI 0x%02X is not declared for %s", b, mt.Meta.Name)}
+			if err := skipUnknownIEI(b, r, offset, mt); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if alt != nil {
 			if err := s.acceptAlternateIEI(mt, f, alt, offset); err != nil {
@@ -159,8 +161,12 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 			}
 		}
 		if !f.Desc.IsList() && seen[f.Desc.Name()] {
-			return nil, &Error{Code: ErrDuplicateIE, Offset: offset, Field: string(f.Desc.Name()),
-				Message: "information element occurs more than once and the schema declares it non-repeatable"}
+			// TS 24.501 7.6.3: when repetition is not specified, only the
+			// first occurrence is handled; subsequent occurrences are ignored.
+			if _, err := s.readIEFraming(f, r, offset); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if !f.Desc.IsList() {
 			seen[f.Desc.Name()] = true
@@ -475,6 +481,54 @@ func (mt *MessageType) findIE(b byte) (*Field, *AlternateIEI) {
 		}
 	}
 	return nil, nil
+}
+
+// skipUnknownIEI applies the 5GS unknown-IEI framing rules from TS 24.007
+// 11.2.4. Unknown non-comprehension IEs are skipped by their inferred format;
+// comprehension-required unknown IEIs remain errors (TS 24.501 7.6.1).
+func skipUnknownIEI(b byte, r *wireReader, offset int, mt *MessageType) error {
+	unknownRequired := func() error {
+		return &Error{Code: ErrUnknownIEI, Offset: offset, MessageTy: string(mt.Desc.FullName()),
+			Message: fmt.Sprintf("unknown IEI 0x%02X is comprehension-required", b)}
+	}
+
+	// Bit 8 set: TV type 1 or T type 2, both one octet long.
+	if b&0x80 != 0 {
+		_, err := r.readOctet()
+		return err
+	}
+
+	// For 5GMM/5GSM, IEIs 0x70..0x7F are TLV-E (two-octet length).
+	if b&0xE0 == 0x60 {
+		// Type 6 IEIs with bits 2..7 all set are comprehension-required.
+		if b&0x7E == 0x7E {
+			return unknownRequired()
+		}
+		if _, err := r.readOctet(); err != nil {
+			return err
+		}
+		length, err := r.readUint(2)
+		if err != nil {
+			return err
+		}
+		_, err = r.readBytes(int(length))
+		return err
+	}
+
+	// Other unknown IEIs are TLV. Type 4 IEIs with bits 5..8 all zero
+	// are comprehension-required.
+	if b&0xF0 == 0 {
+		return unknownRequired()
+	}
+	if _, err := r.readOctet(); err != nil {
+		return err
+	}
+	length, err := r.readOctet()
+	if err != nil {
+		return err
+	}
+	_, err = r.readBytes(int(length))
+	return err
 }
 
 // readIEFraming consumes the IEI/LI framing of one occurrence and returns the
