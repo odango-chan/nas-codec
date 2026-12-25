@@ -129,8 +129,9 @@ func TestWireFixtureRepeatedIE(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode repeated non-repeatable IE: %v", err)
 	}
-	single := m.Get(wireField(duplicateDecoded.Message.ProtoReflect(), "single_ie")).Message()
-	if got := single.Get(single.Descriptor().Fields().ByName("value")).Uint(); got != 3 {
+	duplicateM := duplicateDecoded.Message.ProtoReflect()
+	duplicateSingle := duplicateM.Get(wireField(duplicateM, "single_ie")).Message()
+	if got := duplicateSingle.Get(duplicateSingle.Descriptor().Fields().ByName("value")).Uint(); got != 3 {
 		t.Fatalf("single_ie.value = %d, want first occurrence value 3", got)
 	}
 	canonical, err := schema.Encode(duplicateDecoded.Message, EncodeOptions{})
