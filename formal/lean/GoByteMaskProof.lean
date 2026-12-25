@@ -44,9 +44,13 @@ theorem go_byte_mask_preserves_other_bits
       octet.getLsbD (7 - otherFromMSB.val) := by
   have hpos : 7 - otherFromMSB.val < 8 := by omega
   have hne' : 7 - bitFromMSB.val ≠ 7 - otherFromMSB.val := by omega
-  cases value <;>
-    simp [goByteWriteBit, goByteMask, BitVec.getLsbD_ofNat,
-      Nat.testBit_two_pow, hpos, hne']
+  have hmask :
+      (goByteMask bitFromMSB).getLsbD (7 - otherFromMSB.val) = false := by
+    change (BitVec.ofNat 8 (2 ^ (7 - bitFromMSB.val))).getLsbD
+      (7 - otherFromMSB.val) = false
+    rw [BitVec.getLsbD_ofNat]
+    simp [Nat.testBit_two_pow, hpos, hne']
+  cases value <;> simp [goByteWriteBit, hmask]
 
 #print axioms go_byte_mask_sets_selected_bit
 #print axioms go_byte_mask_preserves_other_bits
