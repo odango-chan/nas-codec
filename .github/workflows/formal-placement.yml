@@ -27,9 +27,10 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -80,6 +81,8 @@ jobs:
               "encode_placed_fields_split",
               "byte_array_composed_field_round_trip",
               "descriptor_lsb_offset_fits",
+              "read_after_write_bits_loop",
+              "write_bits_loop_preserves_outside",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:
