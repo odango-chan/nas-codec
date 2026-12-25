@@ -6,17 +6,17 @@ import (
 )
 
 func TestPhase2D7PacketFilterFixedOneofBoundary(t *testing.T) {
-	descriptorPath := os.Getenv("NAS_CODEC_FULL_DESCRIPTOR")
+	descriptorPath := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
 	if descriptorPath == "" {
-		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not provisioned")
+		t.Skip("NAS_PLACEMENT_DESCRIPTOR is not provisioned")
 	}
 	descriptor, err := os.ReadFile(descriptorPath)
 	if err != nil {
-		t.Fatalf("read formal NAS descriptor: %v", err)
+		t.Fatalf("read PR #52 Placement descriptor: %v", err)
 	}
 	schema, err := Load(descriptor)
 	if err != nil {
-		t.Fatalf("load formal NAS descriptor: %v", err)
+		t.Fatalf("load PR #52 Placement descriptor: %v", err)
 	}
 
 	// hzane sample 11970-81: the first IPv4 address-and-mask component is
