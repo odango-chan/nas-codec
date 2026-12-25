@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -44,6 +44,7 @@ jobs:
           lake env lean ConditionPresenceProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean BranchSelectionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ReadinessClassificationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessAggregationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ScopeResolutionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean InstanceScopeProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean InstanceTreeProof.lean 2>&1 | tee -a proof-audit.log
@@ -325,6 +326,10 @@ jobs:
               "build_registry_none_iff",
               "decode_encode_optional",
               "encode_decode_optional",
+              "classify_rules_nil",
+              "classify_rules_not_ready_of_mem",
+              "classify_rules_not_ready_origin",
+              "classify_rules_unknown_of_no_not_ready",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-D (plus 3-D/3-E/3-F/3-G, 4-B/4-C, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F, 7-C/7-D/7-E)
+# Formal Placement proof experiment — Phase 0 through Phase 8-D (plus 3-D/3-E/3-F/3-G, 4-B/4-C/4-D, 5-B/5-C, 6-B/6-C/6-D/6-E/6-F, 7-C/7-D/7-E)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -345,6 +345,24 @@ Phase 4-C adds `ReadinessClassificationProof.lean`:
 This is an abstract readiness classification over the condition model. It does
 not prove the actual Descriptor rule readiness walk, complete message
 readiness, Decode/Encode evaluator equivalence or Go source refinement.
+
+## Phase 4-D — rule-list readiness aggregation
+
+Phase 4-D adds `ReadinessAggregationProof.lean`:
+
+- `PresenceRule` carries relation/expression/presence; `ruleReadiness` is the
+  per-rule classification; `classifyRules` aggregates with precedence
+  `notReady > unknown > ready`.
+- `classify_rules_nil` covers the empty rule list.
+- `classify_rules_not_ready_of_mem` proves a notReady rule makes the aggregate
+  notReady; `classify_rules_not_ready_origin` proves a notReady aggregate has a
+  notReady member.
+- `classify_rules_unknown_of_no_not_ready` proves an unknown rule (with no
+  notReady member) makes the aggregate unknown.
+
+This is abstract rule-list readiness aggregation. It does not prove the actual
+Descriptor rule readiness walk, complete message readiness, Decode/Encode
+evaluator equivalence or Go source refinement.
 
 ## Phase 5-A — lexical scope resolution and ambiguity (F05)
 
@@ -718,6 +736,9 @@ Runtime error-code paths or Go source refinement.
 - Phase 4-C classifies abstract presence outcomes into ready/notReady/unknown;
   the actual Descriptor readiness walk and complete message readiness remain
   outside the model.
+- Phase 4-D aggregates abstract per-rule readiness with precedence
+  notReady > unknown > ready; the actual Descriptor readiness walk and
+  complete message readiness remain outside the model.
 - Phase 5-A models lexical scope lookup, nearest-hit resolution, outer
   fallback and same-scope ambiguity, but not dynamic ProtoBuf instance
   identity, the real descriptor reference evaluator, sibling discovery,
@@ -783,7 +804,7 @@ Runtime error-code paths or Go source refinement.
 From this directory run:
 
 ```sh
-lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
+lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthCountProof LengthExactProof PlacementValidationProof PlacementCompositionProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessAggregationProof ScopeResolutionProof InstanceScopeProof InstanceTreeProof MessageDispatchProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthMeasureProof.lean
@@ -793,6 +814,7 @@ lake env lean LengthExactProof.lean
 lake env lean ConditionPresenceProof.lean
 lake env lean BranchSelectionProof.lean
 lake env lean ReadinessClassificationProof.lean
+lake env lean ReadinessAggregationProof.lean
 lake env lean ScopeResolutionProof.lean
 lake env lean InstanceScopeProof.lean
 lake env lean InstanceTreeProof.lean
@@ -817,7 +839,7 @@ lake env lean RegistryConstructionProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-D + 3-D/3-E/3-F/3-G/4-B/4-C/5-B/5-C/6-B/6-C/6-D/6-E/6-F/7-C/7-D/7-E) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-D + 3-D/3-E/3-F/3-G/4-B/4-C/4-D/5-B/5-C/6-B/6-C/6-D/6-E/6-F/7-C/7-D/7-E) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -838,15 +860,15 @@ lake env lean RegistryConstructionProof.lean
    traversal resource behavior, exact length/count remainder equivalence, and
    an arbitrary-length one-octet field-list round trip, and an executable
    registry constructor accept/reject contract, and optional one-octet field
-   presence round trip.
+   presence round trip, and rule-list readiness aggregation.
 2. Complete F02: connect runtime `LENGTH_WIDTH` field lookup and
    discriminator/direction extraction, actual Runtime length derivation/count
    parser, conditional/overlapping boundaries, overflow and Go source
    refinement.
 3. Connect F04/F05 to the actual descriptor condition/branch evaluator,
-   actual Descriptor readiness walk, dynamic ProtoBuf graph construction,
-   concrete repeated/nested traversal semantics and Decode/Encode evaluator
-   equivalence.
+   actual Descriptor rule-list readiness walk, dynamic ProtoBuf graph
+   construction, concrete repeated/nested traversal semantics and Decode/Encode
+   evaluator equivalence.
 4. Complete F06: actual descriptor registry construction and full
    descriptor-to-execution-path coverage (selector-offset agreement, bounded
    header-selector extraction, registry well-formedness, a sound/complete
