@@ -38,4 +38,58 @@ theorem go_stream_write_other (bs : List (BitVec 8)) (i j : Nat) (v : Bool)
 #print axioms go_stream_write_same
 #print axioms go_stream_write_other
 
+
+/-- MSB-first sequence of writes over consecutive stream positions. -/
+def goStreamWriteLoop (bs : List (BitVec 8)) (start : Nat) (values : List Bool) :
+    List (BitVec 8) :=
+  match values with
+  | [] => bs
+  | v :: rest => goStreamWriteLoop (goStreamWrite bs start v) (start + 1) rest
+
+theorem go_stream_loop_length (bs : List (BitVec 8)) (start : Nat)
+    (values : List Bool) :
+    (goStreamWriteLoop bs start values).length = bs.length := by
+  induction values generalizing bs start with
+  | nil => rfl
+  | cons v rest ih =>
+    simp only [goStreamWriteLoop]
+    rw [ih, go_stream_write_length]
+
+theorem go_stream_loop_outside (bs : List (BitVec 8)) (start j : Nat)
+    (values : List Bool) (hfit : start + values.length ≤ bs.length * 8)
+    (hout : j < start ∨ start + values.length ≤ j) :
+    goStreamRead (goStreamWriteLoop bs start values) j = goStreamRead bs j := by
+  induction values generalizing bs start with
+  | nil => rfl
+  | cons v rest ih =>
+    simp only [List.length_cons] at hfit hout
+    simp only [goStreamWriteLoop]
+    rw [ih (goStreamWrite bs start v) (start + 1)
+      (by rw [go_stream_write_length]; omega) (by omega)]
+    exact go_stream_write_other bs start j v (by omega) (by omega)
+
+def goStreamReadLoop (bs : List (BitVec 8)) (start : Nat) (width : Nat) : List Bool :=
+  match width with
+  | 0 => []
+  | n + 1 => goStreamRead bs start :: goStreamReadLoop bs (start + 1) n
+
+theorem go_stream_loop_roundtrip (bs : List (BitVec 8)) (start : Nat)
+    (values : List Bool) (hfit : start + values.length ≤ bs.length * 8) :
+    goStreamReadLoop (goStreamWriteLoop bs start values) start values.length = values := by
+  induction values generalizing bs start with
+  | nil => rfl
+  | cons v rest ih =>
+    simp only [List.length_cons] at hfit
+    simp only [List.length_cons, goStreamWriteLoop, goStreamReadLoop]
+    have hnext : start + 1 + rest.length ≤ (goStreamWrite bs start v).length * 8 := by
+      rw [go_stream_write_length]
+      omega
+    rw [go_stream_loop_outside (goStreamWrite bs start v) (start + 1) start rest hnext (Or.inl (by omega))]
+    rw [go_stream_write_same bs start v (by omega)]
+    rw [ih (goStreamWrite bs start v) (start + 1) hnext]
+
+#print axioms go_stream_loop_length
+#print axioms go_stream_loop_outside
+#print axioms go_stream_loop_roundtrip
+
 end PlacementProof
