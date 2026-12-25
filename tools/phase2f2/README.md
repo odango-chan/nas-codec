@@ -7,9 +7,9 @@ separately supplied descriptors:
 
 | Group | Code | Descriptor |
 | --- | --- | --- |
-| A | baseline (`d1a7528...`) | old `0dc3c79c...` |
-| B | baseline (`d1a7528...`) | new `520273ad...` |
-| C | Phase 2-F.2 head | new `520273ad...` |
+| A | baseline (`d1a7528...`) | old descriptor (ca-schemas source commit below) |
+| B | baseline (`d1a7528...`) | new descriptor (ca-schemas source commit below) |
+| C | Phase 2-F.2 head | new descriptor (ca-schemas source commit below) |
 
 The optional `--include-new-code-old-descriptor` adds group D. The baseline-only
 driver uses the historical `LoadOptions` call shape needed by the old code; the
