@@ -293,6 +293,68 @@ theorem decode_at_offset_ignores_higher_field_after_gap
   simpa [decodeAtOffset, encodeAtOffset, hfactor,
     Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm] using hbase
 
+/--
+A bounded aggregate of lower bits and an aligned aggregate of higher bits
+may coexist: neither changes the selected field after division and modulus.
+The lower aggregate is represented by its exact numeric bound; the higher
+aggregate is represented as a multiple of the selected field's modulus.
+-/
+theorem decode_at_offset_ignores_bounded_lower_and_width_multiple
+    (offset width value lowerWire multiple : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : lowerWire < 2 ^ offset) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value + lowerWire +
+        encodeAtOffset offset (multiple * 2 ^ width)) = value := by
+  unfold decodeAtOffset encodeAtOffset
+  let scale := 2 ^ offset
+  let modulus := 2 ^ width
+  have hscale : 0 < scale := Nat.pow_pos (by decide : 0 < 2)
+  have hdiv :
+      (value * scale + lowerWire + (multiple * modulus) * scale) /
+        scale = value + multiple * modulus := by
+    apply Nat.div_eq_of_lt_le
+    · rw [Nat.add_mul]
+      omega
+    · rw [Nat.add_mul, Nat.one_mul]
+      omega
+  rw [show (value * scale + lowerWire + (multiple * modulus) * scale) /
+      scale = value + multiple * modulus by simpa [scale, modulus] using hdiv]
+  rw [Nat.add_mod]
+  have hmultiple : modulus ∣ multiple * modulus := by
+    exact ⟨multiple, by rw [Nat.mul_comm]⟩
+  have hmod : multiple * modulus % modulus = 0 :=
+    Nat.mod_eq_zero_of_dvd hmultiple
+  simp [scale, modulus, hmod, Nat.mod_eq_of_lt hvalue]
+
+/--
+Two-sided compositional extraction: any lower contribution that fits below
+the selected offset, together with any disjoint higher field (including a
+gap), leaves the selected field unchanged.
+-/
+theorem decode_at_offset_ignores_bounded_lower_and_higher_field
+    (offset width value lowerWire higherOffset higherValue : Nat)
+    (hvalue : value < 2 ^ width)
+    (hlower : lowerWire < 2 ^ offset)
+    (hdisjoint : offset + width <= higherOffset) :
+    decodeAtOffset offset width
+      (encodeAtOffset offset value + lowerWire +
+        encodeAtOffset higherOffset higherValue) = value := by
+  let delta := higherOffset - (offset + width)
+  have hsplit : offset + width + delta = higherOffset := by
+    dsimp [delta]
+    omega
+  have hfactor :
+      higherValue * 2 ^ higherOffset =
+        2 ^ offset * ((higherValue * 2 ^ delta) * 2 ^ width) := by
+    rw [← hsplit, Nat.pow_add, Nat.pow_add]
+    ac_rfl
+  have hbase :=
+    decode_at_offset_ignores_bounded_lower_and_width_multiple
+      offset width value lowerWire (higherValue * 2 ^ delta) hvalue hlower
+  simpa [decodeAtOffset, encodeAtOffset, hfactor,
+    Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm] using hbase
+
 #print axioms segment_has_unique_owner
 #print axioms decode_encode_field
 #print axioms decode_encode_at_offset
@@ -300,6 +362,8 @@ theorem decode_at_offset_ignores_higher_field_after_gap
 #print axioms decode_at_offset_ignores_width_multiple
 #print axioms decode_at_offset_ignores_higher_field
 #print axioms decode_at_offset_ignores_higher_field_after_gap
+#print axioms decode_at_offset_ignores_bounded_lower_and_width_multiple
+#print axioms decode_at_offset_ignores_bounded_lower_and_higher_field
 #print axioms checked_field_encode_accepts_valid
 #print axioms checked_field_encode_rejects_invalid
 #print axioms checked_field_round_trip
