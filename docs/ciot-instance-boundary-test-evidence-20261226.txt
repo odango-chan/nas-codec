@@ -1,0 +1,14 @@
+﻿=== RUN   TestCandidateDescriptorCiotBoundaryEvidence
+=== RUN   TestCandidateDescriptorCiotBoundaryEvidence/CP_payload_length_1_(value_2)
+=== RUN   TestCandidateDescriptorCiotBoundaryEvidence/CP_payload_length_254_(value_255)
+=== RUN   TestCandidateDescriptorCiotBoundaryEvidence/SMS_payload_length_254_(value_255)
+=== RUN   TestCandidateDescriptorCiotBoundaryEvidence/location_additional_253_+_payload_0_(value_255)
+=== RUN   TestCandidateDescriptorCiotBoundaryEvidence/location_additional_0_+_payload_253_(value_255)
+--- PASS: TestCandidateDescriptorCiotBoundaryEvidence (0.07s)
+    --- PASS: TestCandidateDescriptorCiotBoundaryEvidence/CP_payload_length_1_(value_2) (0.00s)
+    --- PASS: TestCandidateDescriptorCiotBoundaryEvidence/CP_payload_length_254_(value_255) (0.00s)
+    --- PASS: TestCandidateDescriptorCiotBoundaryEvidence/SMS_payload_length_254_(value_255) (0.00s)
+    --- PASS: TestCandidateDescriptorCiotBoundaryEvidence/location_additional_253_+_payload_0_(value_255) (0.00s)
+    --- PASS: TestCandidateDescriptorCiotBoundaryEvidence/location_additional_0_+_payload_253_(value_255) (0.00s)
+PASS
+ok  	github.com/odango-chan/nas-codec	0.577s
