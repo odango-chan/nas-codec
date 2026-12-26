@@ -19,6 +19,20 @@ The test is in the Go workflow's required candidate-descriptor test list.
 Captured output:
 [ciot-instance-layout-state-test-evidence-20261226.txt](ciot-instance-layout-state-test-evidence-20261226.txt).
 
-Boundary: this observes production layout cursor consumption for fixed values.
-It does not prove a Lean state relation, generic layout semantics, termination
-or error mapping. Reserved DDX=3 remains nas-codec #127 / ca-schemas #57.
+`ciot_layout_encode_state_evidence_test.go` —
+`TestCandidateDescriptorCiotEncodeLayoutStateEvidence` calls production
+`encodeLayout` directly on the same container rule and checks the emitted
+value bytes:
+
+- CP fields (DDX 1, PDU 2, payload `aa bb`) → `0a aa bb`;
+- SMS fields (spare 0, payload `cc dd`) → `20 cc dd`;
+- location fields (DDX 2, additional `11 22`, payload `33`) →
+  `50 02 11 22 33`.
+
+It is also in the required candidate-descriptor test list. Captured output:
+[ciot-instance-encode-layout-state-test-evidence-20261226.txt](ciot-instance-encode-layout-state-test-evidence-20261226.txt).
+
+Boundary: this observes production layout decode cursor consumption and encode
+value bytes for fixed values. It does not prove a Lean state relation, generic
+layout semantics, termination or error mapping. Reserved DDX=3 remains
+nas-codec #127 / ca-schemas #57.

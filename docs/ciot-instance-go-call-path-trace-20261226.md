@@ -72,6 +72,8 @@ has produced the value bytes.
   paths.
 - `TestCandidateDescriptorCiotLayoutStateEvidence`: direct production
   `decodeLayout` cursor consumption for CP/SMS/location values.
+- `TestCandidateDescriptorCiotEncodeLayoutStateEvidence`: direct production
+  `encodeLayout` value bytes for CP/SMS/location fields.
 - `TestCIoTSharedDiscriminator`: four production vectors including the currently
   unresolved reserved DDX=3 vector.
 

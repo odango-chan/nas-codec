@@ -201,6 +201,7 @@ jobs:
             TestCandidateDescriptorCiotBoundaryEvidence
             TestCandidateDescriptorCiotFirstOctetEvidence
             TestCandidateDescriptorCiotLayoutStateEvidence
+            TestCandidateDescriptorCiotEncodeLayoutStateEvidence
             TestPhase2F2ExplicitPresenceDescriptor
             TestPhase2F2OptionalScalarPresenceStates
             TestPhase2F2FiveGsMobileIdentityZeroWire

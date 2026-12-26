@@ -67,6 +67,8 @@ Snapshot counts at this HEAD: 85 proof modules, 345 theorem declarations,
   (256 values; reserved DDX=3 excluded).
 - `TestCandidateDescriptorCiotLayoutStateEvidence`: direct production
   `decodeLayout` cursor consumption for CP/SMS/location values.
+- `TestCandidateDescriptorCiotEncodeLayoutStateEvidence`: direct production
+  `encodeLayout` value bytes for CP/SMS/location fields.
 
 All are in the Go workflow's required candidate-descriptor test list.
 
