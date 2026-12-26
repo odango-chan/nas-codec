@@ -1315,7 +1315,7 @@ These are model-level bundles, not a generic Codec theorem or Go refinement.
 
 `GenericCoreSemanticsProof.lean` starts the independent generic core:
 `CoreDesc` (a list of fixed-width and one- or two-octet length-prefixed fields,
-plus `bytes1Min` with a minimum-length bound),
+plus `bytes1Min` / `bytes2Min` with minimum-length bounds),
 `CoreDesc.WellFormed`, `decodeCore`, `encodeCore` and `LegalCoreValues`. It
 proves `decodeCore_encodeCore` and `encodeCore_decodeCore` for that core.
 This is not the full Schema language and is not connected to Go or to the
@@ -1555,7 +1555,7 @@ branch, or a failing core-body decode.
 - Ciot model/snapshot results now have combined Lean bundle theorems; they
   remain instance-level, not generic or Go-refinement proofs.
 - `GenericCoreSemanticsProof` defines a first independent generic core
-  (sequential fixed, one-/two-octet length-prefixed fields, and one-octet
+  (sequential fixed, one-/two-octet length-prefixed fields, and one-/two-octet
   minimum-length-bounded fields) with two
   round-trip theorems; it does not cover shared octets, conditionals, oneof, repeated
   fields, placement, delegated payload or Go refinement.
