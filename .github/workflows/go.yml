@@ -94,6 +94,19 @@ jobs:
             --output "$descriptor"
           echo "858133e3424b15f7c960ac5d61537eb7a8ef481bc780382d722b6cc6ed532cca  $descriptor" | sha256sum --check
           echo "NAS_MAIN_BASE_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
+      - name: Provision ca-schemas PR #52 head descriptor for condition-rule tests
+        run: |
+          set -euo pipefail
+          descriptor="$RUNNER_TEMP/nas_schema.pr52-head.descriptor.pb"
+          curl --fail --location --silent --show-error --retry 3 --max-time 90 \
+            https://raw.githubusercontent.com/odango-chan/ca-schemas/be93b0e826e3b5a890b65d1e3ef0a8af444ba605/packages/ca/protocol/nas/v1/evidence/nas_schema.descriptor.pb \
+            --output "$descriptor"
+          actual="$(git hash-object "$descriptor")"
+          if [ "$actual" != "e9419ee18ca9aeefa151a0034a55e3d43ff957c7" ]; then
+            echo "::error::PR #52 head descriptor Git blob SHA mismatch: $actual"
+            exit 1
+          fi
+          echo "NAS_CODEC_CANDIDATE_DESCRIPTOR=$descriptor" >> "$GITHUB_ENV"
       - name: Verify QoS placement on ca-schemas PR 52 separately from R1
         run: |
           set -euo pipefail
@@ -174,6 +187,7 @@ jobs:
             TestPhase2D6UnsupportedSharedShapeFailsClosed
             TestPhase2D6ServiceLevelAaLengthPresence
             TestRegistrationRequestCapabilityScope
+            TestCandidateDescriptorRegistrationCapabilityEncodeScope
             TestRegistrationRequestSecurityCapabilitySpareLength
             TestRegistrationRequestSUCIMultipleActiveIdentityInstances
             TestCIoTSharedDiscriminator
@@ -205,9 +219,10 @@ jobs:
           cp "$NAS_CODEC_FULL_DESCRIPTOR" "$out/nas_schema.descriptor.pb"
           cp "$NAS_PLACEMENT_DESCRIPTOR" "$out/nas_schema.placement-pr52.descriptor.pb"
           cp "$NAS_MAIN_BASE_DESCRIPTOR" "$out/nas_schema.main-base.descriptor.pb"
+          cp "$NAS_CODEC_CANDIDATE_DESCRIPTOR" "$out/nas_schema.pr52-head.descriptor.pb"
           cp tools/r4/replay.py "$out/replay-r4.py"
           cd "$out"
-          sha256sum replay nas_schema.descriptor.pb nas_schema.main-base.descriptor.pb nas_schema.placement-pr52.descriptor.pb | tee SHA256SUMS
+          sha256sum replay nas_schema.descriptor.pb nas_schema.main-base.descriptor.pb nas_schema.pr52-head.descriptor.pb nas_schema.placement-pr52.descriptor.pb | tee SHA256SUMS
       - name: Save replay driver and formal NAS descriptors
         uses: actions/upload-artifact@v4
         with:
