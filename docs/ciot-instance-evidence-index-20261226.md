@@ -55,10 +55,11 @@ actually called by those roots.
   `decodeCore_encodeCore`, `encodeCore_decodeCore` plus helper theorems.
 - `GenericVariantSemanticsProof.lean`: simple whole-tag-octet `VariantDesc` over
   `CoreDesc` bodies with `findVariantBranch`, `decodeVariant`, `encodeVariant`
-  and two round-trip theorems.
+  and five theorems including WF tag-distinctness → branch lookup and
+  `decodeVariant_encodeVariant_of_wellFormed`.
 
-Snapshot counts at this HEAD: 87 proof modules, 352 theorem declarations,
-337 axiom-audit records.
+Snapshot counts at this HEAD: 87 proof modules, 355 theorem declarations,
+340 axiom-audit records.
 
 ### T0 executable evidence
 
