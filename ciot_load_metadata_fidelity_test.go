@@ -41,6 +41,12 @@ func TestCandidateDescriptorCiotLoadMetadataFidelity(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s is not a message descriptor", message)
 		}
+		if _, cached := schema.fieldsByMessage[md.FullName()]; !cached {
+			t.Fatalf("Load did not build the field plan for %s", message)
+		}
+		if _, cached := schema.fieldByName[md.FullName()]; !cached {
+			t.Fatalf("Load did not build the field-name index for %s", message)
+		}
 		f, ok := schema.fieldByNameOf(md, protoreflect.Name(name))
 		if !ok {
 			t.Fatalf("loaded field %s.%s is missing", message, name)
