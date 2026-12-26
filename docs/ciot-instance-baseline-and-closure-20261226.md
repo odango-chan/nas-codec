@@ -142,7 +142,14 @@ Each arrow is marked as proved / test-supported / assumption / missing.
 | Location branch DDX, spare bits, additional-information length, additional info, payload → `CiotLocationServicesMessage` (`nas_5gmm_ies.proto:3836-3901`) and `R-5GMM-CIOT-LOCATION-SERVICES-LAYOUT`, length rule `R-5GMM-CIOT-ADDITIONAL-INFORMATION-LENGTH` | Loaded rules present; **T0 missing** | `CiotMessage.locationServices`, `LegalCiot`, `decodeCiot` length split | `decode_encode_ciot`, `encode_decode_ciot` | same production layout path; **T5 missing** | `7e004f016f044001a1b2` PASS; Lean eval returns location [161] + [178] | partial |
 | Outer value length 2–255 and IE occurrence → `nas_5gmm.proto:7628` field `ciot_small_data_container` | Loaded occurrence metadata: format 5, category 4, presence 2, IEI 111, IEI width 8, length indicator 1, value min 2, max 255, encoding order 7; **T0 missing** | Ciot model value bounds; outer IE framing not modeled in Ciot Lean functions | no outer-IE theorem yet | `Schema.Decode` / `encodeIEOccurrence` (`encode.go:100`) path; **T5 missing** | four vectors through production path | partial / missing |
 | DDX direction: protocol says DDX only used UE→network | Schema field / metadata; **T0 missing** | Lean `CiotMessage` has no direction field or direction theorem | none | production direction policy not modeled | no direction-specific vector | assumption / missing |
-| Error behavior: truncation, illegal length, illegal discriminator, unsupported operation | Schema/rules; **T0 missing** | `decodeCiot_none_iff` covers model-level failure for this value; no error classes | no `Ciot` failure-type theorem; no Go error mapping | Go `ErrorCode` paths not connected | existing test only positive vectors; negative tests missing | partial / missing |
+| Error behavior: truncation, illegal length, illegal discriminator, unsupported operation | Schema/rules; **T0 missing** | `decodeCiot_none_iff` covers model-level failure for this value; no error classes | no `Ciot` failure-type theorem; no Go error mapping | Go `ErrorCode` paths traced in T5 trace; not connected to Lean | `TestCandidateDescriptorCiotNegativeEvidence` (6 decode negatives + zero-length location) and `TestCandidateDescriptorCiotEncodeNegativeEvidence` (3 encode negatives) pass; DDX=3 excluded | partial; tests added, no error-class theorem/T5 |
+
+The field-level Encode/Decode test, the six decode negatives, the three encode
+negatives and the T5 source trace are now recorded in
+[ciot-instance-field-level-evidence-20261226.md](ciot-instance-field-level-evidence-20261226.md),
+[ciot-instance-negative-evidence-20261226.md](ciot-instance-negative-evidence-20261226.md)
+and
+[ciot-instance-go-call-path-trace-20261226.md](ciot-instance-go-call-path-trace-20261226.md).
 
 ## 6. Next steps, in dependency order
 
