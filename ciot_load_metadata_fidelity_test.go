@@ -98,8 +98,8 @@ func TestCandidateDescriptorCiotLoadMetadataFidelity(t *testing.T) {
 		t.Fatalf("loaded data-type condition has %v; want three bindings", condition)
 	}
 	wantVariants := map[string]string{
-		"control_plane_user_data": "CIOT_DATA_CONTAINER_DATA_TYPE_CONTROL_PLANE_USER_DATA",
-		"sms_data":                "CIOT_DATA_CONTAINER_DATA_TYPE_SMS",
+		"control_plane_user_data":   "CIOT_DATA_CONTAINER_DATA_TYPE_CONTROL_PLANE_USER_DATA",
+		"sms_data":                  "CIOT_DATA_CONTAINER_DATA_TYPE_SMS",
 		"location_services_message": "CIOT_DATA_CONTAINER_DATA_TYPE_LOCATION_SERVICES_MESSAGE_CONTAINER",
 	}
 	for _, binding := range condition.Condition.Bindings {
