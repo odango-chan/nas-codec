@@ -1321,6 +1321,13 @@ proves `decodeCore_encodeCore` and `encodeCore_decodeCore` for that core.
 This is not the full Schema language and is not connected to Go or to the
 Ciot instance yet.
 
+`GenericVariantSemanticsProof.lean` adds a simple generic tagged variant:
+`VariantBranch` / `VariantDesc` (first wire octet is the tag, then a selected
+`CoreDesc` body), `VariantDesc.WellFormed`, `decodeVariant` and `encodeVariant`.
+It proves `decodeVariant_encodeVariant` (for a branch found by tag and legal
+body values) and `encodeVariant_decodeVariant` (for accepted wires). It is not
+the full oneof/condition/shared-octet Schema semantics.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1538,6 +1545,9 @@ Ciot instance yet.
   minimum-length-bounded fields) with two
   round-trip theorems; it does not cover shared octets, conditionals, oneof, repeated
   fields, placement, delegated payload or Go refinement.
+- `GenericVariantSemanticsProof` adds a simple tag-octet variant over core
+  bodies; it is not a shared-discriminator-octet, condition, repeated or
+  nested-scope oneof proof.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1629,6 +1639,7 @@ lake env lean CiotFirstOctetProof.lean
 lake env lean CiotOccurrenceSnapshotProof.lean
 lake env lean CiotInstanceSummaryProof.lean
 lake env lean GenericCoreSemanticsProof.lean
+lake env lean GenericVariantSemanticsProof.lean
 ```
 
 ## Next proof obligations
