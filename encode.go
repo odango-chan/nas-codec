@@ -1344,9 +1344,9 @@ func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 			Message: "container-end repeated list cannot precede another layout block without an explicit length boundary"}
 	}
 	if s.layoutRuleMayConsumeRemaining(layoutRule, map[string]bool{}) {
-		// For a length-bounded terminal list, a fallback that was never
+		// For a terminal container-end list, a fallback that was never
 		// selected cannot consume the following elements.
-		fixedChoices := terminal && bounded && step.Termination == layoutTerminationContainerEnd &&
+		fixedChoices := terminal && step.Termination == layoutTerminationContainerEnd &&
 			list.Len() > 1 && s.fixedDiscriminatedList(layoutRule, list)
 		if !terminal || (list.Len() > 1 && !fixedChoices) || step.Termination == layoutTerminationNextMarker {
 			return &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,

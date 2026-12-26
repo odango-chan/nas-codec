@@ -144,6 +144,40 @@ func TestPlacementAcceptRealRows(t *testing.T) {
 		if string(m.Descriptor().Name()) != ref.Name {
 			t.Fatal(i)
 		}
+		if i == 239 {
+			copyMsg := proto.Clone(dec.Message)
+			field := func(m protoreflect.Message, key protoreflect.Name) protoreflect.Value {
+				return m.Get(m.Descriptor().Fields().ByName(key))
+			}
+			rules := field(field(copyMsg.ProtoReflect(), "authorized_qos_rules").Message(), "qos_rules").List()
+			filters := field(field(rules.Get(1).Message(), "packet_filters").Message(), "packet_filters").List()
+			components := field(filters.Get(0).Message(), "components").List()
+			if components.Len() != 2 {
+				t.Fatal("expected two components")
+			}
+			for j, key := range []protoreflect.Name{"ipv4_remote_address", "ipv4_local_address"} {
+				item := components.Get(j).Message()
+				if !item.Has(item.Descriptor().Fields().ByName(key)) {
+					t.Fatalf("wrong component %d", j)
+				}
+			}
+			for j := 0; j < 2; j++ {
+				item := components.Get(j).Message()
+				orig := proto.Clone(item.Interface())
+				fallback := item.Mutable(item.Descriptor().Fields().ByName("unknown")).Message()
+				fallback.Set(fallback.Descriptor().Fields().ByName("type_identifier"), protoreflect.ValueOfUint32(254))
+				fallback.Set(fallback.Descriptor().Fields().ByName("value"), protoreflect.ValueOfBytes(make([]byte, 8)))
+				_, bad := candidate.Encode(copyMsg, EncodeOptions{})
+				var fault *Error
+				if !errors.As(bad, &fault) || fault.Code != ErrUnsupportedRule {
+					t.Errorf("unknown component %d must fail closed: %v", j, bad)
+				}
+				components.Set(j, protoreflect.ValueOfMessage(orig.ProtoReflect()))
+			}
+		}
+		if i == 239 {
+			t.Logf("ACCEPT fixed=%t", candidate.fixedDiscriminatedList(candidate.rules["R-PACKET-FILTER-COMPONENT-ELEMENT"], componentsProbe(m)))
+		}
 		if i == 323 {
 			// Upstream free5gc/nas ff5ea673 message/pdu_session_establishment_accept_test.go:558-613.
 			const expected = `{"extended_protocol_discriminator":46,"pdu_session_identity":5,"procedure_transaction_identity":1,"message_type":194,"selected_pdu_session_type":{"pdu_session_type_value":1},"selected_ssc_mode":{"ssc_mode_value":1},"authorized_qos_rules":{"qos_rules":[{"qos_rule_identifier":1,"length_of_qos_rule":6,"rule_operation_code":1,"dqr":true,"number_of_packet_filters":1,"packet_filters":{"packet_filters":[{"direction":3,"identifier":1,"length_of_packet_filter_contents":1,"components":[{"match_all":{}}]}]},"qos_rule_precedence":255,"segregation":false,"qos_flow_identifier":9}]},"session_ambr":{"unit_for_session_ambr_for_downlink":6,"session_ambr_for_downlink":100,"unit_for_session_ambr_for_uplink":6,"session_ambr_for_uplink":200},"pdu_address":{"pdu_session_type_value":1,"pdu_address_ipv4":{"ipv4_address":"CjwAAQ=="}},"s_nssai":{"sst":1,"sd":66051},"authorized_qos_flow_descriptions":{"qos_flow_descriptions":[{"qos_flow_identifier":9,"operation_code":1,"e_bit":true,"number_of_parameters":1,"parameters":[{"identifier":1,"length":1,"five_qi":{"value":9}}]}]},"dnn":{"value":"CGludGVybmV0"}}`
@@ -187,4 +221,48 @@ func TestPlacementAcceptRealRows(t *testing.T) {
 	if good != 4 || missing != 5 {
 		t.Error("unexpected coverage")
 	}
+
+	// Keep all 408 original rows in the differential, including negative fixtures.
+	type outcome struct{ stage, detail string }
+	replay := func(s *Schema, b []byte) outcome {
+		d, e := s.Decode(bytes.Clone(b), DecodeOptions{})
+		if e != nil {
+			return outcome{"decode", e.Error()}
+		}
+		out, e := s.Encode(d.Message, EncodeOptions{})
+		if e != nil {
+			return outcome{"encode", e.Error()}
+		}
+		if bytes.Equal(out, b) {
+			return outcome{"match", ""}
+		}
+		return outcome{"diff", hex.EncodeToString(out)}
+	}
+	before, after := map[string]int{}, map[string]int{}
+	var changed []int
+	for i, r := range rows[1:] {
+		wire, e := hex.DecodeString(r[8])
+		if e != nil {
+			t.Fatal(e)
+		}
+		a, b := replay(base, wire), replay(candidate, wire)
+		before[a.stage]++
+		after[b.stage]++
+		if a != b {
+			changed = append(changed, i+1)
+		}
+	}
+	t.Logf("QFD_DIFF before=%v after=%v changed=%v", before, after, changed)
+	if !slices.Equal(changed, []int{239, 310, 322, 323}) {
+		t.Error("unexpected impact outside QFD rows")
+	}
+}
+
+func componentsProbe(m protoreflect.Message) protoreflect.List {
+	field := func(m protoreflect.Message, key protoreflect.Name) protoreflect.Value {
+		return m.Get(m.Descriptor().Fields().ByName(key))
+	}
+	rules := field(field(m, "authorized_qos_rules").Message(), "qos_rules").List()
+	filters := field(field(rules.Get(1).Message(), "packet_filters").Message(), "packet_filters").List()
+	return field(filters.Get(0).Message(), "components").List()
 }
