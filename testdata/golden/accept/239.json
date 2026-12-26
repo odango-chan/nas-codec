@@ -1,0 +1,114 @@
+{
+  "extended_protocol_discriminator": 46,
+  "pdu_session_identity": 5,
+  "procedure_transaction_identity": 9,
+  "message_type": 194,
+  "selected_pdu_session_type": {
+    "pdu_session_type_value": 1
+  },
+  "selected_ssc_mode": {
+    "ssc_mode_value": 3
+  },
+  "authorized_qos_rules": {
+    "qos_rules": [
+      {
+        "qos_rule_identifier": 1,
+        "length_of_qos_rule": 6,
+        "rule_operation_code": 1,
+        "dqr": true,
+        "number_of_packet_filters": 1,
+        "packet_filters": {
+          "packet_filters": [
+            {
+              "direction": 3,
+              "identifier": 15,
+              "length_of_packet_filter_contents": 1,
+              "components": [
+                {
+                  "match_all": {}
+                }
+              ]
+            }
+          ]
+        },
+        "qos_rule_precedence": 255,
+        "segregation": false,
+        "qos_flow_identifier": 1
+      },
+      {
+        "qos_rule_identifier": 2,
+        "length_of_qos_rule": 23,
+        "rule_operation_code": 1,
+        "dqr": false,
+        "number_of_packet_filters": 1,
+        "packet_filters": {
+          "packet_filters": [
+            {
+              "direction": 3,
+              "identifier": 0,
+              "length_of_packet_filter_contents": 18,
+              "components": [
+                {
+                  "ipv4_remote_address": {
+                    "ipv4_address": "AAAAAA==",
+                    "ipv4_address_mask": "AAAAAA=="
+                  }
+                },
+                {
+                  "ipv4_local_address": {
+                    "ipv4_address": "AAAAAA==",
+                    "ipv4_address_mask": "AAAAAA=="
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "qos_rule_precedence": 127,
+        "segregation": false,
+        "qos_flow_identifier": 1
+      }
+    ]
+  },
+  "session_ambr": {
+    "unit_for_session_ambr_for_downlink": 4,
+    "session_ambr_for_downlink": 62500,
+    "unit_for_session_ambr_for_uplink": 4,
+    "session_ambr_for_uplink": 62500
+  },
+  "pdu_address": {
+    "pdu_session_type_value": 1,
+    "pdu_address_ipv4": {
+      "ipv4_address": "CgkJ5g=="
+    }
+  },
+  "s_nssai": {
+    "sst": 1,
+    "sd": 0
+  },
+  "authorized_qos_flow_descriptions": {
+    "qos_flow_descriptions": [
+      {
+        "qos_flow_identifier": 1,
+        "operation_code": 1,
+        "e_bit": true,
+        "number_of_parameters": 1,
+        "parameters": [
+          {
+            "identifier": 1,
+            "length": 1,
+            "five_qi": {
+              "value": 9
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "dnn": {
+    "value": "BWNtbmV0"
+  },
+  "five_gsm_cause": {
+    "cause": 50
+  }
+}

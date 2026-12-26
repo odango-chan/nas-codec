@@ -1344,7 +1344,11 @@ func (s *Schema) encodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 			Message: "container-end repeated list cannot precede another layout block without an explicit length boundary"}
 	}
 	if s.layoutRuleMayConsumeRemaining(layoutRule, map[string]bool{}) {
-		if !terminal || list.Len() > 1 || step.Termination == layoutTerminationNextMarker {
+		// For a terminal container-end list, a fallback that was never
+		// selected cannot consume the following elements.
+		fixedChoices := terminal && step.Termination == layoutTerminationContainerEnd &&
+			list.Len() > 1 && s.fixedDiscriminatedList(layoutRule, list)
+		if !terminal || (list.Len() > 1 && !fixedChoices) || step.Termination == layoutTerminationNextMarker {
 			return &Error{Code: ErrUnsupportedRule, Offset: -1, MessageTy: string(md.FullName()), Field: step.Field,
 				Message: "repeated element layout may consume the remaining octets and cannot be delimited for this list"}
 		}
@@ -1411,4 +1415,46 @@ func (s *Schema) writeFixedRegions(md protoreflect.MessageDescriptor, value []by
 		writeBits(value, int(region.BitOctet), int(region.BitMSB), int(region.BitWidth), region.Value)
 	}
 	return nil
+}
+
+// fixedDiscriminatedList accepts only a type octet followed by a selected
+// fixed-size message. Other shapes retain the conservative boundary check.
+func (s *Schema) fixedDiscriminatedList(rule *Rule, list protoreflect.List) bool {
+	if rule == nil || rule.ElementLayout == nil || list.Len() == 0 {
+		return false
+	}
+	steps := rule.ElementLayout.Steps
+	if len(steps) != 3 || steps[0].Kind != layoutStepDiscriminator || steps[0].Octets != 1 ||
+		steps[1].Kind != layoutStepOneofVariant || steps[1].SharesDiscriminatorOctet ||
+		steps[0].Field != steps[1].Field || steps[2].Kind != layoutStepEnd {
+		return false
+	}
+	md := list.Get(0).Message().Descriptor()
+	group := md.Oneofs().ByName(protoreflect.Name(steps[1].Field))
+	if group == nil {
+		return false
+	}
+	for i := 0; i < list.Len(); i++ {
+		msg := list.Get(i).Message()
+		if !msg.IsValid() || msg.Descriptor() != md {
+			return false
+		}
+		selected := msg.WhichOneof(group)
+		if selected == nil || selected.Kind() != protoreflect.MessageKind {
+			return false
+		}
+		field, ok := s.fieldByNameOf(md, selected.Name())
+		if !ok || field.Meta.Discriminator == nil || field.Meta.DelegationRuleID != "" ||
+			field.Meta.DiscriminatorSourceKind != discriminatorSourceWireTypeOctet || *field.Meta.Discriminator > 255 {
+			return false
+		}
+		sub, err := s.oneofMemberLayoutRule(steps[1], field)
+		if err != nil || sub != nil {
+			return false
+		}
+		if _, fixed := s.fixedMessageValueOctets(selected.Message()); !fixed {
+			return false
+		}
+	}
+	return true
 }
