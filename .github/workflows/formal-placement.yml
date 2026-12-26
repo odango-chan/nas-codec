@@ -1,0 +1,107 @@
+name: Formal Placement Proofs
+
+on:
+  pull_request:
+    paths:
+      - "formal/lean/**"
+      - ".github/workflows/formal-placement.yml"
+  push:
+    paths:
+      - "formal/lean/**"
+      - ".github/workflows/formal-placement.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lean-proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean toolchain
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean
+          use-mathlib-cache: false
+      - name: Build and kernel-check proofs
+        working-directory: formal/lean
+        run: |
+          set -euo pipefail
+          lake build PlacementProof SharedBufferProof CodecModel
+          lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
+          lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CodecModel.lean 2>&1 | tee model-audit.log
+          if grep -q 'sorryAx' model-audit.log; then
+            echo "Forbidden sorryAx dependency detected in CodecModel"
+            exit 1
+          fi
+          if grep -q 'sorryAx' proof-audit.log; then
+            echo "Forbidden sorryAx dependency detected"
+            exit 1
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+
+          lines = Path("proof-audit.log").read_text().splitlines()
+          required = [
+              "segment_has_unique_owner",
+              "packed_fields_fit_limit",
+              "fields_above_are_boundary_multiple",
+              "decode_field_from_packed_sides",
+              "selected_field_value_unique_of_equal_wire",
+              "packed_layout_values_unique",
+              "encode_octets_byte_bounds",
+              "encode_octets_length",
+              "decode_encode_octets",
+              "decode_encode_big_endian_octets",
+              "encode_decode_big_endian_octets",
+              "decode_encode_msb_field_octets",
+              "byte_array_msb_field_round_trip",
+              "descriptor_bit_offset_inside_octet",
+              "decode_encode_msb_field_at_offset",
+              "byte_array_msb_field_at_offset_round_trip",
+              "descriptor_coordinate_field_round_trip",
+              "encode_decode_octets",
+              "byte_array_multi_octet_round_trip",
+              "decode_encode_field",
+              "decode_encode_at_offset",
+              "decode_at_offset_ignores_lower_field",
+              "decode_at_offset_ignores_width_multiple",
+              "decode_at_offset_ignores_higher_field",
+              "decode_at_offset_ignores_higher_field_after_gap",
+              "decode_at_offset_ignores_bounded_lower_and_width_multiple",
+              "decode_at_offset_ignores_bounded_lower_and_higher_field",
+              "checked_field_encode_accepts_valid",
+              "checked_field_encode_rejects_invalid",
+              "checked_field_round_trip",
+              "segment_3_2_3_round_trip",
+              "segment_3_2_3_fits_octet",
+              "segment_3_2_3_injective",
+              "segment_3_2_3_decode_bounds",
+              "segment_3_2_3_decode_encode",
+              "byte_array_octet_round_trip",
+              "byte_array_rejects_empty",
+              "byte_array_composed_segment_round_trip",
+              "encode_placed_fields_split",
+              "byte_array_composed_field_round_trip",
+              "descriptor_lsb_offset_fits",
+          ]
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for theorem in required:
+              needle = "'PlacementProof." + theorem + "'"
+              matches = [line for line in lines if needle in line]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one axiom audit for {theorem}, got {len(matches)}")
+              line = matches[0]
+              if "does not depend on any axioms" in line:
+                  dependencies = set()
+              elif "depends on axioms: [" in line and line.endswith("]"):
+                  raw = line.split("depends on axioms: [", 1)[1][:-1]
+                  dependencies = set(filter(None, raw.split(", ")))
+              else:
+                  raise SystemExit(f"Unrecognized axiom audit output for {theorem}: {line}")
+              unexpected = dependencies - allowed
+              if unexpected:
+                  raise SystemExit(f"Unexpected axiom dependency for {theorem}: {sorted(unexpected)}")
+          print("All required theorem audits present; only reviewed Lean core axioms used.")
+          PY
