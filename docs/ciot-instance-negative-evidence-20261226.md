@@ -27,10 +27,26 @@ additional-information `7e004f016f024000` decodes successfully (value `40 00`).
 Captured output:
 [ciot-instance-negative-test-evidence-20261226.txt](ciot-instance-negative-test-evidence-20261226.txt).
 
+## Encode negative cases
+
+`ciot_encode_negative_evidence_test.go` —
+`TestCandidateDescriptorCiotEncodeNegativeEvidence` constructs invalid Ciot
+fields on the fixed ControlPlaneServiceRequest and checks production Encode:
+
+| Invalid field input | Expected Runtime code |
+|---|---|
+| SMS spare bits 1 | `VALUE_RANGE` |
+| CP empty payload (Ciot value becomes 1 octet, below minimum 2) | `INVALID_LENGTH` |
+| location payload 254 octets (Ciot value becomes 256 octets, above maximum 255) | `INVALID_LENGTH` |
+
+The test is in the Go workflow's required candidate-descriptor test list.
+Captured output:
+[ciot-instance-encode-negative-test-evidence-20261226.txt](ciot-instance-encode-negative-test-evidence-20261226.txt).
+
 ## Boundary
 
 - Reserved DDX=3 (`7e004f016f031fffb2`) is **not** included here because its
   acceptance policy is still open in nas-codec #127 / ca-schemas #57.
-- These are Runtime decode failure-code checks only; they do not prove
-  Encode failure paths, generic error completeness or Go ↔ Lean refinement.
+- These are Runtime decode/encode failure-code checks; they do not prove
+  generic error completeness or Go ↔ Lean refinement.
 - T0 Load-fidelity and T5 Go implementation correspondence remain open.

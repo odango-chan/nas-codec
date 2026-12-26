@@ -197,6 +197,7 @@ jobs:
             TestCandidateDescriptorCiotLoadMetadataFidelity
             TestCandidateDescriptorCiotFieldLevelEvidence
             TestCandidateDescriptorCiotNegativeEvidence
+            TestCandidateDescriptorCiotEncodeNegativeEvidence
             TestPhase2F2ExplicitPresenceDescriptor
             TestPhase2F2OptionalScalarPresenceStates
             TestPhase2F2FiveGsMobileIdentityZeroWire
