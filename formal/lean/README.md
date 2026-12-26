@@ -1320,6 +1320,12 @@ plus `bytes1Min` with a minimum-length bound),
 proves `decodeCore_encodeCore` and `encodeCore_decodeCore` for that core.
 This is not the full Schema language and is not connected to Go or to the
 Ciot instance yet.
+The same module proves
+`encodeCoreStep_bytes1_eq_encodeBigEndianOctets`,
+`encodeCoreStep_bytes2_eq_encodeBigEndianOctets`,
+`readLengthAt_encodeBigEndianOctets_one` and
+`readLengthAt_encodeBigEndianOctets_two`, connecting the core length prefixes
+to the existing F02 `encodeBigEndianOctets` / `readLengthAt` primitives.
 
 `GenericVariantSemanticsProof.lean` adds a simple generic tagged variant:
 `VariantBranch` / `VariantDesc` (first wire octet is the tag, then a selected
