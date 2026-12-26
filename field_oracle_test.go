@@ -60,6 +60,11 @@ func TestPlacementCorpusOracle(t *testing.T) {
 		{348, 350, "PduSessionReleaseComplete", "2e01bfd4", `{"extended_protocol_discriminator":46,"pdu_session_identity":1,"procedure_transaction_identity":191,"message_type":212}`},
 		{372, 373, "RegistrationComplete", "7e0043", `{"extended_protocol_discriminator":126,"message_type":67}`},
 		{396, 397, "SecurityModeReject", "7e005f47", `{"extended_protocol_discriminator":126,"message_type":95,"five_gmm_cause":{"cause_value":71}}`},
+		{266, 267, "AuthenticationReject", "7e005878000401020304", `{"extended_protocol_discriminator":126,"message_type":88,"eap_message":{"value":"AQIDBA=="}}`},
+		{272, 273, "AuthenticationResponse", "7e00572d109b561f8c6172c3a88fa0c241c21ec13678000401020304", `{"extended_protocol_discriminator":126,"message_type":87,"authentication_response_parameter":{"value":"m1YfjGFyw6iPoMJBwh7BNg=="},"eap_message":{"value":"AQIDBA=="}}`},
+		{354, 356, "PduSessionReleaseRequest", "2e01bfd15924", `{"extended_protocol_discriminator":46,"message_type":209,"pdu_session_identity":1,"procedure_transaction_identity":191,"five_gsm_cause":{"cause":36}}`},
+		{374, 375, "RegistrationReject", "7e0044475f010616012c78000401020304", `{"extended_protocol_discriminator":126,"message_type":68,"five_gmm_cause":{"cause_value":71},"t3346_value":{"value":"Bg=="},"t3502_value":{"value":"LA=="},"eap_message":{"value":"AQIDBA=="}}`},
+		{403, 404, "ServiceReject", "7e004d47500202aa5f012c780004010203046b012c", `{"extended_protocol_discriminator":126,"message_type":77,"five_gmm_cause":{"cause_value":71},"pdu_session_status":{"psi_1":true,"psi_9":true,"psi_11":true,"psi_13":true,"psi_15":true},"t3346_value":{"value":"LA=="},"eap_message":{"value":"AQIDBA=="},"t3448_value":{"value":"LA=="}}`},
 	}
 	for _, tc := range fixtures {
 		t.Run(tc.name+"_"+rows[tc.input][1], func(t *testing.T) {
@@ -174,7 +179,7 @@ func TestPlacementCorpusOracle(t *testing.T) {
 		}
 	}
 	t.Logf("ORACLE 408 rows: headers=%d unchecked=%d registration=%d registration_unchecked=%d full_vectors=%d", checked, blocked, reg, regBlocked, len(fixtures))
-	if checked < 367 || reg < 18 {
+	if checked < 367 || reg < 20 {
 		t.Errorf("field coverage below pinned baseline: headers=%d registration=%d", checked, reg)
 	}
 }
