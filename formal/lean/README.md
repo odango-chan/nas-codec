@@ -1285,6 +1285,18 @@ content:
 
 This is a Lean rules snapshot, not a Go `Load`-fidelity theorem.
 
+`CiotFirstOctetProof.lean` adds model-level first-octet range facts:
+
+- `ciot_cp_first_octet_range`: every first octet below 24 has data type 0 and
+  DDX below 3;
+- `ciot_invalid_data_type_range`: every first octet at least 96 has data type
+  at least 3;
+- `ciot_first_octet_ranges`: combines those with the SMS first-octet
+  projection.
+
+These are model range facts, not a proof of the Go first-octet scan or a
+generic branch theorem. Reserved DDX=3 remains nas-codec #127 / ca-schemas #57.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1491,6 +1503,8 @@ This is a Lean rules snapshot, not a Go `Load`-fidelity theorem.
   field-projection proofs; they are not a `Load`-fidelity theorem.
 - The Ciot rule/condition/length-derivation snapshot is now also in Lean; it is
   still a snapshot, not a `Load`-fidelity theorem.
+- Ciot first-octet range facts are now proved in Lean; the exhaustive Go scan
+  and Go refinement remain test/source-trace evidence only.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1578,6 +1592,7 @@ lake env lean CiotContainerValidityProof.lean
 lake env lean CiotContainerCharacterizationProof.lean
 lake env lean CiotDescriptorInstantiationProof.lean
 lake env lean CiotDescriptorRulesProof.lean
+lake env lean CiotFirstOctetProof.lean
 ```
 
 ## Next proof obligations
