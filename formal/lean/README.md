@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O, 4-B/4-C/4-D/4-E/4-F/4-G/4-H, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O, 4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -512,6 +512,21 @@ Phase 4-H adds `ReadinessRelationProof.lean`:
 These are relation-specific characterizations of the abstract presence model.
 They do not prove the actual Descriptor rule readiness walk, complete message
 readiness, Decode/Encode evaluator equivalence or Go source refinement.
+
+## Phase 4-I — relation-specific not-ready characterizations
+
+Phase 4-I adds `ReadinessNotReadyProof.lean`:
+
+- `classify_presence_necessary_only_present_not_ready_iff` proves a present
+  `necessary-only` field is notReady iff the predicate is false.
+- `classify_presence_sufficient_only_true_not_ready_iff` proves a
+  `sufficient-only` field with a true predicate is notReady iff it is absent.
+- `classify_presence_biconditional_not_ready_iff` proves a `biconditional`
+  field is notReady iff presence and predicate disagree.
+
+These are relation-specific notReady characterizations of the abstract presence
+model. They do not prove the actual Descriptor rule readiness walk, complete
+message readiness, Decode/Encode evaluator equivalence or Go source refinement.
 
 ## Phase 5-A — lexical scope resolution and ambiguity (F05)
 
@@ -1200,6 +1215,9 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 - Phase 4-H characterizes necessary-only and sufficient-only readiness in the
   abstract presence model; the actual Descriptor readiness walk and complete
   message readiness remain outside the model.
+- Phase 4-I characterizes necessary-only, sufficient-only and biconditional
+  notReady outcomes in the abstract presence model; the actual Descriptor
+  readiness walk and complete message readiness remain outside the model.
 - Phase 5-A models lexical scope lookup, nearest-hit resolution, outer
   fallback and same-scope ambiguity, but not dynamic ProtoBuf instance
   identity, the real descriptor reference evaluator, sibling discovery,
@@ -1340,6 +1358,7 @@ lake env lean ConditionPresenceProof.lean
 lake env lean BranchSelectionProof.lean
 lake env lean ReadinessClassificationProof.lean
 lake env lean ReadinessRelationProof.lean
+lake env lean ReadinessNotReadyProof.lean
 lake env lean ReadinessAggregationProof.lean
 lake env lean ReadinessReadyIffProof.lean
 lake env lean ReadinessOutcomeIffProof.lean
@@ -1396,7 +1415,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/4-B/4-C/4-D/4-E/4-F/4-G/4-H/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and

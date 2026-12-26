@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessRelationProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceResolutionSoundnessProof InstanceResolutionExistenceProof InstanceResolutionIffProof InstanceResolutionNoneIffProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof DispatchFoundIffProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof ByteFieldListLengthIffProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof PlacementShiftWithinIffProof PlacementShiftDisjointIffProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessRelationProof ReadinessNotReadyProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceResolutionSoundnessProof InstanceResolutionExistenceProof InstanceResolutionIffProof InstanceResolutionNoneIffProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof DispatchFoundIffProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof ByteFieldListLengthIffProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof PlacementShiftWithinIffProof PlacementShiftDisjointIffProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -47,6 +47,7 @@ jobs:
           lake env lean BranchSelectionProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ReadinessClassificationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ReadinessRelationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessNotReadyProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ReadinessAggregationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ReadinessReadyIffProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ReadinessOutcomeIffProof.lean 2>&1 | tee -a proof-audit.log
@@ -338,6 +339,9 @@ jobs:
               "classify_presence_necessary_only_present_ready_iff",
               "classify_presence_sufficient_only_true_ready_iff",
               "classify_presence_sufficient_only_false_optional",
+              "classify_presence_necessary_only_present_not_ready_iff",
+              "classify_presence_sufficient_only_true_not_ready_iff",
+              "classify_presence_biconditional_not_ready_iff",
               "has_group_offset_iff",
               "check_registry_sound",
               "check_registry_complete",
