@@ -513,6 +513,224 @@ theorem decodeCoreStep_bytes2Min_readLengthAt
             omega
           · simp at h
 
+theorem decodeCoreSteps_append
+    (d1 d2 : CoreDesc) (wire : List Nat) :
+    decodeCoreSteps (d1 ++ d2) wire =
+      match decodeCoreSteps d1 wire with
+      | none => none
+      | some (values, rest) =>
+          match decodeCoreSteps d2 rest with
+          | none => none
+          | some (values2, rest2) => some (values ++ values2, rest2) := by
+  induction d1 generalizing wire with
+  | nil =>
+      simp only [List.nil_append, decodeCoreSteps]
+      cases h : decodeCoreSteps d2 wire with
+      | none => simp
+      | some pair =>
+          rcases pair with ⟨values2, rest2⟩
+          simp
+  | cons step rest ih =>
+      simp only [List.cons_append, decodeCoreSteps]
+      cases hstep : decodeCoreStep step wire with
+      | none => simp
+      | some pair =>
+          rcases pair with ⟨value, tail⟩
+          simp only [hstep]
+          rw [ih tail]
+          cases hrest : decodeCoreSteps rest tail with
+          | none => simp
+          | some restPair =>
+              rcases restPair with ⟨values, rest2⟩
+              cases hd2 : decodeCoreSteps d2 rest2 with
+              | none => simp [hd2]
+              | some final =>
+                  rcases final with ⟨values2, rest2'⟩
+                  simp [hd2]
+
+theorem decodeCoreStep_append_tail
+    (step : CoreStep) (wire tail value rest : List Nat)
+    (h : decodeCoreStep step wire = some (value, rest)) :
+    decodeCoreStep step (wire ++ tail) = some (value, rest ++ tail) := by
+  cases step with
+  | fixed width =>
+      simp only [decodeCoreStep] at h ⊢
+      split at h
+      · simp at h
+      · rename_i hle
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨hvalue, hrest⟩
+        subst hvalue
+        subst hrest
+        have hle' : ¬ (wire ++ tail).length < width := by
+          simp only [List.length_append]
+          omega
+        have hsub : width - wire.length = 0 := by omega
+        simp only [if_neg hle']
+        simp [List.take_append, List.drop_append, hsub]
+  | bytes1 =>
+      cases wire with
+      | nil => simp [decodeCoreStep] at h
+      | cons len restWire =>
+          simp only [List.cons_append, decodeCoreStep] at h ⊢
+          split at h
+          · rename_i hcond
+            rcases hcond with ⟨hlen, hle⟩
+            simp only [Option.some.injEq, Prod.mk.injEq] at h
+            rcases h with ⟨hvalue, htail⟩
+            subst hvalue
+            subst htail
+            have hcond' : len < 256 ∧ len ≤ (restWire ++ tail).length := by
+              simp only [List.length_append]
+              omega
+            simp only [if_pos hcond']
+            simp [List.take_append, List.drop_append, hle]
+          · simp at h
+  | bytes2 =>
+      cases wire with
+      | nil => simp [decodeCoreStep] at h
+      | cons hi restData =>
+          cases restData with
+          | nil => simp [decodeCoreStep] at h
+          | cons lo restWire =>
+              simp only [List.cons_append, decodeCoreStep] at h ⊢
+              split at h
+              · rename_i hcond
+                rcases hcond with ⟨hhi, hlo, hle⟩
+                simp only [Option.some.injEq, Prod.mk.injEq] at h
+                rcases h with ⟨hvalue, htail⟩
+                subst hvalue
+                subst htail
+                have hcond' : hi < 256 ∧ lo < 256 ∧
+                    hi * 256 + lo ≤ (restWire ++ tail).length := by
+                  simp only [List.length_append]
+                  omega
+                simp only [if_pos hcond']
+                simp [List.take_append, List.drop_append, hle]
+              · simp at h
+  | bytes1Min minLen =>
+      cases wire with
+      | nil => simp [decodeCoreStep] at h
+      | cons len restWire =>
+          simp only [List.cons_append, decodeCoreStep] at h ⊢
+          split at h
+          · rename_i hcond
+            rcases hcond with ⟨hmin, hlen, hle⟩
+            simp only [Option.some.injEq, Prod.mk.injEq] at h
+            rcases h with ⟨hvalue, htail⟩
+            subst hvalue
+            subst htail
+            have hcond' : minLen ≤ len ∧ len < 256 ∧
+                len ≤ (restWire ++ tail).length := by
+              simp only [List.length_append]
+              omega
+            simp only [if_pos hcond']
+            simp [List.take_append, List.drop_append, hle]
+          · simp at h
+  | bytes2Min minLen =>
+      cases wire with
+      | nil => simp [decodeCoreStep] at h
+      | cons hi restData =>
+          cases restData with
+          | nil => simp [decodeCoreStep] at h
+          | cons lo restWire =>
+              simp only [List.cons_append, decodeCoreStep] at h ⊢
+              split at h
+              · rename_i hcond
+                rcases hcond with ⟨hmin, hhi, hlo, hle⟩
+                simp only [Option.some.injEq, Prod.mk.injEq] at h
+                rcases h with ⟨hvalue, htail⟩
+                subst hvalue
+                subst htail
+                have hcond' : minLen ≤ hi * 256 + lo ∧ hi < 256 ∧ lo < 256 ∧
+                    hi * 256 + lo ≤ (restWire ++ tail).length := by
+                  simp only [List.length_append]
+                  omega
+                simp only [if_pos hcond']
+                simp [List.take_append, List.drop_append, hle]
+              · simp at h
+
+theorem decodeCoreSteps_append_wire_of_some
+    (desc : CoreDesc) (wire tail : List Nat) (values : List (List Nat)) (rest : List Nat) :
+    decodeCoreSteps desc wire = some (values, rest) ->
+    decodeCoreSteps desc (wire ++ tail) = some (values, rest ++ tail) := by
+  induction desc generalizing wire values rest with
+  | nil =>
+      intro h
+      simp only [decodeCoreSteps, Option.some.injEq, Prod.mk.injEq] at h
+      rcases h with ⟨hvalues, hrest⟩
+      subst hvalues
+      subst hrest
+      simp [decodeCoreSteps]
+  | cons step restDesc ih =>
+      intro h
+      simp only [decodeCoreSteps] at h ⊢
+      cases hstep : decodeCoreStep step wire with
+      | none => simp [hstep] at h
+      | some pair =>
+          rcases pair with ⟨value, restWire⟩
+          simp only [hstep] at h
+          cases hrest : decodeCoreSteps restDesc restWire with
+          | none => simp [hrest] at h
+          | some restPair =>
+              rcases restPair with ⟨valuesTail, rest2⟩
+              simp only [hrest, Option.some.injEq, Prod.mk.injEq] at h
+              rcases h with ⟨hvalues, htail⟩
+              subst hvalues
+              subst htail
+              have hstep' := decodeCoreStep_append_tail step wire tail value restWire hstep
+              have hrest' := ih restWire valuesTail rest2 hrest
+              simp [hstep', hrest']
+
+theorem decodeCore_append
+    (d1 d2 : CoreDesc) (w1 w2 : List Nat)
+    (values1 values2 : List (List Nat))
+    (h1 : decodeCore d1 w1 = some values1)
+    (h2 : decodeCore d2 w2 = some values2) :
+    decodeCore (d1 ++ d2) (w1 ++ w2) = some (values1 ++ values2) := by
+  have hs1 : decodeCoreSteps d1 w1 = some (values1, []) :=
+    (decodeCore_some_iff d1 w1 values1).mp h1
+  have hs2 : decodeCoreSteps d2 w2 = some (values2, []) :=
+    (decodeCore_some_iff d2 w2 values2).mp h2
+  rw [decodeCore_some_iff]
+  rw [decodeCoreSteps_append]
+  have hw1 : decodeCoreSteps d1 (w1 ++ w2) = some (values1, w2) := by
+    have := decodeCoreSteps_append_wire_of_some d1 w1 w2 values1 [] hs1
+    simpa using this
+  simp only [hw1, hs2]
+
+theorem encodeCore_append
+    (d1 d2 : CoreDesc) (values1 values2 : List (List Nat))
+    (w1 w2 : List Nat)
+    (h1 : encodeCore d1 values1 = some w1)
+    (h2 : encodeCore d2 values2 = some w2) :
+    encodeCore (d1 ++ d2) (values1 ++ values2) = some (w1 ++ w2) := by
+  induction d1 generalizing values1 w1 with
+  | nil =>
+      simp only [encodeCore] at h1
+      split at h1
+      · rename_i hvalues
+        simp only [hvalues, List.nil_append]
+        simp only [Option.some.injEq] at h1
+        subst w1
+        simpa using h2
+      · simp at h1
+  | cons step rest ih =>
+      cases values1 with
+      | nil => simp [encodeCore] at h1
+      | cons value valuesTail =>
+          simp only [encodeCore] at h1
+          cases hstep : encodeCoreStep step value with
+          | none => simp [hstep] at h1
+          | some pre =>
+              cases hrest : encodeCore rest valuesTail with
+              | none => simp [hstep, hrest] at h1
+              | some suffix =>
+                  simp only [hstep, hrest, Option.some.injEq] at h1
+                  subst w1
+                  have hrestAppend := ih valuesTail suffix hrest
+                  simp [encodeCore, hstep, hrestAppend]
+
 #print axioms decodeCore_some_iff
 #print axioms decodeCoreStep_encodeCoreStep
 #print axioms decodeCoreStep_some_eq
@@ -528,5 +746,10 @@ theorem decodeCoreStep_bytes2Min_readLengthAt
 #print axioms decodeCoreStep_bytes2_readLengthAt
 #print axioms decodeCoreStep_bytes1Min_readLengthAt
 #print axioms decodeCoreStep_bytes2Min_readLengthAt
+#print axioms decodeCoreSteps_append
+#print axioms decodeCoreStep_append_tail
+#print axioms decodeCoreSteps_append_wire_of_some
+#print axioms decodeCore_append
+#print axioms encodeCore_append
 
 end PlacementProof

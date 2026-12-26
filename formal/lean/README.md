@@ -1334,6 +1334,10 @@ the same `readLengthAt` primitive and its remaining-octet slice;
 `decodeCoreStep_bytes1Min_readLengthAt` and
 `decodeCoreStep_bytes2Min_readLengthAt` extend this to the min-bound
 constructors.
+`decodeCoreSteps_append`, `decodeCoreStep_append_tail`,
+`decodeCoreSteps_append_wire_of_some`, `decodeCore_append` and
+`encodeCore_append` prove sequential descriptor composition: appending two
+descriptor wires (or values) appends their decoded (or encoded) results.
 
 `GenericVariantSemanticsProof.lean` adds a simple generic tagged variant:
 `VariantBranch` / `VariantDesc` (first wire octet is the tag, then a selected
