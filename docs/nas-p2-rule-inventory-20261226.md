@@ -6,6 +6,9 @@ conformance or coverage proof.
 
 Raw output:
 [nas-p2-rule-inventory-20261226.txt](nas-p2-rule-inventory-20261226.txt).
+Per-rule readiness CSV:
+[nas-p2-rule-readiness-20261226.csv](nas-p2-rule-readiness-20261226.csv)
+([gap summary](nas-p2-rule-readiness-20261226.md)).
 
 ## Rule counts
 
