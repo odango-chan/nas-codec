@@ -190,6 +190,7 @@ jobs:
             TestCandidateDescriptorRegistrationCapabilityEncodeScope
             TestCandidateDescriptorRequestedT3512NecessaryOnly
             TestCandidateDescriptorPayloadContainerTypeSufficientOnly
+            TestCandidateDescriptorSemanticOnlySuggestedInterfaceIdentifier
             TestRegistrationRequestSecurityCapabilitySpareLength
             TestRegistrationRequestSUCIMultipleActiveIdentityInstances
             TestCIoTSharedDiscriminator
