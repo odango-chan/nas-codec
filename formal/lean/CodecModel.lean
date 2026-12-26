@@ -155,19 +155,19 @@ structure Profile where
   syntax : CoreSyntax
   deriving Repr
 
-structure Context where
+structure CodecContext where
   facts : List (Nat × FactState)
   deriving Repr
 
-def factState (ctx : Context) (id : Nat) : Option FactState :=
+def factState (ctx : CodecContext) (id : Nat) : Option FactState :=
   (ctx.facts.find? (fun entry => entry.1 == id)).map Prod.snd
 
-def RequiredFactsAvailable (required : List Nat) (ctx : Context) : Prop :=
+def RequiredFactsAvailable (required : List Nat) (ctx : CodecContext) : Prop :=
   ∀ id, id ∈ required → factState ctx id = some .known ∨
     factState ctx id = some .explicitlyAbsent
 
 def InvocationAdmissible
-    (required : List Nat) (ctx : Context) (direction : Direction) : Prop :=
+    (required : List Nat) (ctx : CodecContext) (direction : Direction) : Prop :=
   RequiredFactsAvailable required ctx ∧
   (direction = .load ∨ direction = .encode ∨ direction = .decode)
 
@@ -205,15 +205,15 @@ def WF (_profile : Profile) : Prop := True
 
 def CapabilitySet (_profile : Profile) : Prop := True
 
-def Acquirable (_profile : Profile) (_ctx : Context) : Prop := True
+def Acquirable (_profile : Profile) (_ctx : CodecContext) : Prop := True
 
-def SelectionWellDefined (_profile : Profile) (_ctx : Context) : Prop := True
+def SelectionWellDefined (_profile : Profile) (_ctx : CodecContext) : Prop := True
 
 def TerminationAdmissible (_profile : Profile) : Prop := True
 
-def ContextSchemaWellTyped (_profile : Profile) (_ctx : Context) : Prop := True
+def ContextSchemaWellTyped (_profile : Profile) (_ctx : CodecContext) : Prop := True
 
-structure Supported (profile : Profile) (ctx : Context) : Prop where
+structure Supported (profile : Profile) (ctx : CodecContext) : Prop where
   wf : WF profile
   capability : CapabilitySet profile
   acquirable : Acquirable profile ctx
@@ -275,11 +275,11 @@ inductive DecodeResult where
   deriving Repr
 
 def EncSpec
-    (_profile : Profile) (_ctx : Context) (_message : Message) (_wire : Wire) : Prop :=
+    (_profile : Profile) (_ctx : CodecContext) (_message : Message) (_wire : Wire) : Prop :=
   True
 
 def DecSpec
-    (_profile : Profile) (_ctx : Context) (_wire : Wire)
+    (_profile : Profile) (_ctx : CodecContext) (_wire : Wire)
     (_message : Message) (_consumedEnd : Nat) (_retainedInfo : List Nat) : Prop :=
   True
 
@@ -342,33 +342,33 @@ def CommitGuard (records : List ObligationRecord) (outputWithinBoundary : Prop)
     (evidenceComplete : Prop) : Prop :=
   NoPendingObligations records ∧ outputWithinBoundary ∧ evidenceComplete
 
-def M_proto (_profile : Profile) (_ctx : Context) (_message : Message) : Prop := True
-def M_cap (_profile : Profile) (_ctx : Context) (_message : Message) : Prop := True
-def W_proto (_profile : Profile) (_ctx : Context) (_wire : Wire) : Prop := True
-def W_cap (_profile : Profile) (_ctx : Context) (_wire : Wire) : Prop := True
+def M_proto (_profile : Profile) (_ctx : CodecContext) (_message : Message) : Prop := True
+def M_cap (_profile : Profile) (_ctx : CodecContext) (_message : Message) : Prop := True
+def W_proto (_profile : Profile) (_ctx : CodecContext) (_wire : Wire) : Prop := True
+def W_cap (_profile : Profile) (_ctx : CodecContext) (_wire : Wire) : Prop := True
 
-def CostEnc (_profile : Profile) (_ctx : Context) (_message : Message) : BudgetVec :=
+def CostEnc (_profile : Profile) (_ctx : CodecContext) (_message : Message) : BudgetVec :=
   ⟨0, 0, 0, 0, 0, 0, 0⟩
 
-def CostDec (_profile : Profile) (_ctx : Context) (_wire : Wire) : BudgetVec :=
+def CostDec (_profile : Profile) (_ctx : CodecContext) (_wire : Wire) : BudgetVec :=
   ⟨0, 0, 0, 0, 0, 0, 0⟩
 
-def M_sup (profile : Profile) (ctx : Context) (budget : BudgetVec) (message : Message) : Prop :=
+def M_sup (profile : Profile) (ctx : CodecContext) (budget : BudgetVec) (message : Message) : Prop :=
   M_proto profile ctx message ∧ M_cap profile ctx message ∧ CostEnc profile ctx message ≤ budget
 
-def W_sup (profile : Profile) (ctx : Context) (budget : BudgetVec) (wire : Wire) : Prop :=
+def W_sup (profile : Profile) (ctx : CodecContext) (budget : BudgetVec) (wire : Wire) : Prop :=
   W_proto profile ctx wire ∧ W_cap profile ctx wire ∧ CostDec profile ctx wire ≤ budget
 
-def ModelEncode (_profile : Profile) (_ctx : Context) (_budget : BudgetVec)
+def ModelEncode (_profile : Profile) (_ctx : CodecContext) (_budget : BudgetVec)
     (_message : Message) : EncodeResult :=
   .reject .unsupportedProfile .loadSupport []
 
-def ModelDecode (_profile : Profile) (_ctx : Context) (_budget : BudgetVec)
+def ModelDecode (_profile : Profile) (_ctx : CodecContext) (_budget : BudgetVec)
     (_wire : Wire) : DecodeResult :=
   .reject .unsupportedProfile .loadSupport []
 
 structure ModelTheoremContract
-    (profile : Profile) (ctx : Context) (budgets : ResourceBudgets) : Prop where
+    (profile : Profile) (ctx : CodecContext) (budgets : ResourceBudgets) : Prop where
   encodeSound :
     ∀ message bytes trace,
       ModelEncode profile ctx budgets.encode message = .ok bytes trace →
@@ -387,15 +387,15 @@ structure ModelTheoremContract
       W_sup profile ctx budgets.decode wire →
       ∃ decoded trace, ModelDecode profile ctx budgets.decode wire = .ok decoded trace
 
-def RefineLoad (_profile : Profile) (_ctx : Context) (_budget : BudgetVec) : Prop := True
-def RefineEncode (_profile : Profile) (_ctx : Context) (_budget : BudgetVec) : Prop := True
-def RefineDecode (_profile : Profile) (_ctx : Context) (_budget : BudgetVec) : Prop := True
+def RefineLoad (_profile : Profile) (_ctx : CodecContext) (_budget : BudgetVec) : Prop := True
+def RefineEncode (_profile : Profile) (_ctx : CodecContext) (_budget : BudgetVec) : Prop := True
+def RefineDecode (_profile : Profile) (_ctx : CodecContext) (_budget : BudgetVec) : Prop := True
 def ErrorMappingSound (_profile : Profile) : Prop := True
 def ResourceRejectSafe (_profile : Profile) : Prop := True
 def NoOutOfBoundsOrPartialCommit (_profile : Profile) : Prop := True
 
 structure ProgramTheoremContract
-    (profile : Profile) (ctx : Context) (budgets : ResourceBudgets) : Prop where
+    (profile : Profile) (ctx : CodecContext) (budgets : ResourceBudgets) : Prop where
   loadRefinement : RefineLoad profile ctx budgets.load
   encodeRefinement : RefineEncode profile ctx budgets.encode
   decodeRefinement : RefineDecode profile ctx budgets.decode
