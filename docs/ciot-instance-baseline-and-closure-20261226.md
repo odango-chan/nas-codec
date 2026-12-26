@@ -124,6 +124,9 @@ Real mismatch found:
 - Lean `LegalCiot` requires `ddx < 3` and `decodeCiot` checks that condition.
   Evaluating the value part `[0x1f, 0xff, 0xb2]` returns `none` in Lean while
   Runtime returns the message above.
+- The same reserved DDX=3 mismatch also occurs in the location-services branch:
+  Runtime accepts full wire `7e004f016f025800` (Ciot value `58 00`) and decodes
+  `location_services_message.ddx = 3`; Lean `decodeCiot` returns `none`.
 
 This is tracked in [issue #127](https://github.com/odango-chan/nas-codec/issues/127).
 The legal domain and Runtime acceptance policy must be reconciled before any
