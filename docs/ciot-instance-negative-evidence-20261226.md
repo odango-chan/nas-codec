@@ -31,7 +31,7 @@ Captured output:
 
 `ciot_encode_negative_evidence_test.go` —
 `TestCandidateDescriptorCiotEncodeNegativeEvidence` constructs invalid Ciot
-fields on the fixed ControlPlaneServiceRequest and checks production Encode:
+fields on a from-scratch ControlPlaneServiceRequest and checks production Encode:
 
 | Invalid field input | Expected Runtime code |
 |---|---|

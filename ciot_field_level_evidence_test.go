@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/types/dynamicpb"
 )
 
 // TestCandidateDescriptorCiotFieldLevelEvidence constructs the complete
@@ -16,10 +15,6 @@ import (
 // of the same vector.
 func TestCandidateDescriptorCiotFieldLevelEvidence(t *testing.T) {
 	schema := loadCandidateDescriptor(t)
-	mt, ok := schema.MessageByFullName("ca.protocol.nas.v1.ControlPlaneServiceRequest")
-	if !ok {
-		t.Fatal("ControlPlaneServiceRequest is not a dispatchable NAS message")
-	}
 
 	setEnum := func(msg protoreflect.Message, name protoreflect.Name, v int32) {
 		t.Helper()
@@ -44,18 +39,6 @@ func TestCandidateDescriptorCiotFieldLevelEvidence(t *testing.T) {
 			t.Fatalf("field %s is missing or not bytes", name)
 		}
 		msg.Set(fd, protoreflect.ValueOfBytes(v))
-	}
-
-	newRoot := func() *dynamicpb.Message {
-		msg := dynamicpb.NewMessage(mt.Desc)
-		setEnum(msg.ProtoReflect(), "extended_protocol_discriminator", 126)
-		setEnum(msg.ProtoReflect(), "security_header_type", 0)
-		setUint(msg.ProtoReflect(), "spare_half_octet", 0)
-		setEnum(msg.ProtoReflect(), "message_type", 79)
-		svc := msg.ProtoReflect().Mutable(msg.Descriptor().Fields().ByName("control_plane_service_type")).Message()
-		setEnum(svc, "control_plane_service_typevalue", 1)
-		msg.ProtoReflect().Mutable(msg.Descriptor().Fields().ByName("ng_ksi")).Message()
-		return msg
 	}
 
 	type ciotCase struct {
@@ -141,7 +124,7 @@ func TestCandidateDescriptorCiotFieldLevelEvidence(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			msg := newRoot()
+			msg := newCiotControlPlaneRequest(t, schema)
 			root := msg.ProtoReflect()
 			ciotField := root.Descriptor().Fields().ByName("ciot_small_data_container")
 			if ciotField == nil || ciotField.Kind() != protoreflect.MessageKind {

@@ -12,7 +12,6 @@ import (
 // evidence, not a generic length theorem.
 func TestCandidateDescriptorCiotBoundaryEvidence(t *testing.T) {
 	schema := loadCandidateDescriptor(t)
-	baseWire := mustHex(t, "7e004f016f0305a1b2")
 
 	setEnum := func(msg protoreflect.Message, name protoreflect.Name, v int32) {
 		t.Helper()
@@ -141,20 +140,16 @@ func TestCandidateDescriptorCiotBoundaryEvidence(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			decoded, err := schema.Decode(baseWire, DecodeOptions{})
-			if err != nil {
-				t.Fatalf("decode base CP vector: %v", err)
-			}
-			root := decoded.Message.ProtoReflect()
+			msg := newCiotControlPlaneRequest(t, schema)
+			root := msg.ProtoReflect()
 			ciotField := root.Descriptor().Fields().ByName("ciot_small_data_container")
 			if ciotField == nil {
 				t.Fatal("Ciot field missing")
 			}
-			root.Clear(ciotField)
 			ciot := root.Mutable(ciotField).Message()
 			tc.setup(ciot)
 
-			got, err := schema.Encode(decoded.Message, EncodeOptions{})
+			got, err := schema.Encode(msg, EncodeOptions{})
 			if err != nil {
 				t.Fatalf("Encode: %v", err)
 			}

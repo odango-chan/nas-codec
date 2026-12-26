@@ -4,7 +4,7 @@ This is executable boundary evidence for the fixed Ciot baseline. It is test
 support, not a generic length or T5 proof.
 
 `ciot_boundary_evidence_test.go` — `TestCandidateDescriptorCiotBoundaryEvidence`
-uses production `Schema.Encode` / `Schema.Decode` on the fixed
+uses production `Schema.Encode` / `Schema.Decode` on a from-scratch
 ControlPlaneServiceRequest and checks:
 
 | Boundary | Expected wire length | Result |
