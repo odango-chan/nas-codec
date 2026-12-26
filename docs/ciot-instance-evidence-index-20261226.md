@@ -19,6 +19,7 @@ instance. It is a navigation/status document, not a new proof claim.
 ### Baseline / dependency closure
 
 - [ciot-instance-baseline-and-closure-20261226.md](ciot-instance-baseline-and-closure-20261226.md)
+- [T0–T8 status under Owner v0.17](ciot-instance-t0-t8-status-20261226.md)
 - [P1 Schema language / P2 protocol requirement matrix](ciot-instance-p1-p2-requirement-matrix-20261226.md)
 - [ciot-instance-theorem-closure-20261226.csv](ciot-instance-theorem-closure-20261226.csv)
 - [ciot-instance-loaded-metadata-20261226.txt](ciot-instance-loaded-metadata-20261226.txt)

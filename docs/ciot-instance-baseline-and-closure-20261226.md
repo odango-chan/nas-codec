@@ -52,6 +52,11 @@ file and calls production `Schema.Decode` / `Schema.Encode`.
 These labels are the working decomposition used for the dependency closure
 (they are not new proof claims):
 
+Owner v0.17 (comment 8086370483) now splits total completeness into T0–T8.
+The table below records the earlier T0–T5 working view; the current per-label
+status is in
+[ciot-instance-t0-t8-status-20261226.md](ciot-instance-t0-t8-status-20261226.md).
+
 | Label | Obligation | Lean target names | Ciot instance status |
 |---|---|---|---|
 | T0 | Load fidelity: `Load` produces a `WF` model and preserves field paths, bit regions, formats, length bases, conditions, scopes and dispatch keys | `load_wf_sound`, `load_metadata_faithful` | **Missing.** No Lean `Load` model/proof exists. Only source and loaded-metadata evidence: [ciot-instance-loaded-metadata-20261226.txt](ciot-instance-loaded-metadata-20261226.txt). |
