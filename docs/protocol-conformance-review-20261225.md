@@ -46,6 +46,34 @@ Method:
    including bindings, scopes, presence relations, expression operators,
    context keys and R4 candidate error-row hits.
 
+## Historical edition and CR check
+
+The Owner instruction requires historical-version and CR evidence for
+normative conflicts. We checked the same clauses in the three pinned Release 19
+editions above:
+
+- **RelayKeyRequestParameters conflict is present in all three editions.**
+  V19.6.2, V19.7.0 and V19.8.0 all show the message table row `M / LV /
+  22-65537` and the clause text `The relay key request parameters is a type 6
+  information element` with the IEI + two-octet-length figure. This is not a
+  transcription error in one edition.
+- The change history printed in all three editions contains the same related
+  entries: `Some corrections related to the Relay Key Request procedure`
+  (edition 17.8.0, 2022-09, CT#97e, CR 4616, CP-222146, change category B),
+  `Introducing the 5GPRUK ID in the Relay key Request procedure` (same
+  meeting/CP, CR 4617) and `Mandatory inclusion of 5GPRUK ID in the RELAY KEY
+  ACCEPT message` (edition 18.1.0, 2022-12, CT#98e, CR 4790, CP-223148).
+  CR 4616 is the directly relevant correction; the published CR text itself is
+  not in the local evidence archive, so this report records the change-history
+  entry as a fact and does not infer what the CR changed.
+- **Suggested interface identifier** is unchanged across the three editions:
+  the per-message table row gives total length 11, while the generic PDU
+  address clause gives total length 7–31 (value 5–29). There is no edition
+  change that resolves the occurrence/generic range question.
+- **CPSR PDU session ID**, **QFD EPS bearer identity**, the two capability
+  clauses and the T3512 clauses have the same wording in the checked editions;
+  the conflict/over-constraint findings above are not edition drift.
+
 ## Unified decision list
 
 Classification uses the Owner categories: correct implementation, Schema error,
@@ -58,7 +86,7 @@ state constraint.
 | `MappedEpsBearerContexts` content | Invalid sample correctly rejected | TS 24.501 9.11.4.8 defines a structured type-6 IE (minimum 7, maximum 65538 octets). Row 319's value `01 02 03 04` has nested context length `0x0203 = 515` with only one octet remaining after that length. `INVALID_LENGTH` at nested `length` is correct. The spec has no opaque-content alternative. Recommend classifying row 319 as an invalid free5GC test vector; no opaque support change. | Confirm row 319 invalid; confirm no opaque requirement |
 | `R-QFD-EPS-BEARER-IDENTITY-MO` | Schema error (over-constrained) | 9.11.4.12 only says `The UE shall not include the EPS bearer identity parameter in any mobile originated 5GSM messages`. Current `biconditional` additionally requires the field in every network-to-UE message. Recommend `presence_relation: necessary-only`; binding, scope and expression stay unchanged. | Approve `biconditional -> necessary-only` |
 | `R-CPSERVICEREQ-PDU-SESSION-ID` | Schema error / normative wording review | 8.2.30.5 says `The UE shall include this IE when the Payload container type IE is set to "CIoT user data container"` — a one-way inclusion obligation. Current `biconditional` also forbids the field when the payload type is not CIoT. Recommend `sufficient-only` if the one-way reading is confirmed; otherwise retain and classify the source row. | Confirm one-way reading / approve `sufficient-only` |
-| `RelayKeyRequestParameters` | Normative ambiguity (table vs clause) | Message table 8.2.34.1.1 says `M`, `LV`, length `22-65537`; clause 9.11.3.89 says `The relay key request parameters is a type 6 information element` and its figure shows IEI + two-octet length. Current Schema follows the table (`LV`, one-octet length, value 21–65536). Row 183's `00 21` is an invalid LV length 0 but is consistent with a two-octet length 33. Do not guess; choose the authoritative framing and correct format/category/length together. | Owner/3GPP decision; no unilateral Schema change |
+| `RelayKeyRequestParameters` | Normative ambiguity (table vs clause) | Message table 8.2.34.1.1 says `M`, `LV`, length `22-65537`; clause 9.11.3.89 says `The relay key request parameters is a type 6 information element` and its figure shows IEI + two-octet length. The conflict is identical in V19.6.2/V19.7.0/V19.8.0 and the change history lists CR 4616/4617/4790. Current Schema follows the table (`LV`, one-octet length, value 21–65536). Row 183's `00 21` is an invalid LV length 0 but is consistent with a two-octet length 33. Do not guess; choose the authoritative framing and correct format/category/length together. | Owner/3GPP decision; no unilateral Schema change |
 | `Suggested interface identifier` | Normative ambiguity (occurrence vs generic PDU address) | Message table 8.3.1.1.1 gives total length 11 (one IEI + one length + 9 value octets); generic PDU address 9.11.4.10 allows total 7–31 (value 5–29). Current occurrence metadata is value exactly 9, matching the per-message table. Rows 326/327 carry 29 value octets and fail `INVALID_LENGTH`. Recommend keeping 9 unless Owner supplies a normative basis for the generic range. | Confirm occurrence-specific 9; classify source rows |
 | `T3512` (`R-REGREQ-REQUESTED-T3512-VALUE`) | Correct implementation; invalid sample correctly rejected | 8.2.6.39 says `The UE may include this IE during the registration procedure if it requests to use MICO mode and T3324 IE is included`. Current `necessary-only` predicate `mico_indication present AND t3324_value present` is correct in V19.6.2, V19.7.0 and V19.8.0. Row 132 has `requested_t3512_value` without `mico_indication`; `CONDITION_VIOLATION` is correct. No rule change. | Confirm row 132 source classification; no rule change |
 | All Descriptor condition rules | Inventory complete; no Runtime defect found in reviewed items | 380 conditional rules: 122 executable (message-intrinsic, 232 bindings, 72 messages) and 258 semantic-only (context-flag dependent, 258 bindings, 38 messages, 256 distinct context keys). All 122 executable rules are message-intrinsic (no context-flag); all 258 semantic-only rules use at least one context-flag and Runtime does not enforce them. See the inventory CSV and the candidate list below. | Review candidate context flags; confirm no rule deletion/simplification |
