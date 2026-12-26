@@ -693,7 +693,7 @@ func (s *Schema) decodePlacementAfterAnchor(md protoreflect.MessageDescriptor, f
 			}
 			consumed, err := s.decodePlacementSegment(wirePlan, md, msg, data[dec.cursor:], ctx)
 			if err != nil {
-				return annotate(err, func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
+				return annotate(addOffsetBase(err, dec.cursor), func(e *Error) { e.RuleID = plan.rule.ID; e.MessageTy = string(md.FullName()) })
 			}
 			if consumed < 0 || dec.cursor+consumed > len(data) {
 				return &Error{Code: ErrInvalidLength, RuleID: plan.rule.ID, MessageTy: string(md.FullName()), Offset: dec.cursor,
