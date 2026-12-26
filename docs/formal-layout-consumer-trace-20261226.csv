@@ -1,4 +1,4 @@
-proto_message,proto_field,field_number,proto_type,cardinality,proto_line,converter,internal_struct,internal_member,converter_line,consumer_file_lines,consumer_status
+"proto_message","proto_field","field_number","proto_type","cardinality","proto_line","converter","internal_struct","internal_member","converter_line","consumer_file_lines","consumer_status"
 "NasLayoutStep","id","1","string","singular","546","convertLayoutStep","LayoutStep","1518","layout_nested.go:191,200,201,517,917; layout_oneof.go:136; length_layout.go:110,131,135; decode.go/encode.go diagnostics","UNMAPPED","RUNTIME_CONSUMED"
 "NasLayoutStep","kind","2","NasLayoutStepKind","singular","547","convertLayoutStep","LayoutStep","1521","layout_validation.go:59,380,427,458; layout_nested.go; layout_oneof.go; length_layout.go; decode.go; encode.go","UNMAPPED","RUNTIME_CONSUMED"
 "NasLayoutStep","field","3","string","singular","548","convertLayoutStep","LayoutStep","1526","layout_validation.go; layout_bytes.go; layout_nested.go; layout_oneof.go; length_layout.go; decode.go; encode.go","UNMAPPED","RUNTIME_CONSUMED"
@@ -15,6 +15,6 @@ proto_message,proto_field,field_number,proto_type,cardinality,proto_line,convert
 "NasLayoutStep","length_from_field","15","string","optional","568","convertLayoutStep","LayoutStep","1556","layout_bytes.go:128-134; layout_nested.go:275,370-376,704,783-789; layout_oneof.go:369,675-681,797-803,882-888; length_layout.go:339-362; decode.go:1231-1237,1626-1632; encode.go:1006,1341","UNMAPPED","RUNTIME_CONSUMED"
 "NasLayoutStep","shares_discriminator_octet","16","bool","optional","571","convertLayoutStep","LayoutStep","1562-1566","layout_oneof.go:334,398,702,731","UNMAPPED","RUNTIME_CONSUMED"
 "NasLayoutStep","delegation_rule_id","17","string","optional","573","convertLayoutStep","LayoutStep","1559","layout_oneof.go:140,145,150,626,648; decode.go:1608; encode.go:1261","UNMAPPED","RUNTIME_CONSUMED"
-"NasLayoutStep","notes","14","string","optional","575","convertLayoutStep","LayoutStep","—","NOT_COPIED","UNMAPPED","RUNTIME_CONSUMED"
+"NasLayoutStep","notes","14","string","optional","575","convertLayoutStep","LayoutStep","—","NOT_COPIED","NOT_COPIED_TO_RUNTIME","NOT_COPIED"
 "NasElementLayoutRule","element_message","1","string","singular","580","convertElementLayoutRule","ElementLayoutRule","1488","layout_nested.go:196; decode.go:1050; encode.go:873","UNMAPPED","RUNTIME_CONSUMED"
 "NasElementLayoutRule","steps","2","NasLayoutStep","repeated","581","convertElementLayoutRule","ElementLayoutRule","1491-1505","layout_nested.go:202,258; layout_oneof.go:342,346; decode.go:1054,1058; encode.go:877,881","UNMAPPED","RUNTIME_CONSUMED"
