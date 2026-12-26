@@ -1339,6 +1339,8 @@ The same module proves `findVariantBranch_some_of_mem_nodup`,
 listed branch is found by tag and its legal values round-trip.
 `decodeVariant_eq_some_iff` characterizes a successful decode as a tag,
 found branch, core-body decode success and the corresponding `(tag, values)`.
+`decodeVariant_eq_none_iff` characterizes failure by empty wire, missing tag
+branch, or a failing core-body decode.
 
 ## Important limitations
 

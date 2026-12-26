@@ -151,11 +151,32 @@ theorem decodeVariant_eq_some_iff
   · rintro ⟨tag, rest, branch, values, rfl, hfind, hdecode, rfl⟩
     simp [decodeVariant, hfind, hdecode]
 
+theorem decodeVariant_eq_none_iff
+    (desc : VariantDesc) (wire : List Nat) :
+    decodeVariant desc wire = none ↔
+      match wire with
+      | [] => True
+      | tag :: rest =>
+          findVariantBranch desc tag = none ∨
+            ∃ branch, findVariantBranch desc tag = some branch ∧
+              decodeCore branch.body rest = none := by
+  cases wire with
+  | nil => simp [decodeVariant]
+  | cons tag rest =>
+      simp only [decodeVariant]
+      cases hfind : findVariantBranch desc tag with
+      | none => simp
+      | some branch =>
+          cases hdecode : decodeCore branch.body rest with
+          | none => simp [hdecode]
+          | some values => simp [hdecode]
+
 #print axioms decodeVariant_encodeVariant
 #print axioms encodeVariant_decodeVariant
 #print axioms findVariantBranch_some_of_mem_nodup
 #print axioms findVariantBranch_some_of_mem_wellFormed
 #print axioms decodeVariant_encodeVariant_of_wellFormed
 #print axioms decodeVariant_eq_some_iff
+#print axioms decodeVariant_eq_none_iff
 
 end PlacementProof
