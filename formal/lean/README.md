@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M, 4-B/4-C/4-D/4-E/4-F/4-G, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H, 7-C/7-D/7-E/7-F/7-G/7-I)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M, 4-B/4-C/4-D/4-E/4-F/4-G, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -783,6 +783,18 @@ models. It does not prove the actual descriptor registry construction,
 descriptor-derived offsets, full descriptor-to-execution-path coverage or Go
 source refinement.
 
+## Phase 6-I — dispatch found iff a unique selector entry exists
+
+Phase 6-I adds `DispatchFoundIffProof.lean`:
+
+- `dispatch_found_iff_unique_selector` proves `dispatchMessage` returns
+  `found message` iff the EPD/selector group is a singleton entry whose
+  message is `message`.
+
+This is a characterization of the abstract dispatch table model. It does not
+prove the actual descriptor registry construction, descriptor-derived offsets,
+full descriptor-to-execution-path coverage or Go source refinement.
+
 ## Phase 7-A — micro-message Decode(Encode(x)) round trip (F07)
 
 Phase 7-A adds `MessageRoundTripProof.lean` and starts the F07 message-level
@@ -1191,6 +1203,9 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 - Phase 6-H composes the accepted registry constructor result with end-to-end
   dispatch/wire consistency; actual descriptor registry construction remains
   outside the model.
+- Phase 6-I characterizes a found dispatch result iff the EPD/selector group is
+  a singleton entry with that message; actual descriptor registry construction
+  remains outside the model.
 - Phase 7-A proves `Decode(Encode(x)) = x` for a generic micro-message with one
   header octet and an optional one-octet length-delimited payload; it does not
   prove the reverse direction, full message layouts, Descriptor-driven
@@ -1280,6 +1295,7 @@ lake env lean InstanceTreeFallbackProof.lean
 lake env lean InstanceTreeHeadMatchProof.lean
 lake env lean InstanceTreeResolutionCasesProof.lean
 lake env lean MessageDispatchProof.lean
+lake env lean DispatchFoundIffProof.lean
 lake env lean MessageRoundTripProof.lean
 lake env lean MessageReverseRoundTripProof.lean
 lake env lean TwoFieldRoundTripProof.lean
@@ -1315,7 +1331,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/4-B/4-C/4-D/4-E/4-F/4-G/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/4-B/4-C/4-D/4-E/4-F/4-G/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
@@ -1354,7 +1370,7 @@ lake env lean RegistryBuildDispatchProof.lean
    header-selector extraction, registry well-formedness, a sound/complete
    checker, accept/reject constructor contract, end-to-end consistency and
    constructor-composed consistency are now modelled by Phases
-   6-B/6-C/6-D/6-E/6-F/6-G/6-H).
+   6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I).
 5. Complete F07: lift the micro-message, two-field, arbitrary octet-field list,
    optional-presence, arbitrary-width field-list packing and byte-aligned
    field-list round trips and encoded length to full Descriptor-driven layouts,
