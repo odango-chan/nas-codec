@@ -40,9 +40,10 @@ actually called by those roots.
   `ciot_condition_bindings_snapshot`, `ciot_length_derivation_snapshot`.
 - `CiotFirstOctetProof.lean`: `ciot_cp_first_octet_range`,
   `ciot_invalid_data_type_range`, `ciot_first_octet_ranges`.
+- `CiotOccurrenceSnapshotProof.lean`: `ciot_occurrence_snapshot`.
 
-Snapshot counts at this HEAD: 83 proof modules, 342 theorem declarations,
-327 axiom-audit records.
+Snapshot counts at this HEAD: 84 proof modules, 343 theorem declarations,
+328 axiom-audit records.
 
 ### T0 executable evidence
 

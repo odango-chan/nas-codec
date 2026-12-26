@@ -19,7 +19,7 @@ constants/theorems. It is a review aid, not a `Load`-fidelity proof.
 | CP/SMS payload value bounds 1..254 | Ciot model `LegalCiot`; no dedicated snapshot field | model-level only |
 | location additional/payload value bounds 0..253 | Ciot model `LegalCiot`; no dedicated snapshot field | model-level only |
 | additional-information length derivation rule/fields | `ciot_length_derivation_snapshot` | snapshot |
-| occurrence metadata: IEI 111, width 8, format 5, category 4, presence 2, length indicator 1, value min 2/max 255, condition rule | loaded metadata output only; no Lean occurrence snapshot | missing in Lean snapshot |
+| occurrence metadata: IEI 111, width 8, format 5, category 4, presence 2, length indicator 1, value min 2/max 255, condition rule | `ciot_occurrence_snapshot` (PR #131) | snapshot |
 
 Important limits:
 
