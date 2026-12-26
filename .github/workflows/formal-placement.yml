@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthReadNoneIffProof LengthReadSomeIffProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessRelationProof ReadinessNotReadyProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceResolutionSoundnessProof InstanceResolutionExistenceProof InstanceResolutionIffProof InstanceResolutionNoneIffProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof DispatchFoundIffProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof ByteFieldListLengthIffProof OptionalFieldProof ErrorBoundaryProof SliceWithinIffProof CheckedUInt64NoneIffProof CheckedUInt64SomeIffProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof PlacementShiftWithinIffProof PlacementShiftDisjointIffProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof CiotContainerSemanticsProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthReadNoneIffProof LengthReadSomeIffProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessRelationProof ReadinessNotReadyProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceResolutionSoundnessProof InstanceResolutionExistenceProof InstanceResolutionIffProof InstanceResolutionNoneIffProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof DispatchFoundIffProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof ByteFieldListLengthIffProof OptionalFieldProof ErrorBoundaryProof SliceWithinIffProof CheckedUInt64NoneIffProof CheckedUInt64SomeIffProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof PlacementShiftWithinIffProof PlacementShiftDisjointIffProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof CiotContainerSemanticsProof CiotContainerValidityProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -106,6 +106,7 @@ jobs:
           lake env lean RegistryDispatchProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean RegistryBuildDispatchProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean CiotContainerSemanticsProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotContainerValidityProof.lean 2>&1 | tee -a proof-audit.log
           if grep -q 'sorryAx' proof-audit.log; then
             echo "Forbidden sorryAx dependency detected"
             exit 1
@@ -427,6 +428,8 @@ jobs:
               "resolve_instance_none_iff_no_matching_member",
               "decode_encode_ciot",
               "encode_decode_ciot",
+              "decodeCiot_some_legal",
+              "encodeCiot_octets_valid",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

@@ -1234,6 +1234,16 @@ This is a model-level instance serving the `decode_encode_roundtrip` and
 connect to the Go Runtime, Descriptor loading fidelity, full generic layouts,
 error mapping or termination.
 
+`CiotContainerValidityProof.lean` strengthens the same instance:
+
+- `decodeCiot_some_legal`: a successful abstract decode returns a `LegalCiot`
+  value;
+- `encodeCiot_octets_valid`: a legal, byte-valid Ciot message encodes only to
+  values `< 256`.
+
+These serve the instance-level `decode_sound` and `encode_sound` byte-range
+obligations. They do not close the generic model or Go correspondence.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1431,6 +1441,9 @@ error mapping or termination.
 - `CiotSmallDataContainer` is the first real-description model instance: shared
   discriminator octet and three variable-length branches, with both model-level
   round-trip directions proved; Go correspondence remains open.
+- The Ciot instance now has decoder legality and encoder octet-range
+  strengthening; generic Descriptor-load fidelity and Go correspondence remain
+  open.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1514,6 +1527,7 @@ lake env lean RegistryConstructionProof.lean
 lake env lean RegistryDispatchProof.lean
 lake env lean RegistryBuildDispatchProof.lean
 lake env lean CiotContainerSemanticsProof.lean
+lake env lean CiotContainerValidityProof.lean
 ```
 
 ## Next proof obligations
