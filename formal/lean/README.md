@@ -1297,6 +1297,13 @@ This is a Lean rules snapshot, not a Go `Load`-fidelity theorem.
 These are model range facts, not a proof of the Go first-octet scan or a
 generic branch theorem. Reserved DDX=3 remains nas-codec #127 / ca-schemas #57.
 
+`CiotOccurrenceSnapshotProof.lean` adds `ciot_occurrence_snapshot`: the Lean
+occurrence snapshot for `ControlPlaneServiceRequest.ciot_small_data_container`
+(field number 7, IEI 111, width 8, format 5, category 4, presence 2, length
+indicator 1, encoding order 7, value 2..255, condition rule
+`R-CPSERVICEREQ-CIOT-SMALL-DATA-CONTAINER`). It is a snapshot, not a Go
+`Load`-fidelity theorem.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1505,6 +1512,8 @@ generic branch theorem. Reserved DDX=3 remains nas-codec #127 / ca-schemas #57.
   still a snapshot, not a `Load`-fidelity theorem.
 - Ciot first-octet range facts are now proved in Lean; the exhaustive Go scan
   and Go refinement remain test/source-trace evidence only.
+- Ciot occurrence metadata now has a Lean snapshot; it is still not a Go
+  `Load`-fidelity theorem.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1593,6 +1602,7 @@ lake env lean CiotContainerCharacterizationProof.lean
 lake env lean CiotDescriptorInstantiationProof.lean
 lake env lean CiotDescriptorRulesProof.lean
 lake env lean CiotFirstOctetProof.lean
+lake env lean CiotOccurrenceSnapshotProof.lean
 ```
 
 ## Next proof obligations
