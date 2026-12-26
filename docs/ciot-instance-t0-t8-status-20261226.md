@@ -35,6 +35,7 @@ minimum-length bound; PR #139 adds a simple whole-tag-octet `VariantDesc` over
 core bodies, and PR #140 connects WF tag distinctness to branch lookup and the
 round trip; PR #141 connects the core bytes1/bytes2 prefixes to the existing F02
 `encodeBigEndianOctets`/`readLengthAt` primitives, PR #142 characterizes
-successful variant decode, and PR #143 characterizes variant decode failure.
-It remains a small core/variant and does not yet cover the full Schema language
-or Go refinement.
+successful variant decode, PR #143 characterizes variant decode failure, and
+PR #144 adds a minimum-length bound for two-octet core fields. It remains a
+small core/variant and does not yet cover the full Schema language or Go
+refinement.

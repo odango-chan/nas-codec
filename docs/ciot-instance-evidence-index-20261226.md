@@ -50,7 +50,7 @@ actually called by those roots.
 - `CiotOccurrenceSnapshotProof.lean`: `ciot_occurrence_snapshot`.
 - `CiotInstanceSummaryProof.lean`: `ciot_model_correct`,
   `ciot_descriptor_snapshot_complete`.
-- `GenericCoreSemanticsProof.lean`: independent `CoreDesc` (`fixed` / `bytes1` / `bytes2` / `bytes1Min`)
+- `GenericCoreSemanticsProof.lean`: independent `CoreDesc` (`fixed` / `bytes1` / `bytes2` / `bytes1Min` / `bytes2Min`)
   with `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues` and
   `decodeCore_encodeCore`, `encodeCore_decodeCore` plus helper theorems; four
   length-prefix connection theorems to `encodeBigEndianOctets`/`readLengthAt`.

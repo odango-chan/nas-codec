@@ -15,7 +15,7 @@ chain below.
 | Runtime tree | unchanged from accepted `3cadb1057beb3359c482086eae0d3fa986ab2e21` to `e053af6` (only `corpus_integrity_test.go` differs among Go files) |
 | ca-schemas Schema snapshot | PR #52 head `be93b0e826e3b5a890b65d1e3ef0a8af444ba605` |
 | Formal snapshot after variant failure PR | 87 proof modules, 361 theorem declarations, 346 `#print axioms` audits |
-| Latest formal Draft PR | [#143](https://github.com/odango-chan/nas-codec/pull/143), generic variant decode failure characterization, head `434f2e2ff1c91f7ad91b8cc1f0d1c8a8d49e36dd`, CI SUCCESS |
+| Latest formal Draft PR | [#144](https://github.com/odango-chan/nas-codec/pull/144), generic core minimum-length bound for two-octet fields, head `cfa7f1499ec239deebad63860624d4d046a8f0ef`, CI SUCCESS |
 | Integration PR | [#38](https://github.com/odango-chan/nas-codec/pull/38), OPEN / Draft, exact-head CI SUCCESS |
 | Full theorem inventory | [formal-theorem-inventory-20261226.csv](formal-theorem-inventory-20261226.csv) |
 
@@ -418,7 +418,7 @@ not a Lean dependency that already exists.
 | F04 (#43) conditions | 9 | 45 | 11 | 0 | 34 | Three-valued AST, branch selection, presence relations, readiness classification/aggregation/outcomes → condition semantics | No actual Descriptor rule-list readiness walk; no evaluator/condition-to-Go connection |
 | F05 (#44) scope/nesting | 12 | 32 | 9 | 5 | 18 | Lexical scope, instance stack/tree, resolution soundness/existence/iff/none, tree-path cases → reference/nesting semantics | No actual ProtoBuf graph construction, repeated/nested traversal or real reference evaluator |
 | F06 (#45) dispatch/registry | 9 | 35 | 9 | 5 | 21 | EPD/selector lookup, offsets, header selector, registry checker/constructor, dispatch consistency → message selection semantics | No actual descriptor registry construction or full descriptor-to-execution-path coverage |
-| F07 (#46) roundtrip | 19 | 63 | 19 | 12 | 32 | Micro-message, two-field, octet-list, optional, packing, byte-list and encoded-length round trips, the Ciot instance/snapshot bundles, a first generic sequential core (fixed/bytes1/bytes2/bytes1Min) with F02 length-prefix connections, and a generic tag-octet variant over core bodies with WF-to-lookup, success and failure characterization → equivalence theorem | Generic core/variant cover only sequential fields and a whole-tag-octet variant; no shared octet, condition, repeated/nested, placement, delegated payload or Go refinement |
+| F07 (#46) roundtrip | 19 | 63 | 19 | 12 | 32 | Micro-message, two-field, octet-list, optional, packing, byte-list and encoded-length round trips, the Ciot instance/snapshot bundles, a first generic sequential core (fixed/bytes1/bytes2/bytes1Min/bytes2Min) with F02 length-prefix connections, and a generic tag-octet variant over core bodies with WF-to-lookup, success and failure characterization → equivalence theorem | Generic core/variant cover only sequential fields and a whole-tag-octet variant; no shared octet, condition, repeated/nested, placement, delegated payload or Go refinement |
 | F08 (#47) errors/termination | 13 | 43 | 6 | 2 | 35 | Checked UInt64, bounded slice, rejection, error propagation, fuel traversal, correspondence → total/failure semantics | No actual Go loop/termination bound, no complete Runtime error-code mapping |
 
 Examples of root theorems (full list in the CSV):
@@ -516,7 +516,8 @@ snapshot. PR #132 adds `CiotInstanceSummaryProof.lean` with
 PR #134 adds `GenericCoreSemanticsProof.lean`, an independent first generic core
 `CoreDesc` with `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues` and
 two round-trip theorems for sequential fixed-width / one- and two-octet
-length-prefixed fields (PR #135 adds `bytes2`, PR #137 adds `bytes1Min`).
+length-prefixed fields (PR #135 adds `bytes2`, PR #137 adds `bytes1Min`,
+PR #144 adds `bytes2Min`).
 PR #139 adds `GenericVariantSemanticsProof.lean` with a simple whole-tag-octet
 variant over `CoreDesc` bodies (`VariantDesc`, `findVariantBranch`,
 `decodeVariant`, `encodeVariant`, two round-trip theorems). PR #140 adds
