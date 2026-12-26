@@ -14,15 +14,15 @@ chain below.
 | nas-codec design baseline commit | `e053af699f608f461257ea7328a98f99330b0bef` |
 | Runtime tree | unchanged from accepted `3cadb1057beb3359c482086eae0d3fa986ab2e21` to `e053af6` (only `corpus_integrity_test.go` differs among Go files) |
 | ca-schemas Schema snapshot | PR #52 head `be93b0e826e3b5a890b65d1e3ef0a8af444ba605` |
-| Formal snapshot after variant characterization PR | 87 proof modules, 360 theorem declarations, 345 `#print axioms` audits |
-| Latest formal Draft PR | [#142](https://github.com/odango-chan/nas-codec/pull/142), successful generic variant decode characterization, head `7b6fb33bf11e58d47c90b416bf93cdf2b88a71c0`, CI SUCCESS |
+| Formal snapshot after variant failure PR | 87 proof modules, 361 theorem declarations, 346 `#print axioms` audits |
+| Latest formal Draft PR | [#143](https://github.com/odango-chan/nas-codec/pull/143), generic variant decode failure characterization, head `434f2e2ff1c91f7ad91b8cc1f0d1c8a8d49e36dd`, CI SUCCESS |
 | Integration PR | [#38](https://github.com/odango-chan/nas-codec/pull/38), OPEN / Draft, exact-head CI SUCCESS |
 | Full theorem inventory | [formal-theorem-inventory-20261226.csv](formal-theorem-inventory-20261226.csv) |
 
-The 360-row inventory CSV is the machine-readable companion to this document.
+The 361-row inventory CSV is the machine-readable companion to this document.
 It contains every theorem declaration at this snapshot with file, line,
 statement, direct theorem calls/callers, a mechanical triage status, the
-intended upper-goal path, and the current gap. It is not a claim that all 360
+intended upper-goal path, and the current gap. It is not a claim that all 361
 theorems are part of one completed proof.
 
 ## 2. What the current formal work does and does not establish
@@ -418,7 +418,7 @@ not a Lean dependency that already exists.
 | F04 (#43) conditions | 9 | 45 | 11 | 0 | 34 | Three-valued AST, branch selection, presence relations, readiness classification/aggregation/outcomes → condition semantics | No actual Descriptor rule-list readiness walk; no evaluator/condition-to-Go connection |
 | F05 (#44) scope/nesting | 12 | 32 | 9 | 5 | 18 | Lexical scope, instance stack/tree, resolution soundness/existence/iff/none, tree-path cases → reference/nesting semantics | No actual ProtoBuf graph construction, repeated/nested traversal or real reference evaluator |
 | F06 (#45) dispatch/registry | 9 | 35 | 9 | 5 | 21 | EPD/selector lookup, offsets, header selector, registry checker/constructor, dispatch consistency → message selection semantics | No actual descriptor registry construction or full descriptor-to-execution-path coverage |
-| F07 (#46) roundtrip | 19 | 62 | 19 | 12 | 31 | Micro-message, two-field, octet-list, optional, packing, byte-list and encoded-length round trips, the Ciot instance/snapshot bundles, a first generic sequential core (fixed/bytes1/bytes2/bytes1Min) with F02 length-prefix connections, and a generic tag-octet variant over core bodies with WF-to-lookup and successful-decode characterization → equivalence theorem | Generic core/variant cover only sequential fields and a whole-tag-octet variant; no shared octet, condition, repeated/nested, placement, delegated payload or Go refinement |
+| F07 (#46) roundtrip | 19 | 63 | 19 | 12 | 32 | Micro-message, two-field, octet-list, optional, packing, byte-list and encoded-length round trips, the Ciot instance/snapshot bundles, a first generic sequential core (fixed/bytes1/bytes2/bytes1Min) with F02 length-prefix connections, and a generic tag-octet variant over core bodies with WF-to-lookup, success and failure characterization → equivalence theorem | Generic core/variant cover only sequential fields and a whole-tag-octet variant; no shared octet, condition, repeated/nested, placement, delegated payload or Go refinement |
 | F08 (#47) errors/termination | 13 | 43 | 6 | 2 | 35 | Checked UInt64, bounded slice, rejection, error propagation, fuel traversal, correspondence → total/failure semantics | No actual Go loop/termination bound, no complete Runtime error-code mapping |
 
 Examples of root theorems (full list in the CSV):
@@ -444,7 +444,7 @@ Examples of root theorems (full list in the CSV):
   `traverse_bounded_some_iff`, `traverse_bounded_none_iff`.
 
 The inventory has 89 cross-module integrated theorems, 63 local-helper
-theorems and 208 reusable module-root theorems at this snapshot. These numbers
+theorems and 209 reusable module-root theorems at this snapshot. These numbers
 count syntactic direct references in compiled proof bodies; they do not claim
 that every root theorem is needed by the total theorem. Examples of deliberate
 aliases or local wrappers include `slice_within_take` (alias of
@@ -526,7 +526,8 @@ variant over `CoreDesc` bodies (`VariantDesc`, `findVariantBranch`,
 branch lookup and the round trip. PR #141 connects the core `bytes1`/`bytes2`
 length prefixes to the existing F02 `encodeBigEndianOctets` / `readLengthAt`
 primitives. PR #142 adds `decodeVariant_eq_some_iff`, characterizing successful
-variant decode by tag, branch lookup and core-body decode. This is the first
+variant decode by tag, branch lookup and core-body decode. PR #143 adds
+`decodeVariant_eq_none_iff`, characterizing variant decode failure. This is the first
 model-level instance plus a first generic core/variant; the
 assumptions below remain open and no Go/Descriptor-load connection is claimed.
 

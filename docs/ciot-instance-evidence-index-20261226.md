@@ -56,11 +56,11 @@ actually called by those roots.
   length-prefix connection theorems to `encodeBigEndianOctets`/`readLengthAt`.
 - `GenericVariantSemanticsProof.lean`: simple whole-tag-octet `VariantDesc` over
   `CoreDesc` bodies with `findVariantBranch`, `decodeVariant`, `encodeVariant`
-  and six theorems including WF tag-distinctness → branch lookup and
-  `decodeVariant_eq_some_iff` successful-decode characterization.
+  and seven theorems including WF tag-distinctness → branch lookup and
+  `decodeVariant_eq_some_iff` / `decodeVariant_eq_none_iff` success/failure characterization.
 
-Snapshot counts at this HEAD: 87 proof modules, 360 theorem declarations,
-345 axiom-audit records.
+Snapshot counts at this HEAD: 87 proof modules, 361 theorem declarations,
+346 axiom-audit records.
 
 ### T0 executable evidence
 
