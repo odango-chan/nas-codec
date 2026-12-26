@@ -1323,6 +1323,8 @@ Ciot instance yet.
 The same module proves
 `encodeCoreStep_bytes1_eq_encodeBigEndianOctets`,
 `encodeCoreStep_bytes2_eq_encodeBigEndianOctets`,
+`encodeCoreStep_bytes1Min_eq_encodeBigEndianOctets`,
+`encodeCoreStep_bytes2Min_eq_encodeBigEndianOctets`,
 `readLengthAt_encodeBigEndianOctets_one` and
 `readLengthAt_encodeBigEndianOctets_two`, connecting the core length prefixes
 to the existing F02 `encodeBigEndianOctets` / `readLengthAt` primitives.

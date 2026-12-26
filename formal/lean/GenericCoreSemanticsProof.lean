@@ -383,6 +383,28 @@ theorem encodeCoreStep_bytes2_eq_encodeBigEndianOctets
     simp [encodeBigEndianOctets, encodeOctets, Nat.mod_eq_of_lt hdiv]
   simp [encodeCoreStep, h, hlen]
 
+theorem encodeCoreStep_bytes1Min_eq_encodeBigEndianOctets
+    (minLen : Nat) (value : List Nat)
+    (h : minLen ≤ value.length ∧ value.length < 256) :
+    encodeCoreStep (.bytes1Min minLen) value =
+      some (encodeBigEndianOctets 1 value.length ++ value) := by
+  have hlen : encodeBigEndianOctets 1 value.length = [value.length] := by
+    simp [encodeBigEndianOctets, encodeOctets, Nat.mod_eq_of_lt h.2]
+  simp [encodeCoreStep, h, hlen]
+
+theorem encodeCoreStep_bytes2Min_eq_encodeBigEndianOctets
+    (minLen : Nat) (value : List Nat)
+    (h : minLen ≤ value.length ∧ value.length < 65536) :
+    encodeCoreStep (.bytes2Min minLen) value =
+      some (encodeBigEndianOctets 2 value.length ++ value) := by
+  have hdiv : value.length / 256 < 256 := by
+    have hlt : value.length < 256 * 256 := by simpa using h.2
+    exact (Nat.div_lt_iff_lt_mul (by decide : 0 < 256)).mpr hlt
+  have hlen : encodeBigEndianOctets 2 value.length =
+      [value.length / 256, value.length % 256] := by
+    simp [encodeBigEndianOctets, encodeOctets, Nat.mod_eq_of_lt hdiv]
+  simp [encodeCoreStep, h, hlen]
+
 theorem readLengthAt_encodeBigEndianOctets_one
     (value : List Nat) (tail : List Nat) (h : value.length < 256) :
     readLengthAt (encodeBigEndianOctets 1 value.length ++ tail) 0 1 =
@@ -404,6 +426,8 @@ theorem readLengthAt_encodeBigEndianOctets_two
 #print axioms encodeCore_decodeCore
 #print axioms encodeCoreStep_bytes1_eq_encodeBigEndianOctets
 #print axioms encodeCoreStep_bytes2_eq_encodeBigEndianOctets
+#print axioms encodeCoreStep_bytes1Min_eq_encodeBigEndianOctets
+#print axioms encodeCoreStep_bytes2Min_eq_encodeBigEndianOctets
 #print axioms readLengthAt_encodeBigEndianOctets_one
 #print axioms readLengthAt_encodeBigEndianOctets_two
 

@@ -461,6 +461,8 @@ jobs:
               "encodeCore_decodeCore",
               "encodeCoreStep_bytes1_eq_encodeBigEndianOctets",
               "encodeCoreStep_bytes2_eq_encodeBigEndianOctets",
+              "encodeCoreStep_bytes1Min_eq_encodeBigEndianOctets",
+              "encodeCoreStep_bytes2Min_eq_encodeBigEndianOctets",
               "readLengthAt_encodeBigEndianOctets_one",
               "readLengthAt_encodeBigEndianOctets_two",
               "decodeVariant_encodeVariant",
