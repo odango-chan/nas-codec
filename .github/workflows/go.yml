@@ -196,6 +196,7 @@ jobs:
             TestCIoTSharedDiscriminator
             TestCandidateDescriptorCiotLoadMetadataFidelity
             TestCandidateDescriptorCiotFieldLevelEvidence
+            TestCandidateDescriptorCiotNegativeEvidence
             TestPhase2F2ExplicitPresenceDescriptor
             TestPhase2F2OptionalScalarPresenceStates
             TestPhase2F2FiveGsMobileIdentityZeroWire
