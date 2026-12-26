@@ -3,11 +3,12 @@ import CiotContainerSemanticsProof
 namespace PlacementProof
 
 /-- Minimal independent descriptor language: a sequential list of fixed-width
-fields and one-octet-length-prefixed byte fields. This is a first generic core,
-not the full Schema language. -/
+fields and one- or two-octet-length-prefixed byte fields. This is a first
+generic core, not the full Schema language. -/
 inductive CoreStep where
   | fixed (width : Nat)
   | bytes1
+  | bytes2
   deriving DecidableEq, Repr
 
 abbrev CoreDesc := List CoreStep
@@ -15,13 +16,15 @@ abbrev CoreDesc := List CoreStep
 def CoreStep.accepts : CoreStep → List Nat → Prop
   | .fixed width, value => value.length = width
   | .bytes1, value => value.length < 256
+  | .bytes2, value => value.length < 65536
 
 def CoreDesc.WellFormed : CoreDesc → Prop
   | [] => True
   | step :: rest =>
       (match step with
        | .fixed width => 0 < width
-       | .bytes1 => True) ∧ WellFormed rest
+       | .bytes1 => True
+       | .bytes2 => True) ∧ WellFormed rest
 
 /-- Independent step decoder. It returns the decoded field value and the
 remaining octets. -/
@@ -34,6 +37,12 @@ def decodeCoreStep : CoreStep → List Nat → Option (List Nat × List Nat)
       if len < 256 ∧ len ≤ rest.length then
         some (rest.take len, rest.drop len)
       else none
+  | .bytes2, hi :: lo :: rest =>
+      let len := hi * 256 + lo
+      if hi < 256 ∧ lo < 256 ∧ len ≤ rest.length then
+        some (rest.take len, rest.drop len)
+      else none
+  | .bytes2, _ => none
 
 /-- Independent sequential decoder: decode every step, returning the list of
 field values and any remaining octets. -/
@@ -58,6 +67,10 @@ def encodeCoreStep : CoreStep → List Nat → Option (List Nat)
       if value.length = width then some value else none
   | .bytes1, value =>
       if value.length < 256 then some (value.length :: value) else none
+  | .bytes2, value =>
+      if value.length < 65536 then
+        some (value.length / 256 :: value.length % 256 :: value)
+      else none
 
 def encodeCore : CoreDesc → List (List Nat) → Option (List Nat)
   | [], values => if values = [] then some [] else none
@@ -109,6 +122,22 @@ theorem decodeCoreStep_encodeCoreStep
       refine ⟨value.length :: value, ?_, ?_⟩
       · simp [encodeCoreStep, h]
       · simp [decodeCoreStep, h]
+  | bytes2 =>
+      simp only [CoreStep.accepts] at h
+      refine ⟨value.length / 256 :: value.length % 256 :: value, ?_, ?_⟩
+      · simp [encodeCoreStep, h]
+      · simp only [decodeCoreStep]
+        have hhi : value.length / 256 < 256 := by
+          have hlt : value.length < 256 * 256 := by simpa using h
+          exact (Nat.div_lt_iff_lt_mul (by decide : 0 < 256)).mpr hlt
+        have hlo : value.length % 256 < 256 := Nat.mod_lt _ (by decide : 0 < 256)
+        have hsum : value.length / 256 * 256 + value.length % 256 = value.length := by
+          simpa [Nat.mul_comm] using Nat.div_add_mod value.length 256
+        have hlen : value.length / 256 * 256 + value.length % 256 ≤
+            (value ++ tail).length := by
+          rw [hsum]
+          simp
+        simp [hhi, hlo, hsum]
 
 theorem decodeCoreStep_some_eq
     (step : CoreStep) (data value tail : List Nat)
@@ -146,6 +175,35 @@ theorem decodeCoreStep_some_eq
             · simp [encodeCoreStep, List.length_take, Nat.min_eq_left hle, hlen]
             · simp [List.take_append_drop]
           · simp at h
+  | bytes2 =>
+      cases data with
+      | nil => simp [decodeCoreStep] at h
+      | cons hi restData =>
+          cases restData with
+          | nil => simp [decodeCoreStep] at h
+          | cons lo rest =>
+              simp only [decodeCoreStep] at h
+              split at h
+              · rename_i hcond
+                rcases hcond with ⟨hhi, hlo, hle⟩
+                simp only [Option.some.injEq, Prod.mk.injEq] at h
+                rcases h with ⟨hvalue, htail⟩
+                subst hvalue
+                subst htail
+                have hvalueLen : (rest.take (hi * 256 + lo)).length =
+                    hi * 256 + lo := by
+                  rw [List.length_take]
+                  exact Nat.min_eq_left hle
+                have hdiv : (hi * 256 + lo) / 256 = hi := by omega
+                have hmod : (hi * 256 + lo) % 256 = lo := by omega
+                have hlt : (rest.take (hi * 256 + lo)).length < 65536 := by
+                  rw [hvalueLen]
+                  omega
+                have hlt' : hi * 256 + lo < 65536 := by omega
+                refine ⟨hi :: lo :: rest.take (hi * 256 + lo), ?_, ?_⟩
+                · simp [encodeCoreStep, hlt', hvalueLen, hdiv, hmod]
+                · simp [List.take_append_drop]
+              · simp at h
 
 theorem decodeCore_encodeCore
     (desc : CoreDesc) (values : List (List Nat))
