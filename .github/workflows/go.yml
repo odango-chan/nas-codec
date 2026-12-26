@@ -195,6 +195,7 @@ jobs:
             TestRegistrationRequestSUCIMultipleActiveIdentityInstances
             TestCIoTSharedDiscriminator
             TestCandidateDescriptorCiotLoadMetadataFidelity
+            TestCandidateDescriptorCiotFieldLevelEvidence
             TestPhase2F2ExplicitPresenceDescriptor
             TestPhase2F2OptionalScalarPresenceStates
             TestPhase2F2FiveGsMobileIdentityZeroWire
