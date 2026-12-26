@@ -67,6 +67,22 @@ The loaded occurrence metadata for the real
 This matches the Schema source fields and the Ciot model's first-octet / branch
 / length structure at the level recorded above.
 
+### 3.1 Executable metadata-fidelity test
+
+The integration branch also contains
+`ciot_load_metadata_fidelity_test.go`
+(`TestCandidateDescriptorCiotLoadMetadataFidelity`), which uses package-internal
+accessors to assert the actual `Load` result for the fixed Descriptor:
+`ieMeta`, `wireMeta`, per-field bit coordinates, value bounds, condition
+bindings, layout steps, length derivation and the occurrence metadata.
+
+Two fixes were needed in that concurrently added test before it could run:
+`protoreflect.FullName` was formatted with `.String()` instead of `string(...)`,
+and the expected location enum value omitted the actual `_CONTAINER` suffix.
+After those fixes the test passes locally with the pinned Descriptor; see
+[ciot-instance-load-test-evidence-20261226.txt](ciot-instance-load-test-evidence-20261226.txt).
+This is executable T0 test evidence, not a formal proof of `Load` fidelity.
+
 ## 4. What is still missing for T0
 
 The following are **not proved** and are required for T0:
@@ -86,9 +102,10 @@ The following are **not proved** and are required for T0:
    `CiotSmallDataContainer` and its branch messages are non-dispatchable IE
    messages; `Schema.MessageByFullName` does not return them. The loaded rule
    steps are visible through `Schema.Rule`, but the actual loaded per-field
-   bit coordinates (`fieldsByMessage`, `wireMeta`) are private. The field bit
-   coordinates used in the Ciot Lean model were checked against the Schema
-   source (`nas_5gmm_ies.proto`), not through a public loaded-metadata view.
+   bit coordinates (`fieldsByMessage`, `wireMeta`) are private. The new
+   package-internal `TestCandidateDescriptorCiotLoadMetadataFidelity` test
+   checks them as executable evidence, but the public API still does not expose
+   them and no Lean theorem models them.
 5. **No generic mapping theorem.** The model is hand-shaped for the Ciot
    structure; a generic Descriptor/rule interpreter and its Load-fidelity proof
    remain open.
