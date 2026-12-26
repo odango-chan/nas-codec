@@ -31,7 +31,8 @@ lengths; `clause`/`table` are the Schema metadata for the message.
 - This is a structural inventory of messages, not a per-message proof of
   protocol conformance or Runtime coverage.
 - It does not list the seven outer IE formats or rule-kind counts; those need a
-  separate generic Schema-language inventory.
+  separate generic Schema-language inventory (see
+  [nas-p2-rule-inventory-20261226.md](nas-p2-rule-inventory-20261226.md)).
 - The matrix includes only top-level dispatchable messages from
   `Schema.Messages()`, not nested IE value messages.
 - No claim is made that all message paths are executable, supported or proved.
