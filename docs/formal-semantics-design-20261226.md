@@ -15,7 +15,7 @@ chain below.
 | Runtime tree | unchanged from accepted `3cadb1057beb3359c482086eae0d3fa986ab2e21` to `e053af6` (only `corpus_integrity_test.go` differs among Go files) |
 | ca-schemas Schema snapshot | PR #52 head `be93b0e826e3b5a890b65d1e3ef0a8af444ba605` |
 | Formal snapshot after generic core PR | 86 proof modules, 350 theorem declarations, 335 `#print axioms` audits |
-| Latest formal Draft PR | [#134](https://github.com/odango-chan/nas-codec/pull/134), independent generic core descriptor semantics, head `7aa8e56116c1b926fe9dbd7e35e20f263b4ff98b`, CI SUCCESS |
+| Latest formal Draft PR | [#135](https://github.com/odango-chan/nas-codec/pull/135), generic core extended with two-octet lengths, head `3c210a116b7d572518a7813e5072292884ac3108`, CI SUCCESS |
 | Integration PR | [#38](https://github.com/odango-chan/nas-codec/pull/38), OPEN / Draft, exact-head CI SUCCESS |
 | Full theorem inventory | [formal-theorem-inventory-20261226.csv](formal-theorem-inventory-20261226.csv) |
 
@@ -418,7 +418,7 @@ not a Lean dependency that already exists.
 | F04 (#43) conditions | 9 | 45 | 11 | 0 | 34 | Three-valued AST, branch selection, presence relations, readiness classification/aggregation/outcomes → condition semantics | No actual Descriptor rule-list readiness walk; no evaluator/condition-to-Go connection |
 | F05 (#44) scope/nesting | 12 | 32 | 9 | 5 | 18 | Lexical scope, instance stack/tree, resolution soundness/existence/iff/none, tree-path cases → reference/nesting semantics | No actual ProtoBuf graph construction, repeated/nested traversal or real reference evaluator |
 | F06 (#45) dispatch/registry | 9 | 35 | 9 | 5 | 21 | EPD/selector lookup, offsets, header selector, registry checker/constructor, dispatch consistency → message selection semantics | No actual descriptor registry construction or full descriptor-to-execution-path coverage |
-| F07 (#46) roundtrip | 18 | 52 | 17 | 9 | 26 | Micro-message, two-field, octet-list, optional, packing, byte-list and encoded-length round trips, the Ciot instance/snapshot bundles, and a first generic sequential core (fixed/bytes1) with round-trip theorems → equivalence theorem | Generic core covers only sequential fixed and one-octet length-prefixed fields; no shared octet, condition, oneof, repeated/nested, placement, delegated payload or Go refinement |
+| F07 (#46) roundtrip | 18 | 52 | 17 | 9 | 26 | Micro-message, two-field, octet-list, optional, packing, byte-list and encoded-length round trips, the Ciot instance/snapshot bundles, and a first generic sequential core (fixed/bytes1/bytes2) with round-trip theorems → equivalence theorem | Generic core covers only sequential fixed and one-/two-octet length-prefixed fields; no shared octet, condition, oneof, repeated/nested, placement, delegated payload or Go refinement |
 | F08 (#47) errors/termination | 13 | 43 | 6 | 2 | 35 | Checked UInt64, bounded slice, rejection, error propagation, fuel traversal, correspondence → total/failure semantics | No actual Go loop/termination bound, no complete Runtime error-code mapping |
 
 Examples of root theorems (full list in the CSV):
@@ -515,8 +515,8 @@ snapshot. PR #132 adds `CiotInstanceSummaryProof.lean` with
 `ciot_model_correct` and `ciot_descriptor_snapshot_complete` instance bundles.
 PR #134 adds `GenericCoreSemanticsProof.lean`, an independent first generic core
 `CoreDesc` with `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues` and
-two round-trip theorems for sequential fixed-width / one-octet length-prefixed
-fields. This is the first model-level instance plus a first generic core; the
+two round-trip theorems for sequential fixed-width / one- and two-octet
+length-prefixed fields (PR #135 adds `bytes2`). This is the first model-level instance plus a first generic core; the
 assumptions below remain open and no Go/Descriptor-load connection is claimed.
 
 What is still assumed or tested, not proved:
