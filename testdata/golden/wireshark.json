@@ -1,0 +1,417 @@
+{
+  "RegistrationRequest": {
+    "mm.for": "five_gs_registration_type.for",
+    "mm.5gs_reg_type": "five_gs_registration_type.five_gs_registration_type_value",
+    "mm.tsc.h1": "ng_ksi.tsc",
+    "mm.nas_key_set_id.h1": "ng_ksi.nas_key_set_identifier",
+    "mm.5g_ea0": "ue_security_capability.five_g_ea0",
+    "mm.ia0": "ue_security_capability.five_g_ia0",
+    "mm.128_5g_ea1": "ue_security_capability.n_128_five_g_ea1",
+    "mm.5g_128_ia1": "ue_security_capability.n_128_five_g_ia1",
+    "mm.128_5g_ea2": "ue_security_capability.n_128_five_g_ea2",
+    "mm.5g_128_ia2": "ue_security_capability.n_128_five_g_ia2",
+    "mm.128_5g_ea3": "ue_security_capability.n_128_five_g_ea3",
+    "mm.5g_128_ia3": "ue_security_capability.n_128_five_g_ia3",
+    "mm.5g_ea4": "ue_security_capability.five_g_ea4",
+    "mm.5g_128_ia4": "ue_security_capability.five_g_ia4",
+    "mm.5g_ea5": "ue_security_capability.five_g_ea5",
+    "mm.5g_ia5": "ue_security_capability.five_g_ia5",
+    "mm.5g_ea6": "ue_security_capability.five_g_ea6",
+    "mm.5g_ia6": "ue_security_capability.five_g_ia6",
+    "mm.5g_ea7": "ue_security_capability.five_g_ea7",
+    "mm.5g_ia7": "ue_security_capability.five_g_ia7",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "RegistrationAccept": {
+    "mm.reg_res.res": "five_gs_registration_result.five_gs_registration_result_value",
+    "mm.reg_res.sms_all": "five_gs_registration_result.sms_allowed",
+    "mm.reg_res.nssaa_perf": "five_gs_registration_result.nssaa_performed",
+    "mm.reg_res.emergency_reg": "five_gs_registration_result.emergency_registered",
+    "mm.reg_res.disaster_roaming_reg_res": "five_gs_registration_result.disaster_roaming_registration_result_value",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "SecurityModeCommand": {
+    "mm.nas_sec_algo_enc": "selected_nas_security_algorithms.type_of_ciphering_algorithm",
+    "mm.nas_sec_algo_ip": "selected_nas_security_algorithms.type_of_integrity_protection_algorithm",
+    "mm.tsc": "ng_ksi.tsc",
+    "mm.nas_key_set_id": "ng_ksi.nas_key_set_identifier",
+    "mm.5g_ea0": "replayed_ue_security_capabilities.five_g_ea0",
+    "mm.ia0": "replayed_ue_security_capabilities.five_g_ia0",
+    "mm.128_5g_ea1": "replayed_ue_security_capabilities.n_128_five_g_ea1",
+    "mm.5g_128_ia1": "replayed_ue_security_capabilities.n_128_five_g_ia1",
+    "mm.128_5g_ea2": "replayed_ue_security_capabilities.n_128_five_g_ea2",
+    "mm.5g_128_ia2": "replayed_ue_security_capabilities.n_128_five_g_ia2",
+    "mm.128_5g_ea3": "replayed_ue_security_capabilities.n_128_five_g_ea3",
+    "mm.5g_128_ia3": "replayed_ue_security_capabilities.n_128_five_g_ia3",
+    "mm.5g_ea4": "replayed_ue_security_capabilities.five_g_ea4",
+    "mm.5g_128_ia4": "replayed_ue_security_capabilities.five_g_ia4",
+    "mm.5g_ea5": "replayed_ue_security_capabilities.five_g_ea5",
+    "mm.5g_ia5": "replayed_ue_security_capabilities.five_g_ia5",
+    "mm.5g_ea6": "replayed_ue_security_capabilities.five_g_ea6",
+    "mm.5g_ia6": "replayed_ue_security_capabilities.five_g_ia6",
+    "mm.5g_ea7": "replayed_ue_security_capabilities.five_g_ea7",
+    "mm.5g_ia7": "replayed_ue_security_capabilities.five_g_ia7",
+    "mm.hdp": "additional_five_g_security_information.hdp",
+    "mm.rinmr": "additional_five_g_security_information.rinmr",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "AuthenticationRequest": {
+    "mm.tsc": "ng_ksi.tsc",
+    "mm.nas_key_set_id": "ng_ksi.nas_key_set_identifier",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "DlNasTransport": {
+    "mm.pld_cont_type": "payload_container_type.payload_container_type_value",
+    "mm.5gmm_cause": "five_gmm_cause.cause_value",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "UlNasTransport": {
+    "mm.pld_cont_type": "payload_container_type.payload_container_type_value",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "PduSessionEstablishmentAccept": {
+    "sm.sel_sc_mode": "selected_ssc_mode.ssc_mode_value",
+    "sm.pdu_session_type": "selected_pdu_session_type.pdu_session_type_value",
+    "sm.unit_for_session_ambr_dl": "session_ambr.unit_for_session_ambr_for_downlink",
+    "sm.session_ambr_dl": "session_ambr.session_ambr_for_downlink",
+    "sm.unit_for_session_ambr_ul": "session_ambr.unit_for_session_ambr_for_uplink",
+    "sm.session_ambr_ul": "session_ambr.session_ambr_for_uplink",
+    "sm.qos_rule_id": "authorized_qos_rules.qos_rules[].qos_rule_identifier",
+    "sm.rop": "authorized_qos_rules.qos_rules[].rule_operation_code",
+    "sm.dqr": "authorized_qos_rules.qos_rules[].dqr",
+    "sm.nof_pkt_filters": "authorized_qos_rules.qos_rules[].number_of_packet_filters",
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionEstablishmentRequest": {
+    "sm.int_prot_max_data_rate_ul": "integrity_protection_maximum_data_rate.uplink",
+    "sm.int_prot_max_data_rate_dl": "integrity_protection_maximum_data_rate.downlink",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionModificationRequest": {
+    "sm.qos_rule_id": "requested_qos_rules.qos_rules[].qos_rule_identifier",
+    "sm.rop": "requested_qos_rules.qos_rules[].rule_operation_code",
+    "sm.dqr": "requested_qos_rules.qos_rules[].dqr",
+    "sm.nof_pkt_filters": "requested_qos_rules.qos_rules[].number_of_packet_filters",
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionModificationCommand": {
+    "sm.qos_rule_id": "authorized_qos_rules.qos_rules[].qos_rule_identifier",
+    "sm.rop": "authorized_qos_rules.qos_rules[].rule_operation_code",
+    "sm.dqr": "authorized_qos_rules.qos_rules[].dqr",
+    "sm.nof_pkt_filters": "authorized_qos_rules.qos_rules[].number_of_packet_filters",
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "AuthenticationFailure": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "RegistrationReject": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "DeregistrationRequestUeTerminated": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value",
+    "mm.acc_type": "de_registration_type.access_type",
+    "mm.re_reg_req": "de_registration_type.re_registration_required",
+    "mm.switch_off": "de_registration_type.switchoff",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "ServiceReject": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "SecurityModeReject": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "FiveGmmStatus": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "PduSessionEstablishmentReject": {
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionModificationReject": {
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionModificationCommandReject": {
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionReleaseRequest": {
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionReleaseReject": {
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionReleaseCommand": {
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionReleaseComplete": {
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "FiveGsmStatus": {
+    "sm.5gsm_cause": "five_gsm_cause.cause",
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "IdentityRequest": {
+    "mm.type_id": "identity_type.type_ofidentity",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "Notification": {
+    "cmn.acc_type": "access_type.access_type",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "AuthenticationResult": {
+    "mm.tsc": "ng_ksi.tsc",
+    "mm.nas_key_set_id": "ng_ksi.nas_key_set_identifier",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "ServiceRequest": {
+    "mm.tsc": "ng_ksi.tsc",
+    "mm.nas_key_set_id": "ng_ksi.nas_key_set_identifier",
+    "mm.serv_type": "service_type.service_type_value",
+    "mm.type_id": "five_g_s_tmsi.type_of_identity",
+    "amf_set_id": "five_g_s_tmsi.five_g_s_tmsi.amf_set_id",
+    "amf_pointer": "five_g_s_tmsi.five_g_s_tmsi.amf_pointer",
+    "5g_tmsi": "five_g_s_tmsi.five_g_s_tmsi.five_g_tmsi",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "ControlPlaneServiceRequest": {
+    "mm.ctrl_plane_serv_type": "control_plane_service_type.control_plane_service_typevalue",
+    "mm.tsc.h1": "ng_ksi.tsc",
+    "mm.nas_key_set_id.h1": "ng_ksi.nas_key_set_identifier",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "DeregistrationRequestUeOriginating": {
+    "mm.acc_type": "de_registration_type.access_type",
+    "mm.re_reg_req": "de_registration_type.re_registration_required",
+    "mm.switch_off": "de_registration_type.switchoff",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "IdentityResponse": {
+    "mm.type_id": "mobile_identity.type_of_identity",
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "AuthenticationResponse": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "AuthenticationReject": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "RegistrationComplete": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "DeregistrationAcceptUeOriginating": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "DeregistrationAcceptUeTerminated": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "ServiceAccept": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "ConfigurationUpdateCommand": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "ConfigurationUpdateComplete": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "NotificationResponse": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "SecurityModeComplete": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "NetworkSliceSpecificAuthenticationCommand": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "NetworkSliceSpecificAuthenticationComplete": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "NetworkSliceSpecificAuthenticationResult": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "RelayKeyRequest": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "RelayKeyAccept": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "RelayKeyReject": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "RelayAuthenticationRequest": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "RelayAuthenticationResponse": {
+    "epd": "extended_protocol_discriminator",
+    "mm.message_type": "message_type",
+    "security_header_type": "security_header_type"
+  },
+  "PduSessionAuthenticationCommand": {
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionAuthenticationComplete": {
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionAuthenticationResult": {
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "PduSessionModificationComplete": {
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "ServiceLevelAuthenticationCommand": {
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "ServiceLevelAuthenticationComplete": {
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "RemoteUeReport": {
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  },
+  "RemoteUeReportResponse": {
+    "epd": "extended_protocol_discriminator",
+    "sm.message_type": "message_type",
+    "pdu_session_id": "pdu_session_identity",
+    "proc_trans_id": "procedure_transaction_identity"
+  }
+}
