@@ -1,6 +1,9 @@
 package nascodec
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 // TestDecodeOverlappingFramingAndInnerErrors records observable error precedence
 // for two IE-value cases. Each overlap has a single-fault control that proves
@@ -46,7 +49,7 @@ func TestDecodeOverlappingFramingAndInnerErrors(t *testing.T) {
 				t.Fatalf("decode error = %v (code %s), want %s", err, CodeOf(err), tc.want)
 			}
 			var detail *Error
-			if !AsError(err, &detail) {
+			if !errors.As(err, &detail) {
 				t.Fatalf("decode error %T is not *Error", err)
 			}
 			t.Logf("code=%s offset=%d field=%q rule_id=%q message_type=%q",
