@@ -145,22 +145,22 @@ func TestCandidateDescriptorCiotLoadMetadataFidelity(t *testing.T) {
 	}
 	fieldStep, oneofStep, lengthStep, endStep := layoutStepField, layoutStepOneofVariant, layoutStepLengthField, layoutStepEnd
 	requireLayout("R-5GMM-CIOT-CONTAINER-LAYOUT", container, []struct {
-		kind int32
+		kind  int32
 		field string
 	}{{fieldStep, "data_type"}, {oneofStep, "contents"}, {endStep, ""}})
 	if !schema.rules["R-5GMM-CIOT-CONTAINER-LAYOUT"].ElementLayout.Steps[1].SharesDiscriminatorOctet {
 		t.Fatal("container contents step lost shares_discriminator_octet")
 	}
 	requireLayout("R-5GMM-CIOT-CONTROL-PLANE-USER-DATA-LAYOUT", cp, []struct {
-		kind int32
+		kind  int32
 		field string
 	}{{fieldStep, "ddx"}, {fieldStep, "pdu_session_identity"}, {fieldStep, "control_plane_user_data"}, {endStep, ""}})
 	requireLayout("R-5GMM-CIOT-SMS-DATA-LAYOUT", sms, []struct {
-		kind int32
+		kind  int32
 		field string
 	}{{fieldStep, "spare_bits"}, {fieldStep, "sms_message"}, {endStep, ""}})
 	locationRule := requireLayout("R-5GMM-CIOT-LOCATION-SERVICES-LAYOUT", location, []struct {
-		kind int32
+		kind  int32
 		field string
 	}{{fieldStep, "ddx"}, {fieldStep, "spare_bits"}, {lengthStep, "length_of_additional_information"}, {fieldStep, "additional_information"}, {fieldStep, "location_services_message"}, {endStep, ""}})
 	if locationRule.ElementLayout.Steps[2].LengthWidth != lengthIndicatorOne ||
