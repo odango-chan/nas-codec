@@ -11,9 +11,9 @@ Fixed source snapshot: `d8a460dd18ba28580d982c0eba4e633198c044b9`, PR #38 integr
 - NasLengthDerivationRule (7) and NasLengthDerivationCase (5).
 
 Current source trace:
-- 36 fields are converted and have a Runtime consumer path identified;
+- 35 fields are converted and have a Runtime consumer path identified;
 - 1 field (`NasPlacementSegment.notes`) is not copied to Runtime;
-- 1 field (`NasLengthDerivationCase.discriminator_field`) is converted into `LengthDerivationCase.DiscriminatorField` but no production Runtime read was found.
+- 2 fields are converted but no production Runtime read was found: `NasPlacementRule.kind` and `NasLengthDerivationCase.discriminator_field`.
 
 The CSV records field numbers, Proto line numbers, internal members, converter line numbers, consumer functions/source lines and status.
 
