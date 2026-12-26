@@ -18,6 +18,8 @@ The negative decode evidence is
 [ciot-instance-negative-evidence-20261226.md](ciot-instance-negative-evidence-20261226.md).
 The value-length boundary evidence is
 [ciot-instance-boundary-evidence-20261226.md](ciot-instance-boundary-evidence-20261226.md).
+The exhaustive first-octet evidence is
+[ciot-instance-first-octet-evidence-20261226.md](ciot-instance-first-octet-evidence-20261226.md).
 The first T5 Go call-path trace is
 [ciot-instance-go-call-path-trace-20261226.md](ciot-instance-go-call-path-trace-20261226.md).
 The collected evidence index is

@@ -57,6 +57,8 @@ Snapshot counts at this HEAD: 82 proof modules, 339 theorem declarations,
 - `TestCandidateDescriptorCiotEncodeNegativeEvidence`: three Encode negatives.
 - `TestCandidateDescriptorCiotBoundaryEvidence`: CP min and CP/SMS/location
   maximum value-length boundaries.
+- `TestCandidateDescriptorCiotFirstOctetEvidence`: exhaustive first-octet scan
+  (256 values; reserved DDX=3 excluded).
 
 All are in the Go workflow's required candidate-descriptor test list.
 
