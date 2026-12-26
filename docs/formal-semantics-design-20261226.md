@@ -322,6 +322,26 @@ instead of literal equality. The important separation is:
 
 A theorem for one layer must not be presented as a theorem for another layer.
 
+### 4.1 T0–T5 working labels
+
+The end-to-end evidence tracking uses these working labels; they are a
+decomposition of the draft theorem, not additional proved claims.
+
+| Label | Obligation | Main Lean target names |
+|---|---|---|
+| T0 | Load fidelity: `Load` produces a `WF` model and preserves field paths, bit regions, formats, length bases, conditions, scopes and dispatch keys | `load_wf_sound`, `load_metadata_faithful` |
+| T1 | Decode correctness/completeness and failure behavior | `decode_sound`, `decode_complete`, `decode_error_complete` |
+| T2 | Encode correctness/completeness and failure behavior | `encode_sound`, `encode_complete`, `encode_error_complete` |
+| T3 | Round-trip and canonical/semantic equivalence | `decode_encode_roundtrip`, `encode_decode_canonical`, `encode_decode_semantic` |
+| T4 | Termination and resource bounds | `decode_total`, `encode_total` plus bounded recursion/fuel |
+| T5 | Go implementation correspondence | `runtime_decode_refines`, `runtime_encode_refines` |
+
+T1 and T2 each need separate success-correctness and no-missed-legal-input
+statements; a round-trip result alone does not establish either direction's
+independent correctness. The current fixed-baseline and dependency-closure
+report is
+[ciot-instance-baseline-and-closure-20261226.md](ciot-instance-baseline-and-closure-20261226.md).
+
 ## 5. Dependency graph derived from the total theorem
 
 ```text

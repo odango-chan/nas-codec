@@ -1,0 +1,15 @@
+﻿schema_version=2.4.0 registry=8 spec=3GPP TS 24.501 V19.6.2
+TOP LEVEL MESSAGE COUNT 58
+ TOP ca.protocol.nas.v1.DlNasTransport
+ TOP ca.protocol.nas.v1.UlNasTransport
+NON-DISPATCHABLE ca.protocol.nas.v1.CiotSmallDataContainer
+NON-DISPATCHABLE ca.protocol.nas.v1.CiotControlPlaneUserData
+NON-DISPATCHABLE ca.protocol.nas.v1.CiotSmsData
+NON-DISPATCHABLE ca.protocol.nas.v1.CiotLocationServicesMessage
+RULE R-5GMM-CIOT-CONTAINER-LAYOUT kind=2 readiness=1 spec="3GPP TS 24.501 V19.6.2 clause 9.11.3.18B, figures 9.11.3.18B.2 to 9.11.3.18B.4" summary="The CIoT small data container value part starts with the data type in bits 8 to 6 of the first octet; the selected contents variant continues in bits 5 to 1 of that same octet and the octets after it."
+RULE R-5GMM-CIOT-DATA-TYPE-VARIANT kind=1 readiness=1 spec="3GPP TS 24.501 V19.6.2 clause 9.11.3.18B, table 9.11.3.18B.1" summary="The data type selects the CIoT small data container contents variant: control plane user data, SMS or the location services message container."
+RULE R-5GMM-CIOT-CONTROL-PLANE-USER-DATA-LAYOUT kind=2 readiness=1 spec="3GPP TS 24.501 V19.6.2 clause 9.11.3.18B, figure 9.11.3.18B.2" summary="For data type Control plane user data the DDX field (bits 5 and 4) and the PDU session identity (bits 3 to 1) share the first value octet with the data type; the control plane user data occupies the remaining value octets."
+RULE R-5GMM-CIOT-SMS-DATA-LAYOUT kind=2 readiness=1 spec="3GPP TS 24.501 V19.6.2 clause 9.11.3.18B, figure 9.11.3.18B.4" summary="For data type SMS bits 5 to 1 of the first value octet are spare zero and the SMS message occupies the remaining value octets."
+RULE R-5GMM-CIOT-LOCATION-SERVICES-LAYOUT kind=2 readiness=1 spec="3GPP TS 24.501 V19.6.2 clause 9.11.3.18B, figure 9.11.3.18B.3" summary="For data type Location services message container the DDX field (bits 5 and 4) and the three spare zero bits (bits 3 to 1) share the first value octet; then a one-octet length of the additional information, the additional information and the location services message payload follow."
+RULE R-5GMM-CIOT-ADDITIONAL-INFORMATION-LENGTH kind=7 readiness=1 spec="3GPP TS 24.501 V19.6.2 clause 9.11.3.18B, figure 9.11.3.18B.3, table 9.11.3.18B.1" summary="The length of the additional information is the octet count of the additional information field that follows it; it is zero when the upper layer location services application provides no routing information."
+OCCURRENCE ControlPlaneServiceRequest.ciot_small_data_container: name=ciot_small_data_container number=7 kind=message format=5 category=4 presence=2 iei=111 iei_width_bits=8 length_indicator=1 repetition=1 encoding_order=7 bit_octet=- bit_msb=- bit_width=- value_min=- value_max=- value_min_octets=2 value_max_octets=255 condition="R-CPSERVICEREQ-CIOT-SMALL-DATA-CONTAINER" layout="" length_derivation="" length_width="" discriminator_source_kind=0 discriminator_source_field=""
