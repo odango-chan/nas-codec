@@ -135,9 +135,9 @@ the Codec PR stack and is not an ancestor of the integration candidate.
 | #65 | 5-B — InstanceScopeProof | `3d84bcd1934b20b5b405f3c39bf67479a3bfe1a2` | [51820583815](https://github.com/odango-chan/nas-codec/actions/runs/51820583815) — SUCCESS |
 
 The Lean workflow builds all eighty-seven proof modules, requires an explicit axiom
-audit for each of 346 named theorems, rejects `sorryAx`, and allows only
+audit for each of 348 named theorems, rejects `sorryAx`, and allows only
 reviewed Lean core axioms (`propext`, `Classical.choice`, `Quot.sound`). The
-snapshot contains 361 theorem declarations in eighty-seven modules; the remaining
+snapshot contains 363 theorem declarations in eighty-seven modules; the remaining
 helper theorems are still kernel-checked by the module build.
 
 ## Relation to the unified candidate
@@ -240,7 +240,7 @@ not a proof of the whole Codec.
 | Ciot first-octet ranges `CiotFirstOctetProof.lean` | CP first-octet range, invalid data-type range, and combined first-octet range facts | Model-level range facts only; no Go scan proof, generic branch theorem or T5 refinement. |
 | Ciot occurrence snapshot `CiotOccurrenceSnapshotProof.lean` | Lean snapshot of ControlPlaneServiceRequest.ciot_small_data_container occurrence metadata (field number, IEI, format, category, presence, length indicator, bounds, condition rule) | Snapshot only; no Go Load-fidelity proof, no Go refinement, no generic schema. |
 | Ciot instance summary `CiotInstanceSummaryProof.lean` | `ciot_model_correct` bundles model soundness/completeness/round-trip/byte range; `ciot_descriptor_snapshot_complete` bundles snapshot facts | Instance-level bundles only; no generic Codec, T0 Load fidelity or T5 Go refinement. |
-| Generic core `GenericCoreSemanticsProof.lean` | Independent `CoreDesc` with fixed-width, one-/two-octet length-prefixed and minimum-length-bounded one-/two-octet fields (`bytes1`/`bytes2`/`bytes1Min`/`bytes2Min`); `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues`; 5 round-trip helper theorems plus 4 F02 `encodeBigEndianOctets`/`readLengthAt` connection theorems | First generic core only; no shared octet, oneof, condition, repeated/nested scope, placement, delegated payload, error mapping, termination or Go refinement. |
+| Generic core `GenericCoreSemanticsProof.lean` | Independent `CoreDesc` with fixed-width, one-/two-octet length-prefixed and minimum-length-bounded one-/two-octet fields (`bytes1`/`bytes2`/`bytes1Min`/`bytes2Min`); `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues`; 5 round-trip helper theorems plus 6 F02 `encodeBigEndianOctets`/`readLengthAt` connection theorems | First generic core only; no shared octet, oneof, condition, repeated/nested scope, placement, delegated payload, error mapping, termination or Go refinement. |
 | Generic variant `GenericVariantSemanticsProof.lean` | Simple whole-tag-octet variant over `CoreDesc` bodies: `VariantDesc`, `WellFormed`, `findVariantBranch`, `decodeVariant`, `encodeVariant`; 7 theorems including WF tag-distinctness → branch lookup and `decodeVariant_eq_some_iff` / `decodeVariant_eq_none_iff` success/failure characterization | Whole-tag-octet variant only; no shared discriminator octet, condition-bound oneof, repeated/nested scope, placement, delegated payload, error mapping, termination or Go refinement. |
 | Phase 6-D `RegistryValidationProof.lean` | Well-formed registry (agreed group offsets, at most one entry per key) implies unambiguous dispatch and selector uniqueness; successful-dispatch offset extraction | Registry-level invariant model only; no actual registry construction, descriptor-derived offsets or full descriptor-to-execution-path coverage. |
 | Phase 6-E `RegistryCheckerProof.lean` | Executable Boolean registry checker; group-offset check iff; acceptance implies well-formedness; completeness for well-formed registries; empty registry accepted | Concrete checker ↔ abstract invariant only; no actual descriptor registry construction, descriptor-derived offsets or full descriptor-to-execution-path coverage. |
