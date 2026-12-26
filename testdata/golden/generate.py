@@ -80,7 +80,7 @@ for i, (row, packet) in enumerate(zip(rows, packets), 1):
              (len(b) == 4 and name in ("DeregistrationRequestUeTerminated", "Notification",
                                        "IdentityRequest", "ControlPlaneServiceRequest")) or
              (len(b) == 5 and name == "RegistrationAccept" and b[3] == 1))
-    res = name == "AuthenticationResponse" and len(b) == 21 and b[3:5] == b"\\x2d\\x10"
+    res = name == "AuthenticationResponse" and len(b) == 21 and b[3:5] == bytes((45, 16))
     if status == "compare" and (short or res):
         obj = {}
         for path, seq in values.items():

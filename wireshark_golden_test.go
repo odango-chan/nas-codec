@@ -190,7 +190,7 @@ func TestPlacementWiresharkGolden(t *testing.T) {
 	}
 	t.Logf("GOLDEN_SUMMARY checked=%d unique=%d blocked=%d scalars=%d paths=%d qos_rules=%d sources=%v statuses=%v", checked, len(unique), blocked, scalars, len(used), qos, sources, counts)
 	t.Logf("GOLDEN_OBJECTS full=%d unique=%d body=%d bodyUnique=%d", full, len(fullUnique), body, len(bodyUnique))
-	if checked < 347 || len(unique) < 247 || scalars < 2435 || counts["compare"] != 366 || full != 87 || len(fullUnique) != 46 || body < 248 {
+	if checked < 347 || len(unique) < 247 || scalars < 2476 || counts["compare"] != 366 || full != 91 || len(fullUnique) != 49 || body < 248 {
 		t.Error("golden evidence regressed")
 	}
 }
