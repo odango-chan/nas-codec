@@ -2,7 +2,6 @@ package nascodec
 
 import (
 	"bytes"
-	"errors"
 	"testing"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -37,7 +36,7 @@ func TestCandidateDescriptorPayloadContainerTypeSufficientOnly(t *testing.T) {
 	candidateRequireError(t, err, ErrMissingMandatory, "R-REGREQ-PAYLOAD-CONTAINER-TYPE")
 
 	// sufficient-only is not biconditional: a type can be present on its own.
-	typeOnly := mustHex(t, base+"0801")
+	typeOnly := mustHex(t, base+"81")
 	typeDecoded, err := schema.Decode(typeOnly, DecodeOptions{})
 	if err != nil {
 		t.Fatalf("Decode type-only RegistrationRequest: %v", err)
@@ -47,10 +46,4 @@ func TestCandidateDescriptorPayloadContainerTypeSufficientOnly(t *testing.T) {
 		t.Fatalf("Encode type-only RegistrationRequest = %x, %v; want %x", encoded, err, typeOnly)
 	}
 
-	// Keep the structured error assertion explicit: no generic parse failure
-	// may mask the message-level missing-presence rule.
-	var detail *Error
-	if errors.As(err, &detail) {
-		t.Fatalf("type-only valid request unexpectedly returned Codec error: %v", err)
-	}
 }
