@@ -1304,6 +1304,15 @@ indicator 1, encoding order 7, value 2..255, condition rule
 `R-CPSERVICEREQ-CIOT-SMALL-DATA-CONTAINER`). It is a snapshot, not a Go
 `Load`-fidelity theorem.
 
+`CiotInstanceSummaryProof.lean` packages the model-level instance results:
+
+- `ciot_model_correct`: combines the Ciot model soundness, completeness,
+  round-trip, canonical-wire and byte-range results;
+- `ciot_descriptor_snapshot_complete`: combines the fixed field-coordinate,
+  layout, condition, length and occurrence snapshot facts.
+
+These are model-level bundles, not a generic Codec theorem or Go refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1514,6 +1523,8 @@ indicator 1, encoding order 7, value 2..255, condition rule
   and Go refinement remain test/source-trace evidence only.
 - Ciot occurrence metadata now has a Lean snapshot; it is still not a Go
   `Load`-fidelity theorem.
+- Ciot model/snapshot results now have combined Lean bundle theorems; they
+  remain instance-level, not generic or Go-refinement proofs.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1603,6 +1614,7 @@ lake env lean CiotDescriptorInstantiationProof.lean
 lake env lean CiotDescriptorRulesProof.lean
 lake env lean CiotFirstOctetProof.lean
 lake env lean CiotOccurrenceSnapshotProof.lean
+lake env lean CiotInstanceSummaryProof.lean
 ```
 
 ## Next proof obligations
