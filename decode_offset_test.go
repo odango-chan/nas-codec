@@ -168,4 +168,3 @@ func TestSchemaDecodePlacementSegmentErrorOffsetUsesAbsoluteNASCoordinates(t *te
 		t.Fatalf("Decode Placement error offset = %d, want absolute NAS offset 8 (error: %v)", detail.Offset, err)
 	}
 }
-
