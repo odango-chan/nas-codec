@@ -148,6 +148,19 @@ func IsCode(err error, code ErrorCode) bool {
 	return false
 }
 
+// addOffsetBase translates a child-slice error into the original NAS input
+// coordinate system. Offset=-1 is the sentinel for errors without a wire location.
+func addOffsetBase(err error, base int) error {
+	if err == nil || base == 0 {
+		return err
+	}
+	var e *Error
+	if errors.As(err, &e) && e.Offset >= 0 {
+		e.Offset += base
+	}
+	return err
+}
+
 // CodeOf returns the engine error code of err, or "" when err is not an engine
 // error.
 func CodeOf(err error) ErrorCode {
