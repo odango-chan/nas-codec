@@ -188,6 +188,7 @@ jobs:
             TestPhase2D6ServiceLevelAaLengthPresence
             TestRegistrationRequestCapabilityScope
             TestCandidateDescriptorRegistrationCapabilityEncodeScope
+            TestCandidateDescriptorRequestedT3512NecessaryOnly
             TestRegistrationRequestSecurityCapabilitySpareLength
             TestRegistrationRequestSUCIMultipleActiveIdentityInstances
             TestCIoTSharedDiscriminator
