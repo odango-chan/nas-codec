@@ -6,6 +6,8 @@ fixed Ciot instance, not a new proof claim.
 
 Repo-side P1 language draft:
 [formal-schema-language-spec-draft-20261226.md](formal-schema-language-spec-draft-20261226.md).
+Generic 58-message P2 inventory:
+[nas-p2-message-matrix-20261226.md](nas-p2-message-matrix-20261226.md).
 
 Baseline: TS 24.501 V19.6.2 clause 9.11.3.18B; ca-schemas PR #52 head
 `be93b0e`; Descriptor SHA-256
