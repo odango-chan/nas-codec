@@ -116,3 +116,56 @@ func TestDecodePlacementSegmentErrorOffsetUsesAbsoluteNASCoordinates(t *testing.
 		t.Fatalf("Placement error offset = %d, want absolute offset 3 (error: %v)", detail.Offset, err)
 	}
 }
+
+// TestSchemaDecodePlacementSegmentErrorOffsetUsesAbsoluteNASCoordinates
+// verifies the complete public Decode path, including both the Placement
+// segment slice base and the enclosing top-level IE value base.
+func TestSchemaDecodePlacementSegmentErrorOffsetUsesAbsoluteNASCoordinates(t *testing.T) {
+	schema, md, fields := placementSegmentFixture(t, "nascodec.test.v1.AlphaInfoValue")
+	payload := placementSegmentField(t, fields, "payload")
+	octet, msb, width := uint32(1), uint32(8), uint32(16)
+	payload.Meta.BitOctet = &octet
+	payload.Meta.BitMSB = &msb
+	payload.Meta.BitWidth = &width
+	payload.Meta.Presence = presenceMandatory
+	payload.Meta.VariablePosition = true
+	payload.Meta.PlacementRuleID = "R-TEST-OFFSET-PLACEMENT-E2E"
+
+	placement := &Rule{
+		ID:   "R-TEST-OFFSET-PLACEMENT-E2E",
+		Kind: ruleKindPlacement,
+		Placement: &PlacementRule{
+			Kind:       placementKindTrailerAfterBlock,
+			AfterBlock: "mode",
+			Segments: []PlacementSegment{{
+				Segment: 1,
+				Fields:  []FieldRef{{Message: string(md.FullName()), Field: "payload"}},
+			}},
+		},
+	}
+	payload.Placement = placement
+	plan, err := schema.buildPlacementPlan(md, fields, placement)
+	if err != nil {
+		t.Fatalf("build Placement plan: %v", err)
+	}
+	schema.placementPlans = map[placementPlanKey]*placementPlan{
+		{message: md.FullName(), ruleID: placement.ID}: plan,
+	}
+
+	// Header occupies octets 0..3; IEI and length occupy 4..5.
+	// The value starts at octet 6. Its first octet contains the anchor and
+	// the second octet is too short for the two-octet Placement payload.
+	wire := mustHex(t, "7e0601e12102acbb")
+	_, err = schema.Decode(wire, DecodeOptions{})
+	if !IsCode(err, ErrTruncated) {
+		t.Fatalf("Decode error = %v (code %q), want TRUNCATED", err, CodeOf(err))
+	}
+	var detail *Error
+	if !errors.As(err, &detail) {
+		t.Fatalf("Decode error %T is not *Error", err)
+	}
+	if detail.Offset != 8 {
+		t.Fatalf("Decode Placement error offset = %d, want absolute NAS offset 8 (error: %v)", detail.Offset, err)
+	}
+}
+
