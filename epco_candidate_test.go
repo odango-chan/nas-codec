@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -221,6 +222,9 @@ func TestPlacementEpcoRealCorpus(t *testing.T) {
 		a, b, x := replay(qfd, wire)
 		c, d, y := replay(s, wire)
 		counts[c]++
+		if c == "encode" {
+			checkRegCapabilities(t, s, i+1, wire, d)
+		}
 		if c != "match" {
 			t.Logf("REPLAY_ROW %d %s %s %s", i+1, c, r[7], d)
 		}
@@ -290,5 +294,77 @@ func checkEpcoNames(t *testing.T, s *Schema, row int, b []byte) {
 		t.Logf("EPCO_NAME row=%d dns_server_ipv4_address=8.8.8.8 ipv4_link_mtu=%d", row, expected)
 	default:
 		t.Fatalf("row %d unknown direction %s", row, m.Descriptor().Name())
+	}
+}
+
+// Raw IE presence cross-checked against original samples (including type 1 IE).
+// These derived controls test ordering of failures, not a production repair.
+func checkRegCapabilities(t *testing.T, s *Schema, row int, wire []byte, first string) {
+	t.Helper()
+	hasMM := slices.Contains([]int{377, 386}, row)
+	hasSec := slices.Contains([]int{111, 124, 130, 225, 376, 385}, row)
+	const mmRule = "R-REGREQ-FIVE-GMM-CAPABILITY"
+	const secRule = "R-REGREQ-UE-SECURITY-CAPABILITY"
+	check := func(b []byte, mm, sec bool) ([]byte, error) {
+		d, e := s.Decode(bytes.Clone(b), DecodeOptions{})
+		if e != nil {
+			t.Fatalf("REG %d decode %v", row, e)
+		}
+		m := d.Message.ProtoReflect()
+		for n, v := range map[protoreflect.Name]bool{"five_gmm_capability": mm, "ue_security_capability": sec} {
+			fd := m.Descriptor().Fields().ByName(n)
+			if fd == nil || m.Has(fd) != v {
+				t.Fatalf("REG %d unexpected presence %s expected %t", row, n, v)
+			}
+		}
+		return s.Encode(d.Message, EncodeOptions{})
+	}
+	expect := mmRule
+	if hasMM {
+		expect = secRule
+	}
+	if !strings.Contains(first, expect) {
+		t.Fatalf("REG %d first error %s", row, first)
+	}
+	check(wire, hasMM, hasSec)
+	end := 6 + int(binary.BigEndian.Uint16(wire[4:6]))
+	insert := func(ies ...byte) []byte { return append(append(bytes.Clone(wire[:end]), ies...), wire[end:]...) }
+	var add []byte
+	if !hasMM {
+		add = []byte{0x10, 1, 0}
+		if !hasSec {
+			_, e := check(insert(add...), true, false)
+			if e == nil || !strings.Contains(e.Error(), secRule) {
+				t.Errorf("REG %d second error %v", row, e)
+			}
+		}
+	}
+	if !hasSec {
+		add = append(add, 0x2e, 2, 0x20, 0x20)
+	}
+	out, e := check(insert(add...), true, true)
+	if e != nil {
+		t.Errorf("REG %d supplemented: %v", row, e)
+		return
+	}
+	again, err := check(out, true, true)
+	if err != nil || !bytes.Equal(again, out) {
+		t.Errorf("REG %d unstable control %v", row, err)
+	}
+	t.Logf("REG_CONTROL row=%d type=%d mm=%t sec=%t", row, wire[3]&7, hasMM, hasSec)
+	if row == 111 {
+		// Same mandatory prefix, no optional fields. Only the low three bits change.
+		for _, typ := range []byte{1, 2, 3} {
+			b := bytes.Clone(wire[:end])
+			b[3] = b[3]&0xf8 | typ
+			o, err := check(b, false, false)
+			if typ == 3 {
+				if err != nil || !bytes.Equal(b, o) {
+					t.Errorf("REG periodic %v", err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), mmRule) {
+				t.Errorf("REG type %d %v", typ, err)
+			}
+		}
 	}
 }
