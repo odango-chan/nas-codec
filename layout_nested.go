@@ -867,7 +867,6 @@ func (s *Schema) decodeLayoutRepeatedField(step LayoutStep, f *Field, md protore
 			}
 			if err != nil {
 				err = addOffsetBase(err, d.cursor)
-				err = addOffsetBase(err, d.cursor)
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
 					e.Field = step.Field
