@@ -31,5 +31,6 @@ PR #134 adds the first independent generic core (`CoreDesc`, `WellFormed`,
 `decodeCore`, `encodeCore`) for sequential fixed-width and one-octet
 length-prefixed fields with two round-trip theorems; PR #135 extends it with
 `bytes2` two-octet length-prefixed fields and PR #137 adds `bytes1Min` with a
-minimum-length bound. It remains a small core and does not yet cover the full
+minimum-length bound; PR #139 adds a simple whole-tag-octet `VariantDesc` over
+core bodies. It remains a small core/variant and does not yet cover the full
 Schema language or Go refinement.

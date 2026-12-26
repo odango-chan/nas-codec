@@ -53,9 +53,12 @@ actually called by those roots.
 - `GenericCoreSemanticsProof.lean`: independent `CoreDesc` (`fixed` / `bytes1` / `bytes2` / `bytes1Min`)
   with `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues` and
   `decodeCore_encodeCore`, `encodeCore_decodeCore` plus helper theorems.
+- `GenericVariantSemanticsProof.lean`: simple whole-tag-octet `VariantDesc` over
+  `CoreDesc` bodies with `findVariantBranch`, `decodeVariant`, `encodeVariant`
+  and two round-trip theorems.
 
-Snapshot counts at this HEAD: 86 proof modules, 350 theorem declarations,
-335 axiom-audit records.
+Snapshot counts at this HEAD: 87 proof modules, 352 theorem declarations,
+337 axiom-audit records.
 
 ### T0 executable evidence
 
