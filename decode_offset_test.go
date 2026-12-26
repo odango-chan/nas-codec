@@ -39,3 +39,24 @@ func TestAddOffsetBasePreservesNoLocationSentinel(t *testing.T) {
 		t.Fatalf("offset = %d, want -1", detail.Offset)
 	}
 }
+
+func TestDecodeRepeatedElementErrorOffsetUsesAbsoluteNASCoordinates(t *testing.T) {
+	schema := loadFixture(t)
+	// The first AlphaItem is complete. The second has only its first octet,
+	// so decoding item_level (12 bits) fails at the second element's start.
+	wire := mustHex(t, "7e0601e1240402112345")
+	_, err := schema.Decode(wire, DecodeOptions{})
+	if err == nil {
+		t.Fatal("decode unexpectedly succeeded")
+	}
+	var detail *Error
+	if !errors.As(err, &detail) {
+		t.Fatalf("decode error %T is not *Error", err)
+	}
+	if detail.Code != ErrTruncated {
+		t.Fatalf("decode error code = %s, want %s", detail.Code, ErrTruncated)
+	}
+	if detail.Offset != 9 {
+		t.Fatalf("decode error offset = %d, want absolute NAS offset 9 (error: %v)", detail.Offset, err)
+	}
+}
