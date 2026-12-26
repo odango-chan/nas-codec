@@ -54,14 +54,16 @@ actually called by those roots.
   with `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues` and
   `decodeCore_encodeCore`, `encodeCore_decodeCore` plus helper theorems; ten
   length-prefix encode/decode connection theorems to
-  `encodeBigEndianOctets`/`readLengthAt` (including `bytes1Min`/`bytes2Min`).
+  `encodeBigEndianOctets`/`readLengthAt` (including `bytes1Min`/`bytes2Min`),
+  and sequential append composition (`decodeCoreSteps_append`, `decodeCore_append`,
+  `encodeCore_append` and tail helpers).
 - `GenericVariantSemanticsProof.lean`: simple whole-tag-octet `VariantDesc` over
   `CoreDesc` bodies with `findVariantBranch`, `decodeVariant`, `encodeVariant`
   and seven theorems including WF tag-distinctness → branch lookup and
   `decodeVariant_eq_some_iff` / `decodeVariant_eq_none_iff` success/failure characterization.
 
-Snapshot counts at this HEAD: 87 proof modules, 367 theorem declarations,
-352 axiom-audit records.
+Snapshot counts at this HEAD: 87 proof modules, 372 theorem declarations,
+357 axiom-audit records.
 
 ### T0 executable evidence
 
