@@ -461,6 +461,9 @@ jobs:
               "encodeCore_decodeCore",
               "decodeVariant_encodeVariant",
               "encodeVariant_decodeVariant",
+              "findVariantBranch_some_of_mem_nodup",
+              "findVariantBranch_some_of_mem_wellFormed",
+              "decodeVariant_encodeVariant_of_wellFormed",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for theorem in required:

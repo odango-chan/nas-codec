@@ -1327,6 +1327,10 @@ Ciot instance yet.
 It proves `decodeVariant_encodeVariant` (for a branch found by tag and legal
 body values) and `encodeVariant_decodeVariant` (for accepted wires). It is not
 the full oneof/condition/shared-octet Schema semantics.
+The same module proves `findVariantBranch_some_of_mem_nodup`,
+`findVariantBranch_some_of_mem_wellFormed` and
+`decodeVariant_encodeVariant_of_wellFormed`, so a well-formed descriptor's
+listed branch is found by tag and its legal values round-trip.
 
 ## Important limitations
 
