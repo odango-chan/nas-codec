@@ -1,4 +1,4 @@
-proto_field,field_number,proto_type,cardinality,proto_line,internal_FieldMeta_member,converter_line,production_consumer_file_lines,consumer_status
+"proto_field","field_number","proto_type","cardinality","proto_line","internal_FieldMeta_member","converter_line","production_consumer_file_lines","consumer_status"
 "iei","1","uint32","optional","855","IEI","770;889","decode.go:165,169,170,459,460,462,468,469; encode.go:388,392,394,395; condition.go:1053; layout_validation.go:424","CONSUMED"
 "iei_width_bits","2","uint32","optional","859","IEIWidthBits","773;893;1654","decode.go:165,169,170,459,460,468,469,481; encode.go:394,395","CONSUMED"
 "format","3","NasIeFormat","singular","862","Format","776","decode.go:359,374,394,474,545,596; encode.go:226,241,257,397,439; layout_validation.go:424","CONSUMED"
@@ -14,7 +14,7 @@ proto_field,field_number,proto_type,cardinality,proto_line,internal_FieldMeta_me
 "spec_clause","13","string","optional","906","SpecClause","806","NO_RUNTIME_READ_FOUND","STORED_NOT_CONSUMED"
 "spec_table","14","string","optional","907","SpecTable","809","NO_RUNTIME_READ_FOUND","STORED_NOT_CONSUMED"
 "condition_rule_id","15","string","optional","913","ConditionRuleID","812;897;1543","decode.go:1561; encode.go:1226; condition.go:888,956,1033; layout_nested.go:103","CONSUMED"
-"condition_spec_ref","16","string","optional","914","—","","NO_RUNTIME_READ_FOUND","NO_RUNTIME_READ_FOUND"
+"condition_spec_ref","16","string","optional","914","—","","NOT_COPIED_TO_RUNTIME","NOT_COPIED"
 "repetition","17","NasIeRepetition","singular","917","Repetition","815;1065","condition.go:767,1082,1097","CONSUMED"
 "element_layout_rule_id","18","string","optional","923","ElementLayoutRuleID","818;1537","decode.go:1691,1693; encode.go:1331,1333; condition.go:993,1068; layout_nested.go:157,159,250,676,678; layout_oneof.go:32,34","CONSUMED"
 "count_source_field","19","string","optional","928","CountSourceField","821","decode.go:742,743,745; layout_nested.go:104,232,607,608,610,632,633","CONSUMED"
@@ -24,7 +24,7 @@ proto_field,field_number,proto_type,cardinality,proto_line,internal_FieldMeta_me
 "discriminator_kind","23","NasDiscriminatorKind","singular","944","DiscriminatorKind","833","NO_RUNTIME_READ_FOUND","STORED_NOT_CONSUMED"
 "variable_position","24","bool","optional","949","VariablePosition","836","condition.go:1056; layout_validation.go:157; layout_nested.go:105","CONSUMED"
 "placement_rule_id","25","string","optional","953","PlacementRuleID","839","layout_nested.go:105","CONSUMED"
-"notes","26","string","optional","958","—","","NO_RUNTIME_READ_FOUND","NO_RUNTIME_READ_FOUND"
+"notes","26","string","optional","958","—","","NOT_COPIED_TO_RUNTIME","NOT_COPIED"
 "value_min","27","uint64","optional","964","ValueMin","842","decode.go:601,605,614,616,948,950; encode.go:296,300,371,373,753,754,766,767","CONSUMED"
 "value_max","28","uint64","optional","965","ValueMax","845","decode.go:606,618,620,952,954; encode.go:301,375,378,380,753","CONSUMED"
 "value_bits","29","uint32","optional","970","ValueBits","848","layout_validation.go:480,481","CONSUMED"
