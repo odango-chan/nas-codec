@@ -26,3 +26,8 @@ not a claim that any T0–T8 item is complete end-to-end.
 No T0–T8 item is complete end-to-end. The model-level bundle
 `ciot_model_correct` and the descriptor snapshot bundle
 `ciot_descriptor_snapshot_complete` do not change this.
+
+PR #134 adds the first independent generic core (`CoreDesc`, `WellFormed`,
+`decodeCore`, `encodeCore`) for sequential fixed-width and one-octet
+length-prefixed fields with two round-trip theorems. It remains a small core
+and does not yet cover the full Schema language or Go refinement.

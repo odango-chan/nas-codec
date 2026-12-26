@@ -50,9 +50,12 @@ actually called by those roots.
 - `CiotOccurrenceSnapshotProof.lean`: `ciot_occurrence_snapshot`.
 - `CiotInstanceSummaryProof.lean`: `ciot_model_correct`,
   `ciot_descriptor_snapshot_complete`.
+- `GenericCoreSemanticsProof.lean`: independent `CoreDesc` (`fixed` / `bytes1`)
+  with `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues` and
+  `decodeCore_encodeCore`, `encodeCore_decodeCore` plus helper theorems.
 
-Snapshot counts at this HEAD: 85 proof modules, 345 theorem declarations,
-330 axiom-audit records.
+Snapshot counts at this HEAD: 86 proof modules, 350 theorem declarations,
+335 axiom-audit records.
 
 ### T0 executable evidence
 
