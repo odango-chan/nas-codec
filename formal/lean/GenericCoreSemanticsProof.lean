@@ -3,12 +3,14 @@ import CiotContainerSemanticsProof
 namespace PlacementProof
 
 /-- Minimal independent descriptor language: a sequential list of fixed-width
-fields and one- or two-octet-length-prefixed byte fields. This is a first
-generic core, not the full Schema language. -/
+fields and one- or two-octet-length-prefixed byte fields, with an optional
+minimum length for one-octet byte fields. This is a first generic core, not the
+full Schema language. -/
 inductive CoreStep where
   | fixed (width : Nat)
   | bytes1
   | bytes2
+  | bytes1Min (minLen : Nat)
   deriving DecidableEq, Repr
 
 abbrev CoreDesc := List CoreStep
@@ -17,6 +19,7 @@ def CoreStep.accepts : CoreStep → List Nat → Prop
   | .fixed width, value => value.length = width
   | .bytes1, value => value.length < 256
   | .bytes2, value => value.length < 65536
+  | .bytes1Min minLen, value => minLen ≤ value.length ∧ value.length < 256
 
 def CoreDesc.WellFormed : CoreDesc → Prop
   | [] => True
@@ -24,7 +27,8 @@ def CoreDesc.WellFormed : CoreDesc → Prop
       (match step with
        | .fixed width => 0 < width
        | .bytes1 => True
-       | .bytes2 => True) ∧ WellFormed rest
+       | .bytes2 => True
+       | .bytes1Min minLen => minLen < 256) ∧ WellFormed rest
 
 /-- Independent step decoder. It returns the decoded field value and the
 remaining octets. -/
@@ -43,6 +47,11 @@ def decodeCoreStep : CoreStep → List Nat → Option (List Nat × List Nat)
         some (rest.take len, rest.drop len)
       else none
   | .bytes2, _ => none
+  | .bytes1Min _, [] => none
+  | .bytes1Min minLen, len :: rest =>
+      if minLen ≤ len ∧ len < 256 ∧ len ≤ rest.length then
+        some (rest.take len, rest.drop len)
+      else none
 
 /-- Independent sequential decoder: decode every step, returning the list of
 field values and any remaining octets. -/
@@ -70,6 +79,10 @@ def encodeCoreStep : CoreStep → List Nat → Option (List Nat)
   | .bytes2, value =>
       if value.length < 65536 then
         some (value.length / 256 :: value.length % 256 :: value)
+      else none
+  | .bytes1Min minLen, value =>
+      if minLen ≤ value.length ∧ value.length < 256 then
+        some (value.length :: value)
       else none
 
 def encodeCore : CoreDesc → List (List Nat) → Option (List Nat)
@@ -138,6 +151,12 @@ theorem decodeCoreStep_encodeCoreStep
           rw [hsum]
           simp
         simp [hhi, hlo, hsum]
+  | bytes1Min minLen =>
+      simp only [CoreStep.accepts] at h
+      rcases h with ⟨hmin, hlt⟩
+      refine ⟨value.length :: value, ?_, ?_⟩
+      · simp [encodeCoreStep, hmin, hlt]
+      · simp [decodeCoreStep, hmin, hlt]
 
 theorem decodeCoreStep_some_eq
     (step : CoreStep) (data value tail : List Nat)
@@ -204,6 +223,22 @@ theorem decodeCoreStep_some_eq
                 · simp [encodeCoreStep, hlt', hvalueLen, hdiv, hmod]
                 · simp [List.take_append_drop]
               · simp at h
+  | bytes1Min minLen =>
+      cases data with
+      | nil => simp [decodeCoreStep] at h
+      | cons len rest =>
+          simp only [decodeCoreStep] at h
+          split at h
+          · rename_i hcond
+            rcases hcond with ⟨hmin, hlen, hle⟩
+            simp only [Option.some.injEq, Prod.mk.injEq] at h
+            rcases h with ⟨hvalue, htail⟩
+            subst hvalue
+            subst htail
+            refine ⟨len :: rest.take len, ?_, ?_⟩
+            · simp [encodeCoreStep, List.length_take, Nat.min_eq_left hle, hlen, hmin]
+            · simp [List.take_append_drop]
+          · simp at h
 
 theorem decodeCore_encodeCore
     (desc : CoreDesc) (values : List (List Nat))
