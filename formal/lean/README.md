@@ -1255,6 +1255,23 @@ characterizations for the same instance:
 These serve the instance-level `decode_complete` and error-completeness
 obligations. They do not close the generic model or Go correspondence.
 
+`CiotDescriptorInstantiationProof.lean` instantiates the fixed loaded Ciot
+metadata as a Lean snapshot and proves independent field projections:
+
+- `ciot_descriptor_snapshot_coordinates`: the Lean snapshot records data type
+  bits 8–6, DDX bits 5–4, PDU session identity bits 3–1, SMS spare bits 5–1,
+  location spare bits 3–1 and the location additional-information length at
+  octet 2 bits 8–1;
+- `ciot_cp_header_projection`, `ciot_sms_header_projection`,
+  `ciot_location_header_projection`: encoded shared-octet field projections
+  equal the typed branch fields;
+- `ciot_encoded_payload_projection`: payload placement and the location
+  additional-information length octet are at the expected positions.
+
+This is a Lean descriptor snapshot and field-level evidence, not a proof that
+Go `Load` produces that snapshot. `load_wf_sound` / `load_metadata_faithful`
+remain open.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1457,6 +1474,8 @@ obligations. They do not close the generic model or Go correspondence.
   open.
 - The Ciot instance now has exact decoder acceptance/failure characterizations;
   generic Descriptor-load fidelity and Go correspondence remain open.
+- The Ciot instance now has a Lean descriptor-coordinate snapshot and
+  field-projection proofs; they are not a `Load`-fidelity theorem.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1542,6 +1561,7 @@ lake env lean RegistryBuildDispatchProof.lean
 lake env lean CiotContainerSemanticsProof.lean
 lake env lean CiotContainerValidityProof.lean
 lake env lean CiotContainerCharacterizationProof.lean
+lake env lean CiotDescriptorInstantiationProof.lean
 ```
 
 ## Next proof obligations
