@@ -1,0 +1,86 @@
+# CiotSmallDataContainer evidence index (2026-12-26)
+
+This index collects the current fixed-baseline evidence for the first real
+instance. It is a navigation/status document, not a new proof claim.
+
+## Status in one table
+
+| T0–T5 | Status | Evidence | What is missing |
+|---|---|---|---|
+| T0 Load fidelity | partial: source trace + executable loaded-metadata test + Lean snapshots | [load-fidelity trace](ciot-instance-load-fidelity-trace-20261226.md), [loaded metadata](ciot-instance-loaded-metadata-20261226.txt), `TestCandidateDescriptorCiotLoadMetadataFidelity` | no `load_wf_sound` / `load_metadata_faithful` Lean proof; nested field metadata mostly package-internal test access |
+| T1 Decode | partial model-level | `CiotContainerValidityProof`, `CiotContainerCharacterizationProof`, decode negative tests | no generic schema proof; no Go refinement; reserved DDX=3 mismatch |
+| T2 Encode | partial model-level | `CiotContainerSemanticsProof`, validity, field-level and encode-negative tests | no generic schema proof; no Go refinement; encode error semantics not modeled as a Lean failure type |
+| T3 Round-trip | partial model-level | `decode_encode_ciot`, `encode_decode_ciot`, `decodeCiot_some_iff`, field-level tests | only Ciot instance, no generic layout/condition/repeated/nested/placement theorem |
+| T4 Termination/resource | missing for Go | abstract existing F08 lemmas only | no Go loop/fuel/termination connection |
+| T5 Go correspondence | missing | [Go call-path trace](ciot-instance-go-call-path-trace-20261226.md), field/negative/boundary tests | no Lean state relation or `runtime_decode_refines` / `runtime_encode_refines` proof |
+
+## Evidence artifacts
+
+### Baseline / dependency closure
+
+- [ciot-instance-baseline-and-closure-20261226.md](ciot-instance-baseline-and-closure-20261226.md)
+- [ciot-instance-theorem-closure-20261226.csv](ciot-instance-theorem-closure-20261226.csv)
+- [ciot-instance-loaded-metadata-20261226.txt](ciot-instance-loaded-metadata-20261226.txt)
+- [ciot-instance-test-evidence-20261226.txt](ciot-instance-test-evidence-20261226.txt)
+- [ciot-instance-lean-eval-20261226.txt](ciot-instance-lean-eval-20261226.txt)
+
+Key closure finding: the six Ciot root theorems have a 10-theorem actual Lean
+call closure, all inside the Ciot modules. No pre-existing F01–F06 theorem is
+actually called by those roots.
+
+### Lean model-level modules
+
+- `CiotContainerSemanticsProof.lean`: `decode_encode_ciot`, `encode_decode_ciot`.
+- `CiotContainerValidityProof.lean`: `decodeCiot_some_legal`, `encodeCiot_octets_valid`.
+- `CiotContainerCharacterizationProof.lean`: `decodeCiot_some_iff`, `decodeCiot_none_iff`.
+- `CiotDescriptorInstantiationProof.lean`: field-coordinate snapshot and
+  `ciot_cp_header_projection` / `ciot_sms_header_projection` /
+  `ciot_location_header_projection` / `ciot_encoded_payload_projection`.
+- `CiotDescriptorRulesProof.lean`: `ciot_layout_snapshots`,
+  `ciot_condition_bindings_snapshot`, `ciot_length_derivation_snapshot`.
+
+Snapshot counts at this HEAD: 82 proof modules, 339 theorem declarations,
+324 axiom-audit records.
+
+### T0 executable evidence
+
+- `TestCandidateDescriptorCiotLoadMetadataFidelity` (passes with pinned
+  candidate Descriptor; package-internal loaded metadata assertions).
+
+### T1/T2 executable evidence
+
+- `TestCandidateDescriptorCiotFieldLevelEvidence`: from-scratch
+  ControlPlaneServiceRequest + independent CP/SMS/location field inputs and
+  expected full wires.
+- `TestCandidateDescriptorCiotNegativeEvidence`: six decode negatives and a
+  zero-length location boundary.
+- `TestCandidateDescriptorCiotEncodeNegativeEvidence`: three Encode negatives.
+- `TestCandidateDescriptorCiotBoundaryEvidence`: CP min and CP/SMS/location
+  maximum value-length boundaries.
+
+All are in the Go workflow's required candidate-descriptor test list.
+
+### T5 source trace
+
+- [ciot-instance-go-call-path-trace-20261226.md](ciot-instance-go-call-path-trace-20261226.md):
+  production Decode/Encode function paths, `layoutDecoder` / `layoutEncoder`
+  state, candidate Lean/Go correspondences and missing obligations.
+
+## Unresolved counterexample
+
+Reserved DDX=3 is accepted by production Runtime in both CP and location
+branches, while Lean `LegalCiot` requires `ddx < 3`:
+
+- CP vector `7e004f016f031fffb2` (value `1f ff b2`)
+- location vector `7e004f016f025800` (value `58 00`)
+
+Tracked in nas-codec #127 and ca-schemas #57. No reserved-DDX classification
+or fix was made here; no positive/negative vector for it is in the required
+tests.
+
+## What this does not claim
+
+- It is not an end-to-end Ciot completion proof.
+- It is not a generic Codec proof.
+- It is not a Go ↔ Lean refinement theorem.
+- It does not restore `contexts.csv` or produce full R4 results.

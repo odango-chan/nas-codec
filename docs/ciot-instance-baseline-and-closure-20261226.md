@@ -20,6 +20,8 @@ The value-length boundary evidence is
 [ciot-instance-boundary-evidence-20261226.md](ciot-instance-boundary-evidence-20261226.md).
 The first T5 Go call-path trace is
 [ciot-instance-go-call-path-trace-20261226.md](ciot-instance-go-call-path-trace-20261226.md).
+The collected evidence index is
+[ciot-instance-evidence-index-20261226.md](ciot-instance-evidence-index-20261226.md).
 
 ## 1. Fixed baseline for the instance
 
