@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #107, #108, #110, #111, #112, #113, #114, #115, #116, #117, #118, #119, #120, #121, #123, #125, #126 and #128 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #107, #108, #110, #111, #112, #113, #114, #115, #116, #117, #118, #119, #120, #121, #123, #125, #126, #128 and #129 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -365,7 +365,7 @@ addition success characterization (Phase 8-M PR #121), and the first
 real-description CiotSmallDataContainer instance (PR #123), and its decoder-legality /
 octet-range validity strengthening (PR #125), and exact decoder acceptance/failure
 characterization (PR #126), and the Lean Ciot descriptor snapshot / field-level
-projections (PR #128).
+projections (PR #128), and the Lean Ciot layout/condition/length rule snapshots (PR #129).
 It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, actual
 Runtime length derivation/counts, runtime named-field lookup, actual Descriptor
