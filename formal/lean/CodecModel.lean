@@ -152,15 +152,15 @@ structure Profile where
   profileId : Nat
   version : Nat
   dialectId : Nat
-  syntax : CoreSyntax
+  coreSyntax : CoreSyntax
   deriving Repr
 
 structure CodecContext where
-  facts : List (Nat × FactState)
+  entries : List (Nat × FactState)
   deriving Repr
 
 def factState (ctx : CodecContext) (id : Nat) : Option FactState :=
-  (ctx.facts.find? (fun entry => entry.1 == id)).map Prod.snd
+  (ctx.entries.find? (fun entry => entry.1 == id)).map Prod.snd
 
 def RequiredFactsAvailable (required : List Nat) (ctx : CodecContext) : Prop :=
   ∀ id, id ∈ required → factState ctx id = some .known ∨
