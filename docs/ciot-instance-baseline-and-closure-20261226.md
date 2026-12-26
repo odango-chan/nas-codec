@@ -143,6 +143,11 @@ The legal domain and Runtime acceptance policy must be reconciled before any
 T1/T2/T5 claim for Ciot. The existing positive test expects acceptance; no
 Runtime/Schema change was made here.
 
+A second protocol gap found while preparing the P1/P2 requirement matrix is
+tracked in [issue #133](https://github.com/odango-chan/nas-codec/issues/133):
+TS 24.501 says other data type values are spare and "If received they shall be
+ignored", while Runtime currently rejects data type 3 as `ONEOF_SELECTION`.
+
 ## 5. End-to-end traceability table (first pass)
 
 Each arrow is marked as proved / test-supported / assumption / missing.

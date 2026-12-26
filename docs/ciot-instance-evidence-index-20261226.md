@@ -19,6 +19,7 @@ instance. It is a navigation/status document, not a new proof claim.
 ### Baseline / dependency closure
 
 - [ciot-instance-baseline-and-closure-20261226.md](ciot-instance-baseline-and-closure-20261226.md)
+- [P1 Schema language / P2 protocol requirement matrix](ciot-instance-p1-p2-requirement-matrix-20261226.md)
 - [ciot-instance-theorem-closure-20261226.csv](ciot-instance-theorem-closure-20261226.csv)
 - [ciot-instance-loaded-metadata-20261226.txt](ciot-instance-loaded-metadata-20261226.txt)
 - [ciot-instance-test-evidence-20261226.txt](ciot-instance-test-evidence-20261226.txt)
@@ -89,6 +90,9 @@ branches, while Lean `LegalCiot` requires `ddx < 3`:
 Tracked in nas-codec #127 and ca-schemas #57. No reserved-DDX classification
 or fix was made here; no positive/negative vector for it is in the required
 tests.
+
+Additional P2 gap: TS 24.501 says spare data type values "shall be ignored",
+while Runtime rejects data type 3 as `ONEOF_SELECTION`; tracked in #133.
 
 ## What this does not claim
 
