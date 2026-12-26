@@ -1732,3 +1732,11 @@ lake env lean GenericVariantSemanticsProof.lean
 10. Extend the verified model across all 24 Placement segments and then to the
    complete Codec pipeline, including termination and exhaustive invalid-input
    rejection.
+
+## v0.43 generic Codec model contract skeleton — not yet a proof
+
+The consolidation also includes `CodecModel.lean`, introduced by PR #151. It records candidate protocol-neutral syntax, context, budgets, abstract outcomes, and model/program obligation shapes. This is a **type/contract skeleton only**.
+
+The following are intentionally still placeholders and must not be treated as established semantics: `WF`, `CapabilitySet`, `Acquirable`, `SelectionWellDefined`, `TerminationAdmissible`, `ContextSchemaWellTyped`, `ModelClosedProfile`, `RefinedProfile`, `EncSpec`, `DecSpec`, `TraceSafe`, protocol-domain predicates, cost functions, `RefineLoad/Encode/Decode`, error/resource safety predicates, and model execution (which currently rejects as unsupported). Consequently the model soundness/completeness and Go refinement obligations are **not discharged**. The module is compiled in CI and checked for `sorryAx`, but it is excluded from the count of completed semantic theorems.
+
+The next substantive work is to replace these placeholders with independently stated semantics and connect them to the already audited generic-core and Go-loop results; no per-NAS-message proof obligation is implied.
