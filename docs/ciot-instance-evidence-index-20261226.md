@@ -52,14 +52,15 @@ actually called by those roots.
   `ciot_descriptor_snapshot_complete`.
 - `GenericCoreSemanticsProof.lean`: independent `CoreDesc` (`fixed` / `bytes1` / `bytes2` / `bytes1Min`)
   with `WellFormed`, `decodeCore`, `encodeCore`, `LegalCoreValues` and
-  `decodeCore_encodeCore`, `encodeCore_decodeCore` plus helper theorems.
+  `decodeCore_encodeCore`, `encodeCore_decodeCore` plus helper theorems; four
+  length-prefix connection theorems to `encodeBigEndianOctets`/`readLengthAt`.
 - `GenericVariantSemanticsProof.lean`: simple whole-tag-octet `VariantDesc` over
   `CoreDesc` bodies with `findVariantBranch`, `decodeVariant`, `encodeVariant`
   and five theorems including WF tag-distinctness → branch lookup and
   `decodeVariant_encodeVariant_of_wellFormed`.
 
-Snapshot counts at this HEAD: 87 proof modules, 355 theorem declarations,
-340 axiom-audit records.
+Snapshot counts at this HEAD: 87 proof modules, 359 theorem declarations,
+344 axiom-audit records.
 
 ### T0 executable evidence
 
