@@ -4,6 +4,9 @@ This matrix follows Owner v0.17 direction (P1 Schema language specification and
 P2 NAS protocol requirement matrix). It is a requirements/status review for the
 fixed Ciot instance, not a new proof claim.
 
+Repo-side P1 language draft:
+[formal-schema-language-spec-draft-20261226.md](formal-schema-language-spec-draft-20261226.md).
+
 Baseline: TS 24.501 V19.6.2 clause 9.11.3.18B; ca-schemas PR #52 head
 `be93b0e`; Descriptor SHA-256
 `358028E28380F468D3FE24177C68C0D530D4CDD4CB87B4EEAB190AC988C52E84`;
