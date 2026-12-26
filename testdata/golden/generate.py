@@ -1,4 +1,5 @@
 """Rebuild independent scalar references using local TShark 4.6.7 only."""
+import base64
 import csv
 import hashlib
 import json
@@ -57,6 +58,11 @@ for i, (row, packet) in enumerate(zip(rows, packets), 1):
     values = {}
     for field in fields(proto if proto is not None else []):
         key = field.get("name", "").removeprefix("nas-5gs.")
+        # Select the outer message only, including when a transport carries a nested PDU.
+        offset = {"epd": 0, "mm.message_type": 2, "sm.message_type": 3,
+                  "pdu_session_id": 1, "proc_trans_id": 2, "security_header_type": 1}
+        if key in offset and int(field.get("pos", "-1")) != offset[key]:
+            continue
         if key in mapping.get(name, {}):
             values.setdefault(mapping[name][key], []).append(number(field.attrib["show"]))
     if status == "compare" and any(len(v) != 1 for k, v in values.items() if "[]" not in k):
@@ -64,6 +70,33 @@ for i, (row, packet) in enumerate(zip(rows, packets), 1):
     if status == "compare" and not values:
         status = "unmapped"
     digest = hashlib.sha256(bytes.fromhex(row["plain_hex"])).hexdigest()
-    output.append(json.dumps(dict(row=i, sha=digest, name=name, status=status, values=values),
+    record = dict(row=i, sha=digest, name=name, status=status, values=values)
+    b = bytes.fromhex(row["plain_hex"])
+    header = 3 if b[0] == 126 else 4
+    # Closed layouts only. Unknown tails must never be silently dropped.
+    short = (len(b) == header or
+             (len(b) == header + 1 and any(k.endswith((".cause", ".cause_value"))
+                                           for k in values)) or
+             (len(b) == 4 and name in ("DeregistrationRequestUeTerminated", "Notification",
+                                       "IdentityRequest", "ControlPlaneServiceRequest")) or
+             (len(b) == 5 and name == "RegistrationAccept" and b[3] == 1))
+    res = name == "AuthenticationResponse" and len(b) == 21 and b[3:5] == b"\\x2d\\x10"
+    if status == "compare" and (short or res):
+        obj = {}
+        for path, seq in values.items():
+            if "[]" in path or len(seq) != 1:
+                raise ValueError(path)
+            node = obj
+            parts = path.split(".")
+            for part in parts[:-1]:
+                node = node.setdefault(part, {})
+            is_bool = parts[-1] in {"sms_allowed", "nssaa_performed", "emergency_registered",
+                                    "disaster_roaming_registration_result_value", "tsc",
+                                    "re_registration_required", "switchoff"}
+            node[parts[-1]] = bool(seq[0]) if is_bool else seq[0]
+        if res:
+            obj["authentication_response_parameter"] = {"value": base64.b64encode(b[5:]).decode()}
+        record["object"] = obj
+    output.append(json.dumps(record,
                              sort_keys=True, separators=(",", ":")))
 (root / "vectors.jsonl").write_bytes(("\n".join(output) + "\n").encode())

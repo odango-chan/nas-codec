@@ -6,6 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/dynamicpb"
 	"os"
 	"slices"
 	"strings"
@@ -95,12 +98,15 @@ func TestPlacementWiresharkGolden(t *testing.T) {
 	unique := map[string]bool{}
 	sources := map[string]int{}
 	counts := map[string]int{}
+	full, body := 0, 0
+	fullUnique, bodyUnique := map[string]bool{}, map[string]bool{}
 	checked, blocked, scalars, qos := 0, 0, 0, 0
 	for i, line := range lines {
 		var ref struct {
 			Row               int
 			Name, Sha, Status string
 			Values            map[string][]int64
+			Object            json.RawMessage
 		}
 		if err := json.Unmarshal(line, &ref); err != nil {
 			t.Fatal(err)
@@ -122,6 +128,9 @@ func TestPlacementWiresharkGolden(t *testing.T) {
 		}
 		d, err := s.Decode(wire, DecodeOptions{})
 		if err != nil {
+			if !slices.Contains([]int{132, 137, 141, 148, 177, 183, 192, 193, 205, 238, 239, 310, 320, 321, 322, 323, 326, 327, 378}, ref.Row) || len(ref.Object) > 0 {
+				t.Errorf("new blocked row %d: %v", ref.Row, err)
+			}
 			blocked++
 			t.Logf("GOLDEN_UNCHECKED row=%d name=%s", ref.Row, ref.Name)
 			continue
@@ -131,7 +140,26 @@ func TestPlacementWiresharkGolden(t *testing.T) {
 			t.Errorf("row %d type %s want %s", ref.Row, m.Descriptor().Name(), ref.Name)
 			continue
 		}
+		if len(ref.Object) > 0 {
+			want := dynamicpb.NewMessage(m.Descriptor())
+			if e := protojson.Unmarshal(ref.Object, want); e != nil {
+				t.Fatalf("row %d: %v", ref.Row, e)
+			}
+			if !proto.Equal(want, d.Message) {
+				t.Errorf("row %d %s whole object mismatch", ref.Row, ref.Name)
+			}
+			wire2, err := s.Encode(want, EncodeOptions{})
+			if err != nil || !bytes.Equal(wire, wire2) {
+				t.Errorf("row %d %s independent encode mismatch: %v", ref.Row, ref.Name, err)
+			}
+			full++
+			fullUnique[ref.Sha] = true
+		}
+		hasBody := false
 		for path, want := range ref.Values {
+			if strings.Contains(path, ".") {
+				hasBody = true
+			}
 			mapped := false
 			for _, v := range mapping[ref.Name] {
 				if v == path {
@@ -152,12 +180,17 @@ func TestPlacementWiresharkGolden(t *testing.T) {
 				qos += len(want)
 			}
 		}
+		if hasBody {
+			body++
+			bodyUnique[ref.Sha] = true
+		}
 		checked++
 		unique[ref.Sha] = true
 		sources[r[11]]++
 	}
 	t.Logf("GOLDEN_SUMMARY checked=%d unique=%d blocked=%d scalars=%d paths=%d qos_rules=%d sources=%v statuses=%v", checked, len(unique), blocked, scalars, len(used), qos, sources, counts)
-	if checked < 212 || len(unique) < 157 || scalars < 1156 || counts["compare"] != 230 {
+	t.Logf("GOLDEN_OBJECTS full=%d unique=%d body=%d bodyUnique=%d", full, len(fullUnique), body, len(bodyUnique))
+	if checked < 347 || len(unique) < 247 || scalars < 2435 || counts["compare"] != 366 || full != 87 || len(fullUnique) != 46 || body < 248 {
 		t.Error("golden evidence regressed")
 	}
 }
