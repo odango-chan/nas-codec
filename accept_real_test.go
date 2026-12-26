@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 	"os"
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -167,30 +168,35 @@ func TestPlacementAcceptRealRows(t *testing.T) {
 				fallback := item.Mutable(item.Descriptor().Fields().ByName("unknown")).Message()
 				fallback.Set(fallback.Descriptor().Fields().ByName("type_identifier"), protoreflect.ValueOfUint32(254))
 				fallback.Set(fallback.Descriptor().Fields().ByName("value"), protoreflect.ValueOfBytes(make([]byte, 8)))
+				if candidate.fixedDiscriminatedList(candidate.rules["R-PACKET-FILTER-COMPONENT-ELEMENT"], components) {
+					t.Error("unknown fallback considered fixed")
+				}
 				_, bad := candidate.Encode(copyMsg, EncodeOptions{})
 				var fault *Error
-				if !errors.As(bad, &fault) || fault.Code != ErrUnsupportedRule {
+				if !errors.As(bad, &fault) || string(fault.Code) != "INCOMPLETE_RULE" || fault.RuleID != "R-DELEGATED-UNKNOWN-PACKET-FILTER-COMPONENT" {
 					t.Errorf("unknown component %d must fail closed: %v", j, bad)
 				}
 				components.Set(j, protoreflect.ValueOfMessage(orig.ProtoReflect()))
 			}
 		}
-		if i == 239 {
-			t.Logf("ACCEPT fixed=%t", candidate.fixedDiscriminatedList(candidate.rules["R-PACKET-FILTER-COMPONENT-ELEMENT"], componentsProbe(m)))
-		}
-		if i == 323 {
-			// Upstream free5gc/nas ff5ea673 message/pdu_session_establishment_accept_test.go:558-613.
-			const expected = `{"extended_protocol_discriminator":46,"pdu_session_identity":5,"procedure_transaction_identity":1,"message_type":194,"selected_pdu_session_type":{"pdu_session_type_value":1},"selected_ssc_mode":{"ssc_mode_value":1},"authorized_qos_rules":{"qos_rules":[{"qos_rule_identifier":1,"length_of_qos_rule":6,"rule_operation_code":1,"dqr":true,"number_of_packet_filters":1,"packet_filters":{"packet_filters":[{"direction":3,"identifier":1,"length_of_packet_filter_contents":1,"components":[{"match_all":{}}]}]},"qos_rule_precedence":255,"segregation":false,"qos_flow_identifier":9}]},"session_ambr":{"unit_for_session_ambr_for_downlink":6,"session_ambr_for_downlink":100,"unit_for_session_ambr_for_uplink":6,"session_ambr_for_uplink":200},"pdu_address":{"pdu_session_type_value":1,"pdu_address_ipv4":{"ipv4_address":"CjwAAQ=="}},"s_nssai":{"sst":1,"sd":66051},"authorized_qos_flow_descriptions":{"qos_flow_descriptions":[{"qos_flow_identifier":9,"operation_code":1,"e_bit":true,"number_of_parameters":1,"parameters":[{"identifier":1,"length":1,"five_qi":{"value":9}}]}]},"dnn":{"value":"CGludGVybmV0"}}`
+		if !address {
+			expected := read("testdata/golden/accept/" + strconv.Itoa(i) + ".json")
 			want := dynamicpb.NewMessage(m.Descriptor())
-			if e := protojson.Unmarshal([]byte(expected), want); e != nil {
+			if e := protojson.Unmarshal(expected, want); e != nil {
 				t.Fatal(e)
 			}
 			if !proto.Equal(want, dec.Message) {
-				t.Errorf("row 323 mismatch %v", dec.Message)
+				t.Errorf("row %d object mismatch %s", i, protojson.Format(dec.Message))
 			}
 			got, e := candidate.Encode(want, EncodeOptions{})
-			if e != nil || !bytes.Equal(wire, got) {
-				t.Errorf("row323 independent encode: %x %v", got, e)
+			if e != nil {
+				t.Errorf("row %d independent encode: %v", i, e)
+			}
+			if i != 322 && !bytes.Equal(wire, got) {
+				t.Errorf("row %d independent encode differs: %x", i, got)
+			}
+			if i == 322 {
+				t.Logf("ACCEPT canonical322=%x", got)
 			}
 		}
 		fields := 0
@@ -207,6 +213,9 @@ func TestPlacementAcceptRealRows(t *testing.T) {
 			continue
 		}
 		same := bytes.Equal(out, wire)
+		if !address && same != (i != 322) {
+			t.Errorf("row %d byte outcome changed", i)
+		}
 		again, e := candidate.Decode(out, DecodeOptions{})
 		if e != nil || !proto.Equal(dec.Message, again.Message) {
 			t.Errorf("row %d semantic mismatch %v", i, e)
@@ -256,13 +265,4 @@ func TestPlacementAcceptRealRows(t *testing.T) {
 	if !slices.Equal(changed, []int{239, 310, 322, 323}) {
 		t.Error("unexpected impact outside QFD rows")
 	}
-}
-
-func componentsProbe(m protoreflect.Message) protoreflect.List {
-	field := func(m protoreflect.Message, key protoreflect.Name) protoreflect.Value {
-		return m.Get(m.Descriptor().Fields().ByName(key))
-	}
-	rules := field(field(m, "authorized_qos_rules").Message(), "qos_rules").List()
-	filters := field(field(rules.Get(1).Message(), "packet_filters").Message(), "packet_filters").List()
-	return field(filters.Get(0).Message(), "components").List()
 }
