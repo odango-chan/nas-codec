@@ -49,9 +49,9 @@ func TestCandidateDescriptorCiotLoadMetadataFidelity(t *testing.T) {
 	}
 	requireCoordinates := func(f *Field, octet, msb, width uint32) {
 		t.Helper()
-		requireUint32(f.Desc.FullName().String()+".bit_octet", f.Meta.BitOctet, octet)
-		requireUint32(f.Desc.FullName().String()+".bit_msb", f.Meta.BitMSB, msb)
-		requireUint32(f.Desc.FullName().String()+".bit_width", f.Meta.BitWidth, width)
+		requireUint32(string(f.Desc.FullName())+".bit_octet", f.Meta.BitOctet, octet)
+		requireUint32(string(f.Desc.FullName())+".bit_msb", f.Meta.BitMSB, msb)
+		requireUint32(string(f.Desc.FullName())+".bit_width", f.Meta.BitWidth, width)
 	}
 
 	const (
