@@ -25,3 +25,17 @@ func TestDecodeNestedIEErrorOffsetUsesAbsoluteNASCoordinates(t *testing.T) {
 		t.Fatalf("decode error offset = %d, want absolute NAS offset 6 (error: %v)", detail.Offset, err)
 	}
 }
+
+// TestAddOffsetBasePreservesNoLocationSentinel protects errors that have no
+// corresponding position in the original NAS wire input.
+func TestAddOffsetBasePreservesNoLocationSentinel(t *testing.T) {
+	err := &Error{Code: ErrUnsupportedRule, Offset: -1}
+	got := addOffsetBase(err, 17)
+	var detail *Error
+	if !errors.As(got, &detail) {
+		t.Fatalf("error %T is not *Error", got)
+	}
+	if detail.Offset != -1 {
+		t.Fatalf("offset = %d, want -1", detail.Offset)
+	}
+}
