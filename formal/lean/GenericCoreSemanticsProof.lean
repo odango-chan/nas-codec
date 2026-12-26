@@ -466,6 +466,53 @@ theorem decodeCoreStep_bytes2_readLengthAt
             omega
           · simp at h
 
+theorem decodeCoreStep_bytes1Min_readLengthAt
+    (minLen : Nat) (data value tail : List Nat)
+    (h : decodeCoreStep (.bytes1Min minLen) data = some (value, tail)) :
+    ∃ len, readLengthAt data 0 1 = some (len, 1) ∧
+      minLen ≤ len ∧ len < 256 ∧ value = (data.drop 1).take len ∧
+      tail = (data.drop 1).drop len := by
+  cases data with
+  | nil => simp [decodeCoreStep] at h
+  | cons len rest =>
+      simp only [decodeCoreStep] at h
+      split at h
+      · rename_i hcond
+        rcases hcond with ⟨hmin, hlen, hle⟩
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨hvalue, htail⟩
+        subst hvalue
+        subst htail
+        refine ⟨len, ?_, hmin, hlen, rfl, rfl⟩
+        simp [readLengthAt, decodeBigEndianOctets, decodeOctets]
+      · simp at h
+
+theorem decodeCoreStep_bytes2Min_readLengthAt
+    (minLen : Nat) (data value tail : List Nat)
+    (h : decodeCoreStep (.bytes2Min minLen) data = some (value, tail)) :
+    ∃ len, readLengthAt data 0 2 = some (len, 2) ∧
+      minLen ≤ len ∧ len < 65536 ∧ value = (data.drop 2).take len ∧
+      tail = (data.drop 2).drop len := by
+  cases data with
+  | nil => simp [decodeCoreStep] at h
+  | cons hi restData =>
+      cases restData with
+      | nil => simp [decodeCoreStep] at h
+      | cons lo rest =>
+          simp only [decodeCoreStep] at h
+          split at h
+          · rename_i hcond
+            rcases hcond with ⟨hmin, hhi, hlo, hle⟩
+            simp only [Option.some.injEq, Prod.mk.injEq] at h
+            rcases h with ⟨hvalue, htail⟩
+            subst hvalue
+            subst htail
+            have hlen : hi * 256 + lo < 65536 := by omega
+            refine ⟨hi * 256 + lo, ?_, hmin, hlen, rfl, rfl⟩
+            simp [readLengthAt, decodeBigEndianOctets, decodeOctets]
+            omega
+          · simp at h
+
 #print axioms decodeCore_some_iff
 #print axioms decodeCoreStep_encodeCoreStep
 #print axioms decodeCoreStep_some_eq
@@ -479,5 +526,7 @@ theorem decodeCoreStep_bytes2_readLengthAt
 #print axioms readLengthAt_encodeBigEndianOctets_two
 #print axioms decodeCoreStep_bytes1_readLengthAt
 #print axioms decodeCoreStep_bytes2_readLengthAt
+#print axioms decodeCoreStep_bytes1Min_readLengthAt
+#print axioms decodeCoreStep_bytes2Min_readLengthAt
 
 end PlacementProof

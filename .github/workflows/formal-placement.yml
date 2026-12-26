@@ -467,6 +467,8 @@ jobs:
               "readLengthAt_encodeBigEndianOctets_two",
               "decodeCoreStep_bytes1_readLengthAt",
               "decodeCoreStep_bytes2_readLengthAt",
+              "decodeCoreStep_bytes1Min_readLengthAt",
+              "decodeCoreStep_bytes2Min_readLengthAt",
               "decodeVariant_encodeVariant",
               "encodeVariant_decodeVariant",
               "findVariantBranch_some_of_mem_nodup",

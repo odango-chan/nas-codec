@@ -1330,7 +1330,10 @@ The same module proves
 to the existing F02 `encodeBigEndianOctets` / `readLengthAt` primitives.
 `decodeCoreStep_bytes1_readLengthAt` and
 `decodeCoreStep_bytes2_readLengthAt` connect successful core decode steps to
-the same `readLengthAt` primitive and its remaining-octet slice.
+the same `readLengthAt` primitive and its remaining-octet slice;
+`decodeCoreStep_bytes1Min_readLengthAt` and
+`decodeCoreStep_bytes2Min_readLengthAt` extend this to the min-bound
+constructors.
 
 `GenericVariantSemanticsProof.lean` adds a simple generic tagged variant:
 `VariantBranch` / `VariantDesc` (first wire octet is the tag, then a selected
