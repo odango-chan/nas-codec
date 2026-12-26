@@ -15,8 +15,8 @@ Master field table: `docs/formal-proto-field-consumer-master-20261226.csv`.
 
 ## Unified consumer classification
 
-- HAS_PRODUCTION_READ: 153
-- STORED_NO_RUNTIME_READ: 36
+- HAS_PRODUCTION_READ: 152
+- STORED_NO_RUNTIME_READ: 37
 - NOT_COPIED: 16
 - LOAD_ONLY: 12
 - NO_RUNTIME_CONVERTER: 8
