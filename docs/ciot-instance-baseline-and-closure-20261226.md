@@ -16,6 +16,8 @@ The independent field-level Go Encode/Decode evidence is
 [ciot-instance-field-level-evidence-20261226.md](ciot-instance-field-level-evidence-20261226.md).
 The negative decode evidence is
 [ciot-instance-negative-evidence-20261226.md](ciot-instance-negative-evidence-20261226.md).
+The first T5 Go call-path trace is
+[ciot-instance-go-call-path-trace-20261226.md](ciot-instance-go-call-path-trace-20261226.md).
 
 ## 1. Fixed baseline for the instance
 
