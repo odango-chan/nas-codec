@@ -1,0 +1,174 @@
+package nascodec
+
+import (
+	"bytes"
+	"encoding/csv"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/descriptorpb"
+	"google.golang.org/protobuf/types/dynamicpb"
+	"os"
+	"slices"
+	"testing"
+)
+
+const acceptQFD = "R-QFD-EPS-BEARER-IDENTITY-MO"
+const acceptAddress = "R-PDUSESSESTACC-PDU-ADDRESS"
+
+// Build a test-only variant of the input descriptor and pass it through normal Load.
+// Preserve the direction predicate and scope. No production metadata is changed.
+func acceptCandidate(t *testing.T, base *Schema, raw []byte) *Schema {
+	t.Helper()
+	types := new(protoregistry.Types)
+	ext := dynamicpb.NewExtensionType(base.exts.file)
+	if err := types.RegisterExtension(ext); err != nil {
+		t.Fatal(err)
+	}
+	var set descriptorpb.FileDescriptorSet
+	if err := (proto.UnmarshalOptions{Resolver: types}).Unmarshal(raw, &set); err != nil {
+		t.Fatal(err)
+	}
+	changed := 0
+	get := func(m protoreflect.Message, k protoreflect.Name) protoreflect.Value {
+		return m.Get(m.Descriptor().Fields().ByName(k))
+	}
+	for _, f := range set.File {
+		if f.GetName() != "nas_rules.proto" {
+			continue
+		}
+		meta := f.GetOptions().ProtoReflect().Get(ext.TypeDescriptor()).Message()
+		rules := get(meta, "rules").List()
+		for i := 0; i < rules.Len(); i++ {
+			r := rules.Get(i).Message()
+			if get(r, "id").String() != acceptQFD {
+				continue
+			}
+			bs := get(get(r, "condition").Message(), "bindings").List()
+			if bs.Len() != 1 {
+				t.Fatal("unexpected binding count")
+			}
+			b := bs.Get(0).Message()
+			fd := b.Descriptor().Fields().ByName("presence_relation")
+			if b.Get(fd).Enum() != protoreflect.EnumNumber(biconditional) {
+				t.Fatal("baseline changed")
+			}
+			b.Set(fd, protoreflect.ValueOfEnum(protoreflect.EnumNumber(necessaryOnly)))
+			changed++
+		}
+	}
+	if changed != 1 {
+		t.Fatalf("changed %d bindings", changed)
+	}
+	pb, err := proto.Marshal(&set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(pb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestPlacementAcceptRealRows(t *testing.T) {
+	path := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
+	if path == "" {
+		t.Skip("requires PR52 descriptor")
+	}
+	read := func(p string) []byte {
+		a, e := os.ReadFile(p)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return a
+	}
+	raw := read(path)
+	base, e := Load(raw)
+	if e != nil {
+		t.Fatal(e)
+	}
+	candidate := acceptCandidate(t, base, raw)
+	rows, e := csv.NewReader(bytes.NewReader(read("testdata/corpus/samples.csv"))).ReadAll()
+	if e != nil {
+		t.Fatal(e)
+	}
+	refs := bytes.Split(read("testdata/golden/vectors.jsonl"), []byte("\n"))
+	var good, missing, nfields int
+	expect := func(row int, err error, rule string) {
+		var issue *Error
+		if !errors.As(err, &issue) || issue.RuleID != rule || string(issue.Code) != "MISSING_MANDATORY" {
+			t.Fatalf("row %d expected %s got %v", row, rule, err)
+		}
+	}
+	for _, i := range []int{192, 193, 238, 239, 310, 320, 321, 322, 323} {
+		var ref struct {
+			Row               int
+			Sha, Name, Status string
+			Values            map[string][]int64
+		}
+		if err := json.Unmarshal(refs[i-1], &ref); err != nil {
+			t.Fatal(err)
+		}
+		if ref.Row != i || ref.Sha != rows[i][10] || ref.Status != "compare" || ref.Name != "PduSessionEstablishmentAccept" {
+			t.Fatal(i)
+		}
+		wire, err := hex.DecodeString(rows[i][8])
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = base.Decode(bytes.Clone(wire), DecodeOptions{})
+		address := slices.Contains([]int{192, 193, 238, 320, 321}, i)
+		if address {
+			expect(i, err, acceptAddress)
+		} else {
+			expect(i, err, acceptQFD)
+		}
+		dec, err := candidate.Decode(bytes.Clone(wire), DecodeOptions{})
+		if address {
+			expect(i, err, acceptAddress)
+			missing++
+			// Derived control: keep source immutable. Add the address IE from row 323 after AMBR.
+			wire = bytes.Join([][]byte{wire[:23], {0x29, 5, 1, 10, 60, 0, 1}, wire[23:]}, nil)
+			dec, err = candidate.Decode(bytes.Clone(wire), DecodeOptions{})
+		}
+		if err != nil {
+			t.Errorf("ACCEPT row=%d derived=%t decode %v", i, address, err)
+			continue
+		}
+		m := dec.Message.ProtoReflect()
+		if string(m.Descriptor().Name()) != ref.Name {
+			t.Fatal(i)
+		}
+		fields := 0
+		for path, want := range ref.Values {
+			got, e := goldenScalars(m, path)
+			if e != nil || !slices.Equal(got, want) {
+				t.Errorf("row %d %s got %v want %v err=%v", i, path, got, want, e)
+			}
+			fields += len(want)
+		}
+		out, e := candidate.Encode(dec.Message, EncodeOptions{})
+		if e != nil {
+			t.Errorf("ACCEPT row=%d encode %v", i, e)
+			continue
+		}
+		same := bytes.Equal(out, wire)
+		again, e := candidate.Decode(out, DecodeOptions{})
+		if e != nil || !proto.Equal(dec.Message, again.Message) {
+			t.Errorf("row %d semantic mismatch %v", i, e)
+		}
+		t.Logf("ACCEPT row=%d derived=%t independentScalars=%d bytesEqual=%t", i, address, fields, same)
+		if !address {
+			good++
+			nfields += fields
+		}
+	}
+	t.Logf("ACCEPT_SUMMARY originalDecoded=%d originalScalars=%d rejectedMissingAddress=%d", good, nfields, missing)
+	if good != 4 || missing != 5 {
+		t.Error("unexpected coverage")
+	}
+}
