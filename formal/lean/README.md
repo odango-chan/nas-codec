@@ -1244,6 +1244,17 @@ error mapping or termination.
 These serve the instance-level `decode_sound` and `encode_sound` byte-range
 obligations. They do not close the generic model or Go correspondence.
 
+`CiotContainerCharacterizationProof.lean` gives exact acceptance/failure
+characterizations for the same instance:
+
+- `decodeCiot_some_iff`: `decodeCiot w = some m` iff `m` is legal and
+  `encodeCiot m = w`;
+- `decodeCiot_none_iff`: `decodeCiot w = none` iff no legal message encodes to
+  `w`.
+
+These serve the instance-level `decode_complete` and error-completeness
+obligations. They do not close the generic model or Go correspondence.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1444,6 +1455,8 @@ obligations. They do not close the generic model or Go correspondence.
 - The Ciot instance now has decoder legality and encoder octet-range
   strengthening; generic Descriptor-load fidelity and Go correspondence remain
   open.
+- The Ciot instance now has exact decoder acceptance/failure characterizations;
+  generic Descriptor-load fidelity and Go correspondence remain open.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1528,6 +1541,7 @@ lake env lean RegistryDispatchProof.lean
 lake env lean RegistryBuildDispatchProof.lean
 lake env lean CiotContainerSemanticsProof.lean
 lake env lean CiotContainerValidityProof.lean
+lake env lean CiotContainerCharacterizationProof.lean
 ```
 
 ## Next proof obligations
