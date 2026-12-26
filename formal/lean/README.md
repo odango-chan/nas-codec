@@ -1272,6 +1272,19 @@ This is a Lean descriptor snapshot and field-level evidence, not a proof that
 Go `Load` produces that snapshot. `load_wf_sound` / `load_metadata_faithful`
 remain open.
 
+`CiotDescriptorRulesProof.lean` extends the same snapshot to the loaded rule
+content:
+
+- `ciot_layout_snapshots`: container/CP/SMS/location step counts, the shared
+  discriminator octet oneof step, the one-octet length derivation step and the
+  location `additional_information` length-from-field relation;
+- `ciot_condition_bindings_snapshot`: the three data-type biconditional
+  both-direction bindings with their enum values;
+- `ciot_length_derivation_snapshot`: the loaded additional-information length
+  field/measured field/default measure snapshot.
+
+This is a Lean rules snapshot, not a Go `Load`-fidelity theorem.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1476,6 +1489,8 @@ remain open.
   generic Descriptor-load fidelity and Go correspondence remain open.
 - The Ciot instance now has a Lean descriptor-coordinate snapshot and
   field-projection proofs; they are not a `Load`-fidelity theorem.
+- The Ciot rule/condition/length-derivation snapshot is now also in Lean; it is
+  still a snapshot, not a `Load`-fidelity theorem.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1562,6 +1577,7 @@ lake env lean CiotContainerSemanticsProof.lean
 lake env lean CiotContainerValidityProof.lean
 lake env lean CiotContainerCharacterizationProof.lean
 lake env lean CiotDescriptorInstantiationProof.lean
+lake env lean CiotDescriptorRulesProof.lean
 ```
 
 ## Next proof obligations
