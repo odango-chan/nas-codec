@@ -1,0 +1,137 @@
+{
+  "RegistrationRequest": {
+    "mm.for": "five_gs_registration_type.for",
+    "mm.5gs_reg_type": "five_gs_registration_type.five_gs_registration_type_value",
+    "mm.tsc.h1": "ng_ksi.tsc",
+    "mm.nas_key_set_id.h1": "ng_ksi.nas_key_set_identifier",
+    "mm.5g_ea0": "ue_security_capability.five_g_ea0",
+    "mm.ia0": "ue_security_capability.five_g_ia0",
+    "mm.128_5g_ea1": "ue_security_capability.n_128_five_g_ea1",
+    "mm.5g_128_ia1": "ue_security_capability.n_128_five_g_ia1",
+    "mm.128_5g_ea2": "ue_security_capability.n_128_five_g_ea2",
+    "mm.5g_128_ia2": "ue_security_capability.n_128_five_g_ia2",
+    "mm.128_5g_ea3": "ue_security_capability.n_128_five_g_ea3",
+    "mm.5g_128_ia3": "ue_security_capability.n_128_five_g_ia3",
+    "mm.5g_ea4": "ue_security_capability.five_g_ea4",
+    "mm.5g_ia4": "ue_security_capability.five_g_ia4",
+    "mm.5g_ea5": "ue_security_capability.five_g_ea5",
+    "mm.5g_ia5": "ue_security_capability.five_g_ia5",
+    "mm.5g_ea6": "ue_security_capability.five_g_ea6",
+    "mm.5g_ia6": "ue_security_capability.five_g_ia6",
+    "mm.5g_ea7": "ue_security_capability.five_g_ea7",
+    "mm.5g_ia7": "ue_security_capability.five_g_ia7"
+  },
+  "RegistrationAccept": {
+    "mm.reg_res.res": "five_gs_registration_result.five_gs_registration_result_value",
+    "mm.reg_res.sms_all": "five_gs_registration_result.sms_allowed",
+    "mm.reg_res.nssaa_perf": "five_gs_registration_result.nssaa_performed",
+    "mm.reg_res.emergency_reg": "five_gs_registration_result.emergency_registered",
+    "mm.reg_res.disaster_roaming_reg_res": "five_gs_registration_result.disaster_roaming_registration_result_value"
+  },
+  "SecurityModeCommand": {
+    "mm.nas_sec_algo_enc": "selected_nas_security_algorithms.type_of_ciphering_algorithm",
+    "mm.nas_sec_algo_ip": "selected_nas_security_algorithms.type_of_integrity_protection_algorithm",
+    "mm.tsc": "ng_ksi.tsc",
+    "mm.nas_key_set_id": "ng_ksi.nas_key_set_identifier",
+    "mm.5g_ea0": "replayed_ue_security_capabilities.five_g_ea0",
+    "mm.ia0": "replayed_ue_security_capabilities.five_g_ia0",
+    "mm.128_5g_ea1": "replayed_ue_security_capabilities.n_128_five_g_ea1",
+    "mm.5g_128_ia1": "replayed_ue_security_capabilities.n_128_five_g_ia1",
+    "mm.128_5g_ea2": "replayed_ue_security_capabilities.n_128_five_g_ea2",
+    "mm.5g_128_ia2": "replayed_ue_security_capabilities.n_128_five_g_ia2",
+    "mm.128_5g_ea3": "replayed_ue_security_capabilities.n_128_five_g_ea3",
+    "mm.5g_128_ia3": "replayed_ue_security_capabilities.n_128_five_g_ia3",
+    "mm.5g_ea4": "replayed_ue_security_capabilities.five_g_ea4",
+    "mm.5g_ia4": "replayed_ue_security_capabilities.five_g_ia4",
+    "mm.5g_ea5": "replayed_ue_security_capabilities.five_g_ea5",
+    "mm.5g_ia5": "replayed_ue_security_capabilities.five_g_ia5",
+    "mm.5g_ea6": "replayed_ue_security_capabilities.five_g_ea6",
+    "mm.5g_ia6": "replayed_ue_security_capabilities.five_g_ia6",
+    "mm.5g_ea7": "replayed_ue_security_capabilities.five_g_ea7",
+    "mm.5g_ia7": "replayed_ue_security_capabilities.five_g_ia7"
+  },
+  "AuthenticationRequest": {
+    "mm.tsc": "ng_ksi.tsc",
+    "mm.nas_key_set_id": "ng_ksi.nas_key_set_identifier"
+  },
+  "DlNasTransport": {
+    "mm.pld_cont_type": "payload_container_type.payload_container_type_value",
+    "mm.5gmm_cause": "five_gmm_cause.cause_value"
+  },
+  "UlNasTransport": {
+    "mm.pld_cont_type": "payload_container_type.payload_container_type_value"
+  },
+  "PduSessionEstablishmentAccept": {
+    "sm.sel_sc_mode": "selected_ssc_mode.ssc_mode_value",
+    "sm.pdu_session_type": "selected_pdu_session_type.pdu_session_type_value",
+    "sm.unit_for_session_ambr_dl": "session_ambr.unit_for_session_ambr_for_downlink",
+    "sm.session_ambr_dl": "session_ambr.session_ambr_for_downlink",
+    "sm.unit_for_session_ambr_ul": "session_ambr.unit_for_session_ambr_for_uplink",
+    "sm.session_ambr_ul": "session_ambr.session_ambr_for_uplink",
+    "sm.qos_rule_id": "authorized_qos_rules.qos_rules[].qos_rule_identifier",
+    "sm.rop": "authorized_qos_rules.qos_rules[].rule_operation_code",
+    "sm.dqr": "authorized_qos_rules.qos_rules[].dqr",
+    "sm.nof_pkt_filters": "authorized_qos_rules.qos_rules[].number_of_packet_filters",
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "PduSessionEstablishmentRequest": {
+    "sm.int_prot_max_data_rate_ul": "integrity_protection_maximum_data_rate.uplink",
+    "sm.int_prot_max_data_rate_dl": "integrity_protection_maximum_data_rate.downlink"
+  },
+  "PduSessionModificationRequest": {
+    "sm.qos_rule_id": "requested_qos_rules.qos_rules[].qos_rule_identifier",
+    "sm.rop": "requested_qos_rules.qos_rules[].rule_operation_code",
+    "sm.dqr": "requested_qos_rules.qos_rules[].dqr",
+    "sm.nof_pkt_filters": "requested_qos_rules.qos_rules[].number_of_packet_filters",
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "PduSessionModificationCommand": {
+    "sm.qos_rule_id": "authorized_qos_rules.qos_rules[].qos_rule_identifier",
+    "sm.rop": "authorized_qos_rules.qos_rules[].rule_operation_code",
+    "sm.dqr": "authorized_qos_rules.qos_rules[].dqr",
+    "sm.nof_pkt_filters": "authorized_qos_rules.qos_rules[].number_of_packet_filters",
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "AuthenticationFailure": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value"
+  },
+  "RegistrationReject": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value"
+  },
+  "DeregistrationRequestUeTerminated": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value"
+  },
+  "ServiceReject": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value"
+  },
+  "SecurityModeReject": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value"
+  },
+  "FiveGmmStatus": {
+    "mm.5gmm_cause": "five_gmm_cause.cause_value"
+  },
+  "PduSessionEstablishmentReject": {
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "PduSessionModificationReject": {
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "PduSessionModificationCommandReject": {
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "PduSessionReleaseRequest": {
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "PduSessionReleaseReject": {
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "PduSessionReleaseCommand": {
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "PduSessionReleaseComplete": {
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  },
+  "FiveGsmStatus": {
+    "sm.5gsm_cause": "five_gsm_cause.cause"
+  }
+}
