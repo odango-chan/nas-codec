@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/3-P, 4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/3-P/3-Q, 4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -388,6 +388,18 @@ Phase 3-P adds `LengthReadNoneIffProof.lean`:
   `readLengthAt data cursor width = none ↔ data.length < cursor + width`.
 
 This is a failure characterization of the abstract length-prefix reader. It
+does not prove the actual Runtime LENGTH_WIDTH field lookup, runtime length
+derivation/count parser, complete Runtime error mapping or Go source refinement.
+
+## Phase 3-Q — length-prefix read success iff in bounds
+
+Phase 3-Q adds `LengthReadSomeIffProof.lean`:
+
+- `read_length_at_some_iff` proves that `readLengthAt data cursor width` returns
+  `some (value, after)` iff the requested width is in bounds, the cursor
+  advances by that width, and `value` is the decoded slice.
+
+This is a success characterization of the abstract length-prefix reader. It
 does not prove the actual Runtime LENGTH_WIDTH field lookup, runtime length
 derivation/count parser, complete Runtime error mapping or Go source refinement.
 
@@ -1205,6 +1217,9 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 - Phase 3-P characterizes length-prefix read failure as truncation; it is not
   the actual Runtime LENGTH_WIDTH lookup, length derivation/count parser or Go
   source refinement.
+- Phase 3-Q characterizes length-prefix read success by bounds, cursor advance
+  and the decoded slice; it is not the actual Runtime LENGTH_WIDTH lookup,
+  length derivation/count parser or Go source refinement.
 - Phase 4-A models condition AST presence/unknown truth tables and the three
   presence relations, but not the real descriptor evaluator, reference/scope
   resolution, readiness classification, Decode/Encode evaluator equivalence or
@@ -1364,6 +1379,7 @@ lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByt
 lake env lean GoByteLoopProof.lean
 lake env lean LengthBoundaryProof.lean
 lake env lean LengthReadNoneIffProof.lean
+lake env lean LengthReadSomeIffProof.lean
 lake env lean LengthMeasureProof.lean
 lake env lean LengthWidthProof.lean
 lake env lean LengthWidthNoneIffProof.lean
@@ -1431,7 +1447,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/3-P/4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/3-P/3-Q/4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
