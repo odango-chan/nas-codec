@@ -1214,6 +1214,26 @@ This is a success characterization of the abstract checked-add helper. It does
 not prove the Go `int` arithmetic implementation, whole-Codec termination or
 complexity, concrete Runtime error-code paths or Go source refinement.
 
+## CiotSmallDataContainer semantics instance — first real-description model
+
+`CiotContainerSemanticsProof.lean` instantiates the proof-design core on the
+real `CiotSmallDataContainer` IE (TS 24.501 9.11.3.18B), not a new numbered
+standalone lemma. It defines:
+
+- `CiotMessage` with control-plane, SMS and location-services variants;
+- `LegalCiot` for the per-message length and shared-octet value domain;
+- `encodeCiot` / `decodeCiot` for the shared discriminator octet and the three
+  variable-length branch layouts;
+- `decode_encode_ciot`: every legal message encodes then decodes back to the
+  same message;
+- `encode_decode_ciot`: every wire accepted by `decodeCiot` re-encodes
+  byte-identically (the accepted wire is canonical for this instance).
+
+This is a model-level instance serving the `decode_encode_roundtrip` and
+`encode_decode_canonical` obligations of the design document. It does not yet
+connect to the Go Runtime, Descriptor loading fidelity, full generic layouts,
+error mapping or termination.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1408,6 +1428,9 @@ complexity, concrete Runtime error-code paths or Go source refinement.
 - Phase 8-M characterizes checked UInt64 addition success by in-range sum and
   exact result; it is not a Go implementation, whole-Codec termination/complexity
   or error-code proof.
+- `CiotSmallDataContainer` is the first real-description model instance: shared
+  discriminator octet and three variable-length branches, with both model-level
+  round-trip directions proved; Go correspondence remains open.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1490,6 +1513,7 @@ lake env lean RegistryCheckerProof.lean
 lake env lean RegistryConstructionProof.lean
 lake env lean RegistryDispatchProof.lean
 lake env lean RegistryBuildDispatchProof.lean
+lake env lean CiotContainerSemanticsProof.lean
 ```
 
 ## Next proof obligations
