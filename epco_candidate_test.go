@@ -72,7 +72,7 @@ func epcoCandidate(t *testing.T, qfd *Schema) *Schema {
 					continue
 				}
 				ids := get(step, "terminator_values").List()
-				for _, id := range []uint32{13, 16} {
+				for _, id := range []uint32{3, 5, 10, 12, 13, 16, 17, 23} {
 					ids.Append(protoreflect.ValueOfUint32(id))
 				}
 				boundaries++
@@ -172,6 +172,16 @@ func TestPlacementEpcoRealCorpus(t *testing.T) {
 		if slices.Contains([]int{329, 343, 351, 357}, i) {
 			sJSON = `{"additional_parameters":[{"container_identifier":13,"length":0,"unknown":{}},{"container_identifier":16,"length":0,"unknown":{}}]}`
 		}
+		// Fixed expectations from the original payloads and Wireshark PDML.
+		// IPCP remains a protocol option. The first container ends that list.
+		switch i {
+		case 236:
+			sJSON = `{"additional_parameters":[{"container_identifier":10,"length":0,"unknown":{}},{"container_identifier":13,"length":0,"unknown":{}}]}`
+		case 247:
+			sJSON = `{"additional_parameters":[{"container_identifier":10,"length":0,"unknown":{}},{"container_identifier":3,"length":0,"unknown":{}},{"container_identifier":13,"length":0,"unknown":{}}]}`
+		case 328, 336, 340, 349, 355:
+			sJSON = `{"protocol_options":[{"protocol_identifier":32801,"length":16,"contents":"AQAAEIEGAAAAAIMGAAAAAA=="}],"additional_parameters":[{"container_identifier":13,"length":0,"unknown":{}},{"container_identifier":10,"length":0,"unknown":{}},{"container_identifier":5,"length":0,"unknown":{}},{"container_identifier":16,"length":0,"unknown":{}},{"container_identifier":17,"length":0,"unknown":{}},{"container_identifier":23,"length":1,"unknown":{"contents":"AQ=="}},{"container_identifier":35,"length":0,"qos_rules_two_octet_length_support":{}},{"container_identifier":36,"length":0,"qos_flow_descriptions_two_octet_length_support":{}}]}`
+		}
 		if e := protojson.Unmarshal([]byte(sJSON), want); e != nil {
 			t.Fatal(e)
 		}
@@ -204,7 +214,7 @@ func TestPlacementEpcoRealCorpus(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if slices.Contains([]int{324, 325, 329, 330, 333, 337, 338, 339, 343, 351, 352, 353, 357}, i+1) {
+		if slices.Contains([]int{236, 247, 328, 336, 340, 349, 355, 324, 325, 329, 330, 333, 337, 338, 339, 343, 351, 352, 353, 357}, i+1) {
 			checkPair(i+1, wire)
 		}
 		a, b, x := replay(qfd, wire)
