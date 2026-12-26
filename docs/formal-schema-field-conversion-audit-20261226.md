@@ -21,14 +21,14 @@
 | enum value | 130 |
 | optional 字段 | 73 |
 | repeated 字段 | 30 |
-| Proto oneof | 0 |
+| Proto oneof | 1 |
 
 字段级转换初筛：
 - DIRECT_CONVERSION: 200
 - INDIRECT_CONVERSION: 2
-- UNRESOLVED: 2
-- NOT_COPIED_TO_RUNTIME: 14
+- NOT_COPIED_TO_RUNTIME: 16
 - NO_RUNTIME_CONVERTER: 8
+- UNRESOLVED: 0
 
 说明：DIRECT/INDIRECT 只表示在当前 converter 路径中发现了字段读取，不代表字段已被 Load 正确验证、被 Encode/Decode 消费或已纳入独立 Lean 语义。CSV 中逐字段记录消息、字段号、类型、presence/cardinality、源码行、converter、Load 入口、验证链和未读原因。
 
@@ -47,7 +47,7 @@
 下列字段在对应 converter 中没有读取；当前应标为非运行时元数据或待确认项，不得默认为运行时语义：
 
 - `NasSpecConflict` 的 8 个字段：当前没有对应 converter，属于规范冲突审查记录，不进入 Codec Runtime。
-- 说明性字段：`notes`、`readiness_note`、`NasConditionBinding.note`、`NasConsistencyRule.note` 等没有进入内部运行时对象。
+- 说明性字段：`notes`、`note`、`readiness_note` 等没有进入内部运行时对象。
 - `NasFieldMetadata.condition_spec_ref`：未见 converter 读取；不能当作执行条件。
 - `NasIeMetadata.definition_source`、`NasIeMetadata.spec_conflicts`：未见 converter 读取；属于来源/裁决记录。
 - `NasFileMetadata.descriptor_identity_policy`：未见 converter 读取；不得借此重新引入已移除的运行期 Descriptor SHA-256 绑定。
