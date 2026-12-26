@@ -1444,7 +1444,8 @@ func (s *Schema) fixedDiscriminatedList(rule *Rule, list protoreflect.List) bool
 			return false
 		}
 		field, ok := s.fieldByNameOf(md, selected.Name())
-		if !ok || field.Meta.Discriminator == nil || field.Meta.DelegationRuleID != "" {
+		if !ok || field.Meta.Discriminator == nil || field.Meta.DelegationRuleID != "" ||
+			field.Meta.DiscriminatorSourceKind != discriminatorSourceWireTypeOctet || *field.Meta.Discriminator > 255 {
 			return false
 		}
 		sub, err := s.oneofMemberLayoutRule(steps[1], field)
