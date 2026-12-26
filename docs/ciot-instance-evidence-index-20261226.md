@@ -25,6 +25,7 @@ instance. It is a navigation/status document, not a new proof claim.
 - [NAS P2 message matrix — 58 loaded messages](nas-p2-message-matrix-20261226.md)
 - [NAS P2 rule/layout/format inventory](nas-p2-rule-inventory-20261226.md)
 - [NAS P2 rule readiness gap inventory](nas-p2-rule-readiness-20261226.md)
+- [NAS P2 gap register](nas-p2-gap-register-20261226.md)
 - [ciot-instance-theorem-closure-20261226.csv](ciot-instance-theorem-closure-20261226.csv)
 - [ciot-instance-loaded-metadata-20261226.txt](ciot-instance-loaded-metadata-20261226.txt)
 - [ciot-instance-test-evidence-20261226.txt](ciot-instance-test-evidence-20261226.txt)

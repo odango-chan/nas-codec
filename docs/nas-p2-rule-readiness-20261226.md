@@ -6,6 +6,8 @@ spec reference, summary and structure counts.
 
 CSV:
 [nas-p2-rule-readiness-20261226.csv](nas-p2-rule-readiness-20261226.csv).
+Cross-gap summary:
+[nas-p2-gap-register-20261226.md](nas-p2-gap-register-20261226.md).
 
 ## Readiness totals
 
