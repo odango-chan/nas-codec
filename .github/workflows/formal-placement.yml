@@ -1,0 +1,508 @@
+name: Formal Placement Proofs
+
+on:
+  pull_request:
+    paths:
+      - "formal/lean/**"
+      - ".github/workflows/formal-placement.yml"
+  push:
+    paths:
+      - "formal/lean/**"
+      - ".github/workflows/formal-placement.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lean-proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean toolchain
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean
+          use-mathlib-cache: false
+      - name: Build and kernel-check proofs
+        working-directory: formal/lean
+        run: |
+          set -euo pipefail
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthReadNoneIffProof LengthReadSomeIffProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessRelationProof ReadinessNotReadyProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceResolutionSoundnessProof InstanceResolutionExistenceProof InstanceResolutionIffProof InstanceResolutionNoneIffProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof DispatchFoundIffProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof ByteFieldListLengthIffProof OptionalFieldProof ErrorBoundaryProof SliceWithinIffProof CheckedUInt64NoneIffProof CheckedUInt64SomeIffProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof PlacementShiftWithinIffProof PlacementShiftDisjointIffProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof CiotContainerSemanticsProof CiotContainerValidityProof CiotContainerCharacterizationProof CiotDescriptorInstantiationProof CiotDescriptorRulesProof CiotFirstOctetProof CiotOccurrenceSnapshotProof CiotInstanceSummaryProof GenericCoreSemanticsProof GenericVariantSemanticsProof CodecModel
+          lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
+          lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoByteMaskProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoByteIndexProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoUInt8BridgeProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoByteUpdateProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GoByteLoopProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthBoundaryProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthReadNoneIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthReadSomeIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthMeasureProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthWidthProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthWidthNoneIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthWidthSomeIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthCountProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean LengthExactProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ConditionPresenceProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean BranchSelectionProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessClassificationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessRelationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessNotReadyProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessAggregationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessReadyIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessOutcomeIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ReadinessReadyNoUnknownProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ScopeResolutionProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceScopeProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceResolutionSoundnessProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceResolutionExistenceProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceResolutionIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceResolutionNoneIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceTreeProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceTreeResolutionProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceTreeResolutionTypeProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceTreeFallbackProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceTreeHeadMatchProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean InstanceTreeResolutionCasesProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean MessageDispatchProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean DispatchFoundIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean MessageRoundTripProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean MessageReverseRoundTripProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean TwoFieldRoundTripProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean OctetFieldListProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FieldListPackingProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ByteFieldListProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ByteFieldListLengthProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ByteFieldListLengthIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean OptionalFieldProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ErrorBoundaryProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean SliceWithinIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CheckedUInt64NoneIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CheckedUInt64SomeIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean ErrorPropagationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalSuccessProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalFailureProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalNoneIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalSomeIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalCorrespondenceProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean FuelTraversalCorrespondenceLengthProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean DispatchOffsetProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean HeaderSelectorProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean MessageRejectionProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean PlacementValidationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean PlacementCompositionProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean PlacementShiftAlgebraProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean PlacementShiftStructureProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean PlacementShiftMembershipProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean PlacementShiftWithinProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean PlacementShiftWithinIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean PlacementShiftDisjointIffProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean RegistryValidationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean RegistryCheckerProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean RegistryConstructionProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean RegistryDispatchProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean RegistryBuildDispatchProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotContainerSemanticsProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotContainerValidityProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotContainerCharacterizationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotDescriptorInstantiationProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotDescriptorRulesProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotFirstOctetProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotOccurrenceSnapshotProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CiotInstanceSummaryProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GenericCoreSemanticsProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean GenericVariantSemanticsProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean CodecModel.lean 2>&1 | tee model-audit.log
+          if grep -q 'sorryAx' model-audit.log; then
+            echo "Forbidden sorryAx dependency detected in CodecModel"
+            exit 1
+          fi
+          if grep -q 'sorryAx' proof-audit.log; then
+            echo "Forbidden sorryAx dependency detected"
+            exit 1
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+
+          lines = Path("proof-audit.log").read_text().splitlines()
+          required = [
+              "segment_has_unique_owner",
+              "packed_fields_fit_limit",
+              "fields_above_are_boundary_multiple",
+              "decode_field_from_packed_sides",
+              "selected_field_value_unique_of_equal_wire",
+              "packed_layout_values_unique",
+              "encode_octets_byte_bounds",
+              "encode_octets_length",
+              "decode_encode_octets",
+              "decode_encode_big_endian_octets",
+              "encode_decode_big_endian_octets",
+              "decode_encode_msb_field_octets",
+              "byte_array_msb_field_round_trip",
+              "descriptor_bit_offset_inside_octet",
+              "decode_encode_msb_field_at_offset",
+              "byte_array_msb_field_at_offset_round_trip",
+              "descriptor_coordinate_field_round_trip",
+              "encode_decode_octets",
+              "byte_array_multi_octet_round_trip",
+              "decode_encode_field",
+              "decode_encode_at_offset",
+              "decode_at_offset_ignores_lower_field",
+              "decode_at_offset_ignores_width_multiple",
+              "decode_at_offset_ignores_higher_field",
+              "decode_at_offset_ignores_higher_field_after_gap",
+              "decode_at_offset_ignores_bounded_lower_and_width_multiple",
+              "decode_at_offset_ignores_bounded_lower_and_higher_field",
+              "checked_field_encode_accepts_valid",
+              "checked_field_encode_rejects_invalid",
+              "checked_field_round_trip",
+              "segment_3_2_3_round_trip",
+              "segment_3_2_3_fits_octet",
+              "segment_3_2_3_injective",
+              "segment_3_2_3_decode_bounds",
+              "segment_3_2_3_decode_encode",
+              "byte_array_octet_round_trip",
+              "byte_array_rejects_empty",
+              "byte_array_composed_segment_round_trip",
+              "encode_placed_fields_split",
+              "byte_array_composed_field_round_trip",
+              "descriptor_lsb_offset_fits",
+              "read_after_write_bits_loop",
+              "write_bits_loop_preserves_outside",
+              "go_byte_mask_sets_selected_bit",
+              "go_byte_mask_preserves_other_bits",
+              "go_byte_coordinate_reconstruct",
+              "go_byte_coordinate_in_range",
+              "go_byte_coordinate_octet_in_range",
+              "go_uint64_mask_extracts_source_bit",
+              "get_stream_bit_map_range",
+              "go_byte_array_stream_bit",
+              "go_uint8_view_roundtrip",
+              "go_uint8_view_reverse",
+              "go_uint8_slice_length",
+              "go_uint8_slice_roundtrip",
+              "go_update_octet_length",
+              "go_update_octet_selected",
+              "go_update_octet_other",
+              "go_update_octet_selected_bit",
+              "go_update_octet_other_bit",
+              "go_byte_array_bits_update_octet",
+              "go_write_bits_octets_length",
+              "go_write_bits_octets_stream",
+              "go_read_after_write_bits_octets_stream",
+              "go_write_bits_octets_preserves_outside",
+              "go_read_bit_at_octets_eq_stream",
+              "go_read_bits_octets_eq_readBitsLoop",
+              "go_read_after_write_bits_octets",
+              "go_read_bit_at_octets_outside_after_write",
+              "decode_octets_lt",
+              "decode_big_endian_octets_lt",
+              "read_length_at_value_lt",
+              "read_length_at_truncated",
+              "read_length_at_none_iff",
+              "read_length_at_some_iff",
+              "read_length_at_encoded",
+              "following_octets_end_sound",
+              "following_octets_end_rejects",
+              "inclusive_octets_end_sound",
+              "inclusive_octets_end_rejects_short",
+              "inclusive_octets_end_rejects_beyond",
+              "read_length_at_encoded_following_boundary",
+              "read_length_at_encoded_inclusive_boundary",
+              "read_length_at_go_success_width",
+              "read_length_at_go_value_lt",
+              "read_length_at_go_encoded",
+              "read_length_at_go_truncated",
+              "constant_exclusive_end_sound",
+              "constant_exclusive_end_rejects",
+              "constant_inclusive_end_sound",
+              "constant_inclusive_end_rejects_short",
+              "constant_inclusive_end_rejects_beyond",
+              "named_length_boundary_sound",
+              "named_length_boundary_rejects_mismatch",
+              "named_length_boundary_rejects_beyond",
+              "named_length_value_exclusive",
+              "named_length_value_inclusive",
+              "named_length_value_rejects_short",
+              "select_length_width_direction_error",
+              "select_length_width_no_candidates",
+              "select_length_width_unique",
+              "select_length_width_conflict",
+              "select_length_width_ok_all_candidates",
+              "eval_condition_unknown",
+              "eval_condition_deterministic",
+              "eval_condition_neg_unknown",
+              "eval_condition_conj_false_unknown",
+              "eval_condition_conj_true_unknown",
+              "eval_condition_conj_unknown_true",
+              "eval_condition_conj_unknown_false",
+              "eval_condition_disj_true_unknown",
+              "eval_condition_disj_false_unknown",
+              "eval_condition_disj_unknown_true",
+              "eval_condition_disj_unknown_false",
+              "check_presence_unknown",
+              "check_presence_biconditional_iff",
+              "check_presence_necessary_only_absent",
+              "check_presence_necessary_only_present_iff",
+              "check_presence_sufficient_only_true_iff",
+              "check_presence_sufficient_only_false_optional",
+              "lookup_scope_missing",
+              "lookup_scope_unique",
+              "lookup_scope_ambiguous",
+              "resolve_nearest_empty",
+              "resolve_nearest_first_found",
+              "resolve_nearest_first_ambiguous",
+              "resolve_nearest_first_missing",
+              "resolve_nearest_shadows_outer",
+              "resolve_nearest_outer_fallback",
+              "resolve_nearest_ambiguous_blocks_outer",
+              "resolve_nearest_missing_of_all_missing",
+              "dispatch_unknown_epd",
+              "dispatch_unknown_message_type",
+              "dispatch_unique",
+              "dispatch_ambiguous",
+              "dispatch_found_implies_group_nonempty",
+              "dispatch_found_selector_nonempty",
+              "dispatch_ambiguous_blocks_lookup",
+              "dispatch_found_iff_unique_selector",
+              "encode_big_endian_one",
+              "decode_encode_simple",
+              "read_length_at_cursor",
+              "read_length_at_zero_one_value",
+              "encode_decode_simple",
+              "checked_uint64_add_sound",
+              "checked_uint64_add_rejects",
+              "checked_uint64_add_zero_left",
+              "slice_within_some",
+              "slice_within_some_iff",
+              "slice_within_none_iff",
+              "checked_uint64_add_none_iff",
+              "checked_uint64_add_some_iff",
+              "slice_within_none",
+              "slice_within_bounds",
+              "slice_within_length",
+              "slice_within_zero",
+              "slice_within_take",
+              "group_selector_offset_empty",
+              "group_selector_offset_some",
+              "group_selector_offset_all_agree",
+              "group_selector_offset_conflict",
+              "dispatch_found_entry",
+              "dispatch_found_selector_offset",
+              "read_selector_at_some",
+              "read_selector_at_none",
+              "read_selector_at_byte_bound",
+              "dispatch_found_selector_matches_wire",
+              "decode_simple_nil",
+              "decode_simple_header_only",
+              "decode_simple_truncated_payload",
+              "decode_simple_trailing_bytes",
+              "decode_simple_excess_length",
+              "decode_simple_exact_payload",
+              "check_contiguous_ordered",
+              "check_contiguous_length_ge",
+              "fields_ordered_member_start_ge",
+              "fields_ordered_disjoint",
+              "check_contiguous_covers",
+              "check_contiguous_accepts_sound",
+              "check_contiguous_unique_owner",
+              "check_contiguous_rejects_gap",
+              "resolve_instance_empty",
+              "resolve_instance_nearest",
+              "resolve_instance_fallback",
+              "resolve_instance_shadows_outer",
+              "resolve_instance_member",
+              "resolve_instance_type_matches",
+              "resolve_instance_not_sibling",
+              "ErrorOutcome.bind_ok",
+              "ErrorOutcome.bind_error",
+              "ErrorOutcome.bind_assoc",
+              "ErrorOutcome.map_ok",
+              "ErrorOutcome.map_error",
+              "ErrorOutcome.combine_ok_ok",
+              "ErrorOutcome.combine_error_left",
+              "ErrorOutcome.combine_ok_right",
+              "ErrorOutcome.traverse_nil",
+              "ErrorOutcome.traverse_cons_error",
+              "ErrorOutcome.traverse_error_origin",
+              "ErrorOutcome.traverse_ok_length",
+              "registry_well_formed_empty",
+              "registry_well_formed_selector_at_most_one",
+              "registry_well_formed_not_ambiguous",
+              "registry_well_formed_group_offset_exists",
+              "registry_well_formed_selector_unique",
+              "registry_well_formed_dispatch_offset",
+              "select_branch_nil",
+              "select_branch_true",
+              "select_branch_false",
+              "select_branch_unknown",
+              "select_branch_some_mem",
+              "select_branch_deterministic",
+              "select_branch_none_of_all_false",
+              "count_from_bits_zero_width",
+              "count_from_bits_nonzero",
+              "count_times_element_le",
+              "count_derived_le_total",
+              "count_remainder_lt",
+              "count_zero_when_total_lt_header",
+              "shift_fields_pairwiseDisjoint",
+              "covers_append_shift",
+              "pairwise_disjoint_append_shift",
+              "composed_layout_unique_owner",
+              "decode_encode_two_field",
+              "encode_decode_two_field",
+              "encode_two_field_length",
+              "classify_presence_unknown_of_check_none",
+              "classify_presence_ready_iff",
+              "classify_presence_not_ready_iff",
+              "classify_presence_unknown_iff",
+              "classify_presence_unknown_condition",
+              "classify_presence_biconditional_ready_iff",
+              "classify_presence_necessary_only_absent",
+              "classify_presence_necessary_only_present_ready_iff",
+              "classify_presence_sufficient_only_true_ready_iff",
+              "classify_presence_sufficient_only_false_optional",
+              "classify_presence_necessary_only_present_not_ready_iff",
+              "classify_presence_sufficient_only_true_not_ready_iff",
+              "classify_presence_biconditional_not_ready_iff",
+              "has_group_offset_iff",
+              "check_registry_sound",
+              "check_registry_complete",
+              "check_registry_iff_well_formed",
+              "check_registry_empty",
+              "tree_paths_root_mem",
+              "tree_paths_nil_not_mem",
+              "tree_paths_nonempty",
+              "tree_paths_head",
+              "tree_paths_child",
+              "traverse_bounded_nil",
+              "traverse_bounded_zero_cons",
+              "traverse_bounded_some_length_le_fuel",
+              "traverse_bounded_some_length_eq",
+              "traverse_bounded_enough",
+              "traverse_bounded_insufficient",
+              "count_exact_iff",
+              "count_remainder_eq_zero_iff",
+              "encode_octet_list_eq_self",
+              "decode_encode_octet_fields",
+              "encode_decode_octet_fields",
+              "build_registry_sound",
+              "build_registry_complete",
+              "build_registry_some_iff",
+              "build_registry_none_iff",
+              "decode_encode_optional",
+              "encode_decode_optional",
+              "classify_rules_nil",
+              "classify_rules_not_ready_of_mem",
+              "classify_rules_not_ready_origin",
+              "classify_rules_unknown_of_no_not_ready",
+              "traverse_bounded_step_some_of_mem",
+              "registry_dispatch_wire_consistent",
+              "packFieldList_lt_pow",
+              "unpack_pack_field_list",
+              "totalFieldWidth_unpackFieldList",
+              "pack_unpack_field_list",
+              "fieldList_pow_eq_byte_pow",
+              "decode_encode_field_list_bytes",
+              "encode_decode_field_list_bytes",
+              "traverse_bounded_none_of_step_none",
+              "traverse_bounded_none_iff",
+              "traverse_bounded_some_iff",
+              "encodeFieldListBytes_length",
+              "encodeFieldListBytes_length_zero_iff",
+              "build_registry_dispatch_wire_consistent",
+              "tree_paths_resolution_head_and_member",
+              "traverse_bounded_some_correspondence",
+              "stepCorrespondence_length_eq",
+              "select_length_width_none_iff",
+              "select_length_width_some_iff",
+              "classify_rules_ready_iff",
+              "classify_rules_not_ready_iff",
+              "classify_rules_unknown_iff",
+              "tree_paths_resolution_matches",
+              "tree_paths_resolution_tail_of_head_mismatch",
+              "tree_paths_resolution_root_of_head_match",
+              "tree_paths_resolution_cases",
+              "classify_rules_ready_iff_no_not_ready_no_unknown",
+              "shiftFields_shiftFields",
+              "shiftFields_zero",
+              "shiftFields_append",
+              "shiftFields_length",
+              "shiftFields_mem_iff",
+              "shiftFields_fieldsWithin",
+              "shiftFields_fieldsWithin_iff",
+              "shift_fields_pairwiseDisjoint_iff",
+              "resolve_instance_member_and_type",
+              "resolve_instance_some_of_member",
+              "resolve_instance_some_iff_exists_member",
+              "resolve_instance_none_iff_no_matching_member",
+              "decode_encode_ciot",
+              "encode_decode_ciot",
+              "decodeCiot_some_legal",
+              "encodeCiot_octets_valid",
+              "decodeCiot_some_iff",
+              "decodeCiot_none_iff",
+              "ciot_descriptor_snapshot_coordinates",
+              "ciot_cp_header_projection",
+              "ciot_sms_header_projection",
+              "ciot_location_header_projection",
+              "ciot_encoded_payload_projection",
+              "ciot_layout_snapshots",
+              "ciot_condition_bindings_snapshot",
+              "ciot_length_derivation_snapshot",
+              "ciot_cp_first_octet_range",
+              "ciot_invalid_data_type_range",
+              "ciot_first_octet_ranges",
+              "ciot_occurrence_snapshot",
+              "ciot_model_correct",
+              "ciot_descriptor_snapshot_complete",
+              "decodeCore_some_iff",
+              "decodeCoreStep_encodeCoreStep",
+              "decodeCoreStep_some_eq",
+              "decodeCore_encodeCore",
+              "encodeCore_decodeCore",
+              "encodeCoreStep_bytes1_eq_encodeBigEndianOctets",
+              "encodeCoreStep_bytes2_eq_encodeBigEndianOctets",
+              "encodeCoreStep_bytes1Min_eq_encodeBigEndianOctets",
+              "encodeCoreStep_bytes2Min_eq_encodeBigEndianOctets",
+              "readLengthAt_encodeBigEndianOctets_one",
+              "readLengthAt_encodeBigEndianOctets_two",
+              "decodeCoreStep_bytes1_readLengthAt",
+              "decodeCoreStep_bytes2_readLengthAt",
+              "decodeCoreStep_bytes1Min_readLengthAt",
+              "decodeCoreStep_bytes2Min_readLengthAt",
+              "decodeCoreSteps_append",
+              "decodeCoreStep_append_tail",
+              "decodeCoreSteps_append_wire_of_some",
+              "decodeCore_append",
+              "encodeCore_append",
+              "decodeVariant_encodeVariant",
+              "encodeVariant_decodeVariant",
+              "findVariantBranch_some_of_mem_nodup",
+              "findVariantBranch_some_of_mem_wellFormed",
+              "decodeVariant_encodeVariant_of_wellFormed",
+              "decodeVariant_eq_some_iff",
+              "decodeVariant_eq_none_iff",
+          ]
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for theorem in required:
+              needle = "'PlacementProof." + theorem + "'"
+              matches = [line for line in lines if needle in line]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one axiom audit for {theorem}, got {len(matches)}")
+              line = matches[0]
+              if "does not depend on any axioms" in line:
+                  dependencies = set()
+              elif "depends on axioms: [" in line and line.endswith("]"):
+                  raw = line.split("depends on axioms: [", 1)[1][:-1]
+                  dependencies = set(filter(None, raw.split(", ")))
+              else:
+                  raise SystemExit(f"Unrecognized axiom audit output for {theorem}: {line}")
+              unexpected = dependencies - allowed
+              if unexpected:
+                  raise SystemExit(f"Unexpected axiom dependency for {theorem}: {sorted(unexpected)}")
+          print("All required theorem audits present; only reviewed Lean core axioms used.")
+          PY
