@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N, 4-B/4-C/4-D/4-E/4-F/4-G/4-H, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O, 4-B/4-C/4-D/4-E/4-F/4-G/4-H, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -366,6 +366,17 @@ Phase 3-N adds `PlacementShiftWithinIffProof.lean`:
 
 This is a bounds characterization of the abstract placement-shift helper. It
 does not prove the R1 Element Layout interpreter,
+variable/conditional/repeated/nested blocks or Go source refinement.
+
+## Phase 3-O — placement shift pairwise-disjointness iff
+
+Phase 3-O adds `PlacementShiftDisjointIffProof.lean`:
+
+- `shift_fields_pairwiseDisjoint_iff` proves that shifting every field by a
+  fixed offset preserves pairwise disjointness in both directions.
+
+This is a disjointness characterization of the abstract placement-shift helper.
+It does not prove the R1 Element Layout interpreter,
 variable/conditional/repeated/nested blocks or Go source refinement.
 
 ## Phase 4-A — Condition presence, branch and unknown handling (F04)
@@ -1162,6 +1173,8 @@ complexity, concrete Runtime error-code paths or Go source refinement.
   not the R1 Element Layout interpreter or Go source refinement.
 - Phase 3-N characterizes the shifted fields-within bound exactly; it is not
   the R1 Element Layout interpreter or Go source refinement.
+- Phase 3-O characterizes shift preservation of pairwise disjointness; it is
+  not the R1 Element Layout interpreter or Go source refinement.
 - Phase 4-A models condition AST presence/unknown truth tables and the three
   presence relations, but not the real descriptor evaluator, reference/scope
   resolution, readiness classification, Decode/Encode evaluator equivalence or
@@ -1373,6 +1386,7 @@ lake env lean PlacementShiftStructureProof.lean
 lake env lean PlacementShiftMembershipProof.lean
 lake env lean PlacementShiftWithinProof.lean
 lake env lean PlacementShiftWithinIffProof.lean
+lake env lean PlacementShiftDisjointIffProof.lean
 lake env lean RegistryValidationProof.lean
 lake env lean RegistryCheckerProof.lean
 lake env lean RegistryConstructionProof.lean
@@ -1382,7 +1396,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/4-B/4-C/4-D/4-E/4-F/4-G/4-H/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/4-B/4-C/4-D/4-E/4-F/4-G/4-H/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
