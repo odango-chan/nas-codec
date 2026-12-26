@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
@@ -142,6 +143,21 @@ func TestPlacementAcceptRealRows(t *testing.T) {
 		m := dec.Message.ProtoReflect()
 		if string(m.Descriptor().Name()) != ref.Name {
 			t.Fatal(i)
+		}
+		if i == 323 {
+			// Upstream free5gc/nas ff5ea673 message/pdu_session_establishment_accept_test.go:558-613.
+			const expected = `{"extended_protocol_discriminator":46,"pdu_session_identity":5,"procedure_transaction_identity":1,"message_type":194,"selected_pdu_session_type":{"pdu_session_type_value":1},"selected_ssc_mode":{"ssc_mode_value":1},"authorized_qos_rules":{"qos_rules":[{"qos_rule_identifier":1,"length_of_qos_rule":6,"rule_operation_code":1,"dqr":true,"number_of_packet_filters":1,"packet_filters":{"packet_filters":[{"direction":3,"identifier":1,"length_of_packet_filter_contents":1,"components":[{"match_all":{}}]}]},"qos_rule_precedence":255,"segregation":false,"qos_flow_identifier":9}]},"session_ambr":{"unit_for_session_ambr_for_downlink":6,"session_ambr_for_downlink":100,"unit_for_session_ambr_for_uplink":6,"session_ambr_for_uplink":200},"pdu_address":{"pdu_session_type_value":1,"pdu_address_ipv4":{"ipv4_address":"CjwAAQ=="}},"s_nssai":{"sst":1,"sd":66051},"authorized_qos_flow_descriptions":{"qos_flow_descriptions":[{"qos_flow_identifier":9,"operation_code":1,"e_bit":true,"number_of_parameters":1,"parameters":[{"identifier":1,"length":1,"five_qi":{"value":9}}]}]},"dnn":{"value":"CGludGVybmV0"}}`
+			want := dynamicpb.NewMessage(m.Descriptor())
+			if e := protojson.Unmarshal([]byte(expected), want); e != nil {
+				t.Fatal(e)
+			}
+			if !proto.Equal(want, dec.Message) {
+				t.Errorf("row 323 mismatch %v", dec.Message)
+			}
+			got, e := candidate.Encode(want, EncodeOptions{})
+			if e != nil || !bytes.Equal(wire, got) {
+				t.Errorf("row323 independent encode: %x %v", got, e)
+			}
 		}
 		fields := 0
 		for path, want := range ref.Values {
