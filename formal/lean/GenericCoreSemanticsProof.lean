@@ -1,0 +1,223 @@
+import CiotContainerSemanticsProof
+
+namespace PlacementProof
+
+/-- Minimal independent descriptor language: a sequential list of fixed-width
+fields and one-octet-length-prefixed byte fields. This is a first generic core,
+not the full Schema language. -/
+inductive CoreStep where
+  | fixed (width : Nat)
+  | bytes1
+  deriving DecidableEq, Repr
+
+abbrev CoreDesc := List CoreStep
+
+def CoreStep.accepts : CoreStep → List Nat → Prop
+  | .fixed width, value => value.length = width
+  | .bytes1, value => value.length < 256
+
+def CoreDesc.WellFormed : CoreDesc → Prop
+  | [] => True
+  | step :: rest =>
+      (match step with
+       | .fixed width => 0 < width
+       | .bytes1 => True) ∧ WellFormed rest
+
+/-- Independent step decoder. It returns the decoded field value and the
+remaining octets. -/
+def decodeCoreStep : CoreStep → List Nat → Option (List Nat × List Nat)
+  | .fixed width, data =>
+      if data.length < width then none
+      else some (data.take width, data.drop width)
+  | .bytes1, [] => none
+  | .bytes1, len :: rest =>
+      if len < 256 ∧ len ≤ rest.length then
+        some (rest.take len, rest.drop len)
+      else none
+
+/-- Independent sequential decoder: decode every step, returning the list of
+field values and any remaining octets. -/
+def decodeCoreSteps : CoreDesc → List Nat → Option (List (List Nat) × List Nat)
+  | [], data => some ([], data)
+  | step :: rest, data =>
+      match decodeCoreStep step data with
+      | none => none
+      | some (value, tail) =>
+          match decodeCoreSteps rest tail with
+          | none => none
+          | some (values, tail2) => some (value :: values, tail2)
+
+/-- Independent total decoder: all steps must consume exactly the input. -/
+def decodeCore (desc : CoreDesc) (data : List Nat) : Option (List (List Nat)) :=
+  match decodeCoreSteps desc data with
+  | some (values, []) => some values
+  | _ => none
+
+def encodeCoreStep : CoreStep → List Nat → Option (List Nat)
+  | .fixed width, value =>
+      if value.length = width then some value else none
+  | .bytes1, value =>
+      if value.length < 256 then some (value.length :: value) else none
+
+def encodeCore : CoreDesc → List (List Nat) → Option (List Nat)
+  | [], values => if values = [] then some [] else none
+  | step :: rest, values =>
+      match values with
+      | [] => none
+      | value :: valuesTail =>
+          match encodeCoreStep step value with
+          | none => none
+          | some pre =>
+              match encodeCore rest valuesTail with
+              | none => none
+              | some suffix => some (pre ++ suffix)
+
+def LegalCoreValues : CoreDesc → List (List Nat) → Prop
+  | [], values => values = []
+  | step :: rest, values =>
+      match values with
+      | [] => False
+      | value :: valuesTail =>
+          step.accepts value ∧ LegalCoreValues rest valuesTail
+
+theorem decodeCore_some_iff
+    (desc : CoreDesc) (wire : List Nat) (values : List (List Nat)) :
+    decodeCore desc wire = some values ↔
+      decodeCoreSteps desc wire = some (values, []) := by
+  cases h : decodeCoreSteps desc wire with
+  | none => simp [decodeCore, h]
+  | some pair =>
+      rcases pair with ⟨vals, rest⟩
+      cases rest with
+      | nil => simp [decodeCore, h]
+      | cons _ _ => simp [decodeCore, h]
+
+theorem decodeCoreStep_encodeCoreStep
+    (step : CoreStep) (value : List Nat) (h : step.accepts value)
+    (tail : List Nat) :
+    ∃ pre, encodeCoreStep step value = some pre ∧
+      decodeCoreStep step (pre ++ tail) = some (value, tail) := by
+  cases step with
+  | fixed width =>
+      simp only [CoreStep.accepts] at h
+      subst h
+      refine ⟨value, ?_, ?_⟩
+      · simp [encodeCoreStep]
+      · simp [decodeCoreStep]
+  | bytes1 =>
+      simp only [CoreStep.accepts] at h
+      refine ⟨value.length :: value, ?_, ?_⟩
+      · simp [encodeCoreStep, h]
+      · simp [decodeCoreStep, h]
+
+theorem decodeCoreStep_some_eq
+    (step : CoreStep) (data value tail : List Nat)
+    (h : decodeCoreStep step data = some (value, tail)) :
+    ∃ pre, encodeCoreStep step value = some pre ∧ data = pre ++ tail := by
+  cases step with
+  | fixed width =>
+      simp only [decodeCoreStep] at h
+      split at h
+      · simp at h
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨hvalue, htail⟩
+        subst hvalue
+        subst htail
+        refine ⟨data.take width, ?_, ?_⟩
+        · have hlen : (data.take width).length = width := by
+            rw [List.length_take]
+            have hle : width ≤ data.length := by omega
+            exact Nat.min_eq_left hle
+          simp [encodeCoreStep, hlen]
+        · exact (List.take_append_drop width data).symm
+  | bytes1 =>
+      cases data with
+      | nil => simp [decodeCoreStep] at h
+      | cons len rest =>
+          simp only [decodeCoreStep] at h
+          split at h
+          · rename_i hcond
+            rcases hcond with ⟨hlen, hle⟩
+            simp only [Option.some.injEq, Prod.mk.injEq] at h
+            rcases h with ⟨hvalue, htail⟩
+            subst hvalue
+            subst htail
+            refine ⟨len :: rest.take len, ?_, ?_⟩
+            · simp [encodeCoreStep, List.length_take, Nat.min_eq_left hle, hlen]
+            · simp [List.take_append_drop]
+          · simp at h
+
+theorem decodeCore_encodeCore
+    (desc : CoreDesc) (values : List (List Nat))
+    (h : LegalCoreValues desc values) :
+    ∃ wire, encodeCore desc values = some wire ∧ decodeCore desc wire = some values := by
+  induction desc generalizing values with
+  | nil =>
+      simp only [LegalCoreValues] at h
+      subst h
+      refine ⟨[], ?_, ?_⟩
+      · simp [encodeCore]
+      · rw [decodeCore_some_iff]
+        simp [decodeCoreSteps]
+  | cons step rest ih =>
+      cases values with
+      | nil => simp [LegalCoreValues] at h
+      | cons value valuesTail =>
+          simp only [LegalCoreValues] at h
+          rcases h with ⟨hvalue, htail⟩
+          rcases ih valuesTail htail with ⟨suffix, hencodeRest, hdecodeRest⟩
+          rcases decodeCoreStep_encodeCoreStep step value hvalue suffix with
+            ⟨pre, hencodeStep, hdecodeStep⟩
+          have hdecodeSteps : decodeCoreSteps rest suffix = some (valuesTail, []) :=
+            (decodeCore_some_iff rest suffix valuesTail).mp hdecodeRest
+          refine ⟨pre ++ suffix, ?_, ?_⟩
+          · simp [encodeCore, hencodeStep, hencodeRest]
+          · rw [decodeCore_some_iff]
+            simp only [decodeCoreSteps, hdecodeStep, hdecodeSteps]
+
+theorem encodeCore_decodeCore
+    (desc : CoreDesc) (wire : List Nat) (values : List (List Nat))
+    (h : decodeCore desc wire = some values) :
+    encodeCore desc values = some wire := by
+  induction desc generalizing wire values with
+  | nil =>
+      have hsteps : decodeCoreSteps [] wire = some (values, []) :=
+        (decodeCore_some_iff [] wire values).mp h
+      simp only [decodeCoreSteps, Option.some.injEq, Prod.mk.injEq] at hsteps
+      rcases hsteps with ⟨hvalues, hwire⟩
+      subst hvalues
+      subst hwire
+      simp [encodeCore]
+  | cons step rest ih =>
+      have hsteps : decodeCoreSteps (step :: rest) wire = some (values, []) :=
+        (decodeCore_some_iff (step :: rest) wire values).mp h
+      simp only [decodeCoreSteps] at hsteps
+      cases hstep : decodeCoreStep step wire with
+      | none => simp [hstep] at hsteps
+      | some pair =>
+          rcases pair with ⟨value, tail⟩
+          simp only [hstep] at hsteps
+          cases hrest : decodeCoreSteps rest tail with
+          | none => simp [hrest] at hsteps
+          | some restPair =>
+              rcases restPair with ⟨valuesTail, tail2⟩
+              simp only [hrest] at hsteps
+              simp only [Option.some.injEq, Prod.mk.injEq] at hsteps
+              rcases hsteps with ⟨hvalues, htail2⟩
+              subst hvalues
+              subst htail2
+              rcases decodeCoreStep_some_eq step wire value tail hstep with
+                ⟨pre, hencodeStep, hwire⟩
+              have hrestDec : decodeCore rest tail = some valuesTail :=
+                (decodeCore_some_iff rest tail valuesTail).mpr hrest
+              have hrestEnc := ih tail valuesTail hrestDec
+              rw [encodeCore]
+              simp [hencodeStep, hrestEnc, hwire]
+
+#print axioms decodeCore_some_iff
+#print axioms decodeCoreStep_encodeCoreStep
+#print axioms decodeCoreStep_some_eq
+#print axioms decodeCore_encodeCore
+#print axioms encodeCore_decodeCore
+
+end PlacementProof

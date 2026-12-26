@@ -1313,6 +1313,13 @@ indicator 1, encoding order 7, value 2..255, condition rule
 
 These are model-level bundles, not a generic Codec theorem or Go refinement.
 
+`GenericCoreSemanticsProof.lean` starts the independent generic core:
+`CoreDesc` (a list of fixed-width and one-octet length-prefixed fields),
+`CoreDesc.WellFormed`, `decodeCore`, `encodeCore` and `LegalCoreValues`. It
+proves `decodeCore_encodeCore` and `encodeCore_decodeCore` for that core.
+This is not the full Schema language and is not connected to Go or to the
+Ciot instance yet.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1525,6 +1532,10 @@ These are model-level bundles, not a generic Codec theorem or Go refinement.
   `Load`-fidelity theorem.
 - Ciot model/snapshot results now have combined Lean bundle theorems; they
   remain instance-level, not generic or Go-refinement proofs.
+- `GenericCoreSemanticsProof` defines a first independent generic core
+  (sequential fixed and one-octet length-prefixed fields) with two round-trip
+  theorems; it does not cover shared octets, conditionals, oneof, repeated
+  fields, placement, delegated payload or Go refinement.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1615,6 +1626,7 @@ lake env lean CiotDescriptorRulesProof.lean
 lake env lean CiotFirstOctetProof.lean
 lake env lean CiotOccurrenceSnapshotProof.lean
 lake env lean CiotInstanceSummaryProof.lean
+lake env lean GenericCoreSemanticsProof.lean
 ```
 
 ## Next proof obligations
