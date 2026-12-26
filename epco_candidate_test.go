@@ -140,6 +140,45 @@ func TestPlacementEpcoRealCorpus(t *testing.T) {
 			t.Errorf("EPCO row %d independent encode: %v bytes=%x", i, err, out)
 		}
 	}
+	// Keep outer IE framing intact while overstating the final container's length.
+	bad, err := hex.DecodeString(rows[310][8])
+	if err != nil {
+		t.Fatal(err)
+	}
+	offset := bytes.Index(bad, []byte{0, 16, 2, 5, 0x4e})
+	if offset < 0 {
+		t.Fatal("MTU fixture changed")
+	}
+	bad[offset+2] = 3
+	if _, err := s.Decode(bad, DecodeOptions{}); err == nil {
+		t.Error("MTU payload crossed ePCO boundary")
+	}
+	// Compare only the ePCO submessage for other message families.
+	checkPair := func(i int, wire []byte) {
+		dec, e := s.Decode(bytes.Clone(wire), DecodeOptions{})
+		if e != nil {
+			t.Errorf("pair %d: %v", i, e)
+			return
+		}
+		m := dec.Message.ProtoReflect()
+		fd := m.Descriptor().Fields().ByName("extended_protocol_configuration_options")
+		if fd == nil || !m.Has(fd) {
+			t.Errorf("pair %d missing ePCO", i)
+			return
+		}
+		got := m.Get(fd).Message()
+		want := dynamicpb.NewMessage(got.Descriptor())
+		sJSON := `{"additional_parameters":[{"container_identifier":13,"length":4,"unknown":{"contents":"CAgICA=="}},{"container_identifier":16,"length":2,"unknown":{"contents":"BXg="}}]}`
+		if slices.Contains([]int{329, 343, 351, 357}, i) {
+			sJSON = `{"additional_parameters":[{"container_identifier":13,"length":0,"unknown":{}},{"container_identifier":16,"length":0,"unknown":{}}]}`
+		}
+		if e := protojson.Unmarshal([]byte(sJSON), want); e != nil {
+			t.Fatal(e)
+		}
+		if !proto.Equal(got.Interface(), want) {
+			t.Errorf("pair %d: %v", i, got.Interface())
+		}
+	}
 	replay := func(sc *Schema, b []byte) (string, string, string) {
 		d, err := sc.Decode(bytes.Clone(b), DecodeOptions{})
 		if err != nil {
@@ -165,6 +204,9 @@ func TestPlacementEpcoRealCorpus(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if slices.Contains([]int{324, 325, 329, 330, 333, 337, 338, 339, 343, 351, 352, 353, 357}, i+1) {
+			checkPair(i+1, wire)
+		}
 		a, b, x := replay(qfd, wire)
 		c, d, y := replay(s, wire)
 		counts[c]++
@@ -176,7 +218,7 @@ func TestPlacementEpcoRealCorpus(t *testing.T) {
 		}
 	}
 	t.Logf("EPCO outcomes=%v objectChanges=%v", counts, changed)
-	if !slices.Contains(changed, 310) || !slices.Contains(changed, 322) {
+	if !slices.Equal(changed, []int{236, 247, 310, 322, 324, 325, 328, 329, 330, 333, 336, 337, 338, 339, 340, 343, 349, 351, 352, 353, 355, 357}) {
 		t.Fatal("missing expected corrections")
 	}
 }
