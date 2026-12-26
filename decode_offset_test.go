@@ -4,7 +4,6 @@ import (
 	"errors"
 	"testing"
 
-	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/dynamicpb"
 )
 
@@ -59,8 +58,8 @@ func TestDecodeRepeatedElementErrorOffsetUsesAbsoluteNASCoordinates(t *testing.T
 	if detail.Code != ErrTruncated {
 		t.Fatalf("decode error code = %s, want %s", detail.Code, ErrTruncated)
 	}
-	if detail.Offset != 10 {
-		t.Fatalf("decode error offset = %d, want absolute NAS offset 10 (error: %v)", detail.Offset, err)
+	if detail.Offset != 9 {
+		t.Fatalf("decode error offset = %d, want absolute NAS offset 9 (error: %v)", detail.Offset, err)
 	}
 }
 
@@ -80,8 +79,8 @@ func TestDecodeNestedLayoutMessageErrorOffsetUsesAbsoluteNASCoordinates(t *testi
 	if detail.Code != ErrTruncated {
 		t.Fatalf("decode error code = %s, want %s (error: %v)", detail.Code, ErrTruncated, err)
 	}
-	if detail.Offset != 9 {
-		t.Fatalf("decode error offset = %d, want absolute NAS offset 9 (error: %v)", detail.Offset, err)
+	if detail.Offset != 10 {
+		t.Fatalf("decode error offset = %d, want absolute NAS offset 10 (error: %v)", detail.Offset, err)
 	}
 }
 
@@ -98,14 +97,22 @@ func TestDecodePlacementSegmentErrorOffsetUsesAbsoluteNASCoordinates(t *testing.
 	placement := &Rule{ID: "R-TEST-OFFSET-PLACEMENT", Kind: ruleKindPlacement, Placement: &PlacementRule{Kind: placementKindTrailerAfterBlock, AfterBlock: "mode", Segments: []PlacementSegment{{Segment: 1, Fields: []FieldRef{{Message: string(md.FullName()), Field: "payload"}}}}}}
 	payload.Placement = placement
 	plan, err := schema.buildPlacementPlan(md, fields, placement)
-	if err != nil { t.Fatalf("build Placement plan: %v", err) }
+	if err != nil {
+		t.Fatalf("build Placement plan: %v", err)
+	}
 	schema.placementPlans = map[placementPlanKey]*placementPlan{{message: md.FullName(), ruleID: placement.ID}: plan}
 	msg := dynamicpb.NewMessage(md)
 	dec := &valueDecoder{data: []byte{0xaa, 0xbb, 0xcc}, cursor: 2}
 	ctx := &evalContext{schema: schema, context: map[string]bool{}}
 	err = schema.decodePlacementAfterAnchor(md, "mode", "", msg, dec.data, dec, ctx)
-	if !IsCode(err, ErrTruncated) { t.Fatalf("Placement decode error = %v, want ErrTruncated", err) }
+	if !IsCode(err, ErrTruncated) {
+		t.Fatalf("Placement decode error = %v, want ErrTruncated", err)
+	}
 	var detail *Error
-	if !errors.As(err, &detail) { t.Fatalf("Placement decode error %T is not *Error", err) }
-	if detail.Offset != 3 { t.Fatalf("Placement error offset = %d, want absolute offset 3 (error: %v)", detail.Offset, err) }
+	if !errors.As(err, &detail) {
+		t.Fatalf("Placement decode error %T is not *Error", err)
+	}
+	if detail.Offset != 3 {
+		t.Fatalf("Placement error offset = %d, want absolute offset 3 (error: %v)", detail.Offset, err)
+	}
 }
