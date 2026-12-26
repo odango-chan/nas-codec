@@ -1,5 +1,5 @@
 "proto_message","proto_field","field_number","proto_type","cardinality","proto_line","internal_member","converter_line","production_consumer","status"
-"NasPlacementRule","kind","1","NasPlacementKind","singular","608","PlacementRule.Kind","1576","placement_segment.go: validatePlacementRuleShape","RUNTIME_CONSUMED"
+"NasPlacementRule","kind","1","NasPlacementKind","singular","608","PlacementRule.Kind","1576","NO_RUNTIME_READ_FOUND","CONVERTED_NOT_CONSUMED"
 "NasPlacementRule","after_block","2","string","singular","610","PlacementRule.AfterBlock","1579","placement_plan.go:120-131 buildPlacementPlan","RUNTIME_CONSUMED"
 "NasPlacementRule","segments","3","NasPlacementSegment","repeated","611","PlacementRule.Segments","1582","placement_plan.go:71-96,134-172 buildPlacementPlans/buildPlacementPlan","RUNTIME_CONSUMED"
 "NasPlacementSegment","segment","1","uint32","singular","598","PlacementSegment.Segment","1590","placement_plan.go:136-137","RUNTIME_CONSUMED"
