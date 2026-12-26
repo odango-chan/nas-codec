@@ -2,8 +2,10 @@ package nascodec
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/csv"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"testing"
 
@@ -100,6 +102,7 @@ func TestPlacementCorpusOracle(t *testing.T) {
 
 	// A separate, partial oracle. A decode failure is unexamined, never a field pass.
 	// Extract offsets directly, without consulting the codec's descriptor or bit helpers.
+	auth, smc := 0, 0
 	checked, blocked, reg, regBlocked := 0, 0, 0, 0
 	for i, r := range rows[1:] {
 		row := i + 1
@@ -157,6 +160,47 @@ func TestPlacementCorpusOracle(t *testing.T) {
 			t.Fatalf("row %d unexpected family", row)
 		}
 		checked++
+		// Hand-written layout oracles for two observed OxiRush captured.tsv shapes.
+		// Compare plaintext only. These are independent offsets, not upstream field labels.
+		if r[0] == "captured.tsv" && wire[0] == 0x7e && (wire[2] == 0x56 || wire[2] == 0x5d) {
+			var name, object string
+			if wire[2] == 0x56 {
+				if len(wire) != 42 || wire[3] > 6 || !bytes.Equal(wire[4:8], []byte{2, 0, 0, 0x21}) || wire[24] != 0x20 || wire[25] != 16 {
+					t.Fatalf("unexpected authentication layout row %d", row)
+				}
+				name = "AuthenticationRequest"
+				object = fmt.Sprintf(`{"extended_protocol_discriminator":126,"message_type":86,"ng_ksi":{"nas_key_set_identifier":%d},"abba":{"value":"AAA="},"authentication_parameter_rand":{"value":"%s"},"authentication_parameter_autn":{"value":"%s"}}`, wire[3], base64.StdEncoding.EncodeToString(wire[8:24]), base64.StdEncoding.EncodeToString(wire[26:42]))
+				auth++
+			} else {
+				if len(wire) != 12 || wire[3] != 0x22 || wire[4] > 6 || !bytes.Equal(wire[5:], []byte{2, 32, 32, 0xe1, 0x36, 1, 2}) {
+					t.Fatalf("unexpected security mode layout row %d", row)
+				}
+				name = "SecurityModeCommand"
+				object = fmt.Sprintf(`{"extended_protocol_discriminator":126,"message_type":93,"selected_nas_security_algorithms":{"type_of_integrity_protection_algorithm":2,"type_of_ciphering_algorithm":2},"ng_ksi":{"nas_key_set_identifier":%d},"replayed_ue_security_capabilities":{"n_128_five_g_ea2":true,"n_128_five_g_ia2":true},"imeisv_request":{"value":"AQ=="},"additional_five_g_security_information":{"rinmr":true}}`, wire[4])
+				smc++
+			}
+			mt, ok := s.MessageByFullName(protoreflect.FullName("ca.protocol.nas.v1." + name))
+			if !ok {
+				t.Fatal(name)
+			}
+			want := dynamicpb.NewMessage(mt.Desc)
+			if err := protojson.Unmarshal([]byte(object), want); err != nil {
+				t.Fatal(err)
+			}
+			if !proto.Equal(want, dec.Message) {
+				t.Errorf("capture %d %s object mismatch; fields differing:", row, name)
+				for i := 0; i < mt.Desc.Fields().Len(); i++ {
+					fd := mt.Desc.Fields().Get(i)
+					if !want.Get(fd).Equal(m.Get(fd)) || want.Has(fd) != m.Has(fd) {
+						t.Errorf("row %d field %s", row, fd.Name())
+					}
+				}
+			}
+			got, e := s.Encode(want, EncodeOptions{})
+			if e != nil || !bytes.Equal(wire, got) {
+				t.Errorf("capture %d %s independent encode mismatch: %v", row, name, e)
+			}
+		}
 		if wire[0] == 0x7e && wire[2] == 0x41 {
 			if len(wire) < 4 || m.Descriptor().Name() != "RegistrationRequest" {
 				t.Fatalf("row %d registration dispatch", row)
@@ -178,6 +222,10 @@ func TestPlacementCorpusOracle(t *testing.T) {
 			reg++
 		}
 	}
+	if auth != 33 || smc != 29 {
+		t.Errorf("capture coverage: %d %d", auth, smc)
+	}
+	t.Logf("CAPTURE objects: auth=%d smc=%d", auth, smc)
 	t.Logf("ORACLE 408 rows: headers=%d unchecked=%d registration=%d registration_unchecked=%d full_vectors=%d", checked, blocked, reg, regBlocked, len(fixtures))
 	if checked < 367 || reg < 20 {
 		t.Errorf("field coverage below pinned baseline: headers=%d registration=%d", checked, reg)
