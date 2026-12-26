@@ -8,16 +8,18 @@ not a generic Codec theorem.
 
 `ciot_field_level_evidence_test.go` — `TestCandidateDescriptorCiotFieldLevelEvidence`.
 
-The test starts from the fixed CP vector's surrounding
-`ControlPlaneServiceRequest`, clears its Ciot field, then sets the Ciot branch
-fields from independent inputs. It checks:
+The test constructs the complete `ControlPlaneServiceRequest` from scratch
+(header fields set explicitly), then sets the Ciot branch fields from
+independent inputs. It checks:
 
 - `Schema.Encode` against independent expected full wire bytes;
 - `Schema.Decode` of those expected wires against the independent field values.
 
-The surrounding header bytes are fixed from the existing vector; only the Ciot
-field inputs are independently constructed. This is field-level evidence, not a
-from-scratch independent message oracle for every surrounding header field.
+The header fields are fixed known-valid values (EPD 0x7e, security header 0,
+spare half octet 0, message type 0x4f, control-plane service type 1, empty
+`ng_ksi`), so the Ciot field inputs and expected full wires are not derived
+from a previous Decode of the same vector. The test is still not an independent
+oracle for every surrounding header field.
 
 ## Independent cases
 
@@ -45,7 +47,8 @@ CI. Captured output:
 
 - This does not resolve reserved DDX=3 (nas-codec #127 / ca-schemas #57); no
   reserved vector is included here.
-- It does not prove the surrounding header fields independently.
+- It constructs the surrounding header fields from fixed values; it does not
+  prove them independently or generically.
 - It does not prove `Schema.Encode` / `Schema.Decode` refine the Lean model
   (T5 remains open).
 - It does not prove generic variable-length/condition/oneof behavior.

@@ -7,4 +7,4 @@
     --- PASS: TestCandidateDescriptorCiotFieldLevelEvidence/SMS_payload=ccdd (0.00s)
     --- PASS: TestCandidateDescriptorCiotFieldLevelEvidence/location_ddx=2_additional=1122_payload=33 (0.00s)
 PASS
-ok  	github.com/odango-chan/nas-codec	0.560s
+ok  	github.com/odango-chan/nas-codec	0.567s
