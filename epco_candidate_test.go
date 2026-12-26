@@ -2,6 +2,7 @@ package nascodec
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/csv"
 	"encoding/hex"
 	"fmt"
@@ -220,6 +221,12 @@ func TestPlacementEpcoRealCorpus(t *testing.T) {
 		a, b, x := replay(qfd, wire)
 		c, d, y := replay(s, wire)
 		counts[c]++
+		if c != "match" {
+			t.Logf("REPLAY_ROW %d %s %s %s", i+1, c, r[7], d)
+		}
+		if slices.Contains([]int{310, 322, 324, 325, 329, 330, 333, 337, 338, 339, 343, 351, 352, 353, 357}, i+1) {
+			checkEpcoNames(t, s, i+1, wire)
+		}
 		if a != c || b != d {
 			t.Errorf("EPCO row %d outcome %s -> %s %s", i+1, a, c, d)
 		}
@@ -230,5 +237,58 @@ func TestPlacementEpcoRealCorpus(t *testing.T) {
 	t.Logf("EPCO outcomes=%v objectChanges=%v", counts, changed)
 	if !slices.Equal(changed, []int{236, 247, 310, 322, 324, 325, 328, 329, 330, 333, 336, 337, 338, 339, 340, 343, 349, 351, 352, 353, 355, 357}) {
 		t.Fatal("missing expected corrections")
+	}
+}
+
+// Independent test view, not a change to the public message schema.
+// TS 24.501: direction comes from the 5GSM message, never the payload length.
+func checkEpcoNames(t *testing.T, s *Schema, row int, b []byte) {
+	t.Helper()
+	d, e := s.Decode(bytes.Clone(b), DecodeOptions{})
+	if e != nil {
+		t.Fatal(e)
+	}
+	get := func(m protoreflect.Message, n protoreflect.Name) protoreflect.Value {
+		return m.Get(m.Descriptor().Fields().ByName(n))
+	}
+	m := d.Message.ProtoReflect()
+	params := get(get(m, "extended_protocol_configuration_options").Message(), "additional_parameters").List()
+	if params.Len() != 2 {
+		t.Fatalf("row %d DNS/MTU count", row)
+	}
+	value := func(i int, id uint64) []byte {
+		p := params.Get(i).Message()
+		if get(p, "container_identifier").Uint() != id {
+			t.Fatalf("row %d unexpected id", row)
+		}
+		return get(get(p, "unknown").Message(), "contents").Bytes()
+	}
+	dns, mtu := value(0, 13), value(1, 16)
+	switch m.Descriptor().Name() {
+	case "PduSessionModificationCommandReject", "PduSessionModificationComplete", "PduSessionModificationRequest", "PduSessionReleaseComplete", "PduSessionReleaseRequest":
+		// free5gc/nas ff5ea673 message/pdu_session_modification_complete_test.go:75
+		// uses FromNw in an uplink message. Keep it as a conflicting source fixture.
+		if row == 337 {
+			if m.Descriptor().Name() != "PduSessionModificationComplete" || !bytes.Equal(dns, []byte{8, 8, 8, 8}) || !bytes.Equal(mtu, []byte{5, 120}) {
+				t.Fatal("direction-conflict fixture changed")
+			}
+			t.Logf("EPCO_NAME row=%d source_direction_conflict", row)
+			return
+		}
+		if len(dns) != 0 || len(mtu) != 0 {
+			t.Fatalf("row %d unexpected request data", row)
+		}
+		t.Logf("EPCO_NAME row=%d dns_server_ipv4_address_request ipv4_link_mtu_request", row)
+	case "PduSessionEstablishmentAccept", "PduSessionEstablishmentReject", "PduSessionModificationCommand", "PduSessionModificationReject", "PduSessionReleaseReject":
+		expected := uint16(1400)
+		if row == 310 {
+			expected = 1358
+		}
+		if !bytes.Equal(dns, []byte{8, 8, 8, 8}) || len(mtu) != 2 || binary.BigEndian.Uint16(mtu) != expected {
+			t.Fatalf("row %d DNS/MTU mismatch", row)
+		}
+		t.Logf("EPCO_NAME row=%d dns_server_ipv4_address=8.8.8.8 ipv4_link_mtu=%d", row, expected)
+	default:
+		t.Fatalf("row %d unknown direction %s", row, m.Descriptor().Name())
 	}
 }
