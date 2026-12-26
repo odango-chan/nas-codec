@@ -286,7 +286,7 @@ No `ca-schemas` PR #52 changes were made by this integration task.
 
 ## 9. Formal verification mapping
 
-Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #107, #108 and #110 are a separate Lean 4 experiment
+Existing proof PRs #30, #32–#37, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #107, #108, #110 and #111 are a separate Lean 4 experiment
 on a proof branch chain. They are not merged into the candidate and no second
 proof system was created. The mapping from their proved properties,
 assumptions, coverage and open obligations to this candidate is in
@@ -349,8 +349,9 @@ membership characterization (Phase 3-L PR #104), and a fields-within bound
 preservation property (Phase 3-M PR #105), and instance-resolution soundness
 (Phase 5-I PR #106), an instance-resolution existence property (Phase 5-J
 PR #107), and a resolution success iff matching member exists characterization
-(Phase 5-K PR #108), and a resolution failure iff no matching member exists
-characterization (Phase 5-L PR #110).
+(Phase 5-K PR #108), a resolution failure iff no matching member exists
+characterization (Phase 5-L PR #110), and a found-dispatch unique-selector
+characterization (Phase 6-I PR #111).
 It has
 not proved the Go source refinement, runtime LENGTH_WIDTH field lookup, actual
 Runtime length derivation/counts, runtime named-field lookup, actual Descriptor
