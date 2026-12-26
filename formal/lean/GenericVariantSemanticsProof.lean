@@ -123,10 +123,39 @@ theorem decodeVariant_encodeVariant_of_wellFormed
     (findVariantBranch_some_of_mem_wellFormed desc tag branch hwf hmem htag)
     hlegal
 
+theorem decodeVariant_eq_some_iff
+    (desc : VariantDesc) (wire : List Nat) (value : Nat × List (List Nat)) :
+    decodeVariant desc wire = some value ↔
+      ∃ tag rest branch values,
+        wire = tag :: rest ∧
+        findVariantBranch desc tag = some branch ∧
+        decodeCore branch.body rest = some values ∧
+        value = (tag, values) := by
+  constructor
+  · intro h
+    cases wire with
+    | nil => simp [decodeVariant] at h
+    | cons tag rest =>
+        simp only [decodeVariant] at h
+        cases hfind : findVariantBranch desc tag with
+        | none => simp [hfind] at h
+        | some branch =>
+            simp only [hfind] at h
+            cases hdecode : decodeCore branch.body rest with
+            | none => simp [hdecode] at h
+            | some values =>
+                simp only [hdecode] at h
+                simp only [Option.some.injEq] at h
+                subst value
+                exact ⟨tag, rest, branch, values, rfl, hfind, hdecode, rfl⟩
+  · rintro ⟨tag, rest, branch, values, rfl, hfind, hdecode, rfl⟩
+    simp [decodeVariant, hfind, hdecode]
+
 #print axioms decodeVariant_encodeVariant
 #print axioms encodeVariant_decodeVariant
 #print axioms findVariantBranch_some_of_mem_nodup
 #print axioms findVariantBranch_some_of_mem_wellFormed
 #print axioms decodeVariant_encodeVariant_of_wellFormed
+#print axioms decodeVariant_eq_some_iff
 
 end PlacementProof
