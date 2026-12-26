@@ -14,15 +14,15 @@ chain below.
 | nas-codec design baseline commit | `e053af699f608f461257ea7328a98f99330b0bef` |
 | Runtime tree | unchanged from accepted `3cadb1057beb3359c482086eae0d3fa986ab2e21` to `e053af6` (only `corpus_integrity_test.go` differs among Go files) |
 | ca-schemas Schema snapshot | PR #52 head `be93b0e826e3b5a890b65d1e3ef0a8af444ba605` |
-| Formal snapshot after first instance PR | 78 proof modules, 327 theorem declarations, 312 `#print axioms` audits |
-| Latest formal Draft PR | [#123](https://github.com/odango-chan/nas-codec/pull/123), CiotSmallDataContainer instance, head `064b4ff927aa8568abc57229e78241758e8a2b80`, CI SUCCESS |
+| Formal snapshot after instance validity PR | 79 proof modules, 329 theorem declarations, 314 `#print axioms` audits |
+| Latest formal Draft PR | [#125](https://github.com/odango-chan/nas-codec/pull/125), Ciot validity strengthening, head `916840bb4bd0cb95e1749eb84f6cde0310fcc3dd`, CI SUCCESS |
 | Integration PR | [#38](https://github.com/odango-chan/nas-codec/pull/38), OPEN / Draft, exact-head CI SUCCESS |
 | Full theorem inventory | [formal-theorem-inventory-20261226.csv](formal-theorem-inventory-20261226.csv) |
 
-The 327-row inventory CSV is the machine-readable companion to this document.
+The 329-row inventory CSV is the machine-readable companion to this document.
 It contains every theorem declaration at this snapshot with file, line,
 statement, direct theorem calls/callers, a mechanical triage status, the
-intended upper-goal path, and the current gap. It is not a claim that all 327
+intended upper-goal path, and the current gap. It is not a claim that all 329
 theorems are part of one completed proof.
 
 ## 2. What the current formal work does and does not establish
@@ -392,7 +392,7 @@ not a Lean dependency that already exists.
 | F04 (#43) conditions | 9 | 45 | 11 | 0 | 34 | Three-valued AST, branch selection, presence relations, readiness classification/aggregation/outcomes → condition semantics | No actual Descriptor rule-list readiness walk; no evaluator/condition-to-Go connection |
 | F05 (#44) scope/nesting | 12 | 32 | 9 | 5 | 18 | Lexical scope, instance stack/tree, resolution soundness/existence/iff/none, tree-path cases → reference/nesting semantics | No actual ProtoBuf graph construction, repeated/nested traversal or real reference evaluator |
 | F06 (#45) dispatch/registry | 9 | 35 | 9 | 5 | 21 | EPD/selector lookup, offsets, header selector, registry checker/constructor, dispatch consistency → message selection semantics | No actual descriptor registry construction or full descriptor-to-execution-path coverage |
-| F07 (#46) roundtrip | 10 | 29 | 6 | 8 | 15 | Micro-message, two-field, octet-list, optional, packing, byte-list and encoded-length round trips plus the first real-description Ciot instance → equivalence theorem | No generic Descriptor-driven full message layout; only the first instance is modeled |
+| F07 (#46) roundtrip | 11 | 31 | 6 | 8 | 17 | Micro-message, two-field, octet-list, optional, packing, byte-list and encoded-length round trips plus the first real-description Ciot instance and validity strengthening → equivalence theorem | No generic Descriptor-driven full message layout; only the first instance is modeled |
 | F08 (#47) errors/termination | 13 | 43 | 6 | 2 | 35 | Checked UInt64, bounded slice, rejection, error propagation, fuel traversal, correspondence → total/failure semantics | No actual Go loop/termination bound, no complete Runtime error-code mapping |
 
 Examples of root theorems (full list in the CSV):
@@ -418,7 +418,7 @@ Examples of root theorems (full list in the CSV):
   `traverse_bounded_some_iff`, `traverse_bounded_none_iff`.
 
 The inventory has 76 cross-module integrated theorems, 59 local-helper
-theorems and 192 reusable module-root theorems at this snapshot. These numbers
+theorems and 194 reusable module-root theorems at this snapshot. These numbers
 count syntactic direct references in compiled proof bodies; they do not claim
 that every root theorem is needed by the total theorem. Examples of deliberate
 aliases or local wrappers include `slice_within_take` (alias of
@@ -473,8 +473,11 @@ Implementation update (Draft PR #123): `CiotContainerSemanticsProof.lean`
 defines `CiotMessage`, `LegalCiot`, `encodeCiot` and `decodeCiot` for this
 instance and proves `decode_encode_ciot` (legal message → encode → decode = the
 same message) and `encode_decode_ciot` (accepted wire → decode → encode = the
-same bytes). This is the first model-level instance; the assumptions below
-remain open and no Go/Descriptor-load connection is claimed.
+same bytes). Follow-up PR #125 adds `CiotContainerValidityProof.lean` with
+`decodeCiot_some_legal` (successful decode returns a legal message) and
+`encodeCiot_octets_valid` (legal, byte-valid messages encode to values `< 256`).
+This is the first model-level instance; the assumptions below remain open and
+no Go/Descriptor-load connection is claimed.
 
 What is still assumed or tested, not proved:
 
