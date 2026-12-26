@@ -1,3 +1,5 @@
+> **Historical report, superseded by the Owner decision of 2026-12-23.** This report records the earlier Phase 2-F.1 experiment that introduced public `Parse` / `Validate`. The current API direction is defined by the Phase 2 design v0.5, §8–§9: only `Load`, `Decode` and `Encode` are public operations; independent `Parse`, `Validate` and `Validator` APIs are removed. Keep this report only as decision history, not as the current API contract. See [R1 implementation PR #26](https://github.com/odango-chan/nas-codec/pull/26).
+
 # NAS Codec Phase 2-F.1｜Parse / Validate 拆分验收报告
 
 2026-12-23 · 基线 `850655f74e7f0edb3954b1d563154743d258d57c`（PR #13 Head）

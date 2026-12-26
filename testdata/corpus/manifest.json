@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "file": "samples.csv",
+  "recovery": {
+    "kind": "restored_original",
+    "regenerated": false,
+    "filtered": false,
+    "archive": "NAS_Corpus_Archive_20261217.zip",
+    "archive_committed": false,
+    "commit": "0a3e28b3d92108b2feec33965a09a80a724392b8"
+  },
+  "bytes": 125674,
+  "sha256": "4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb",
+  "rows": 408,
+  "candidate_rows": 391,
+  "check_rows": 17,
+  "unique_plain_sha256": 299,
+  "candidate_unique": 283,
+  "check_unique": 16,
+  "sources": [
+    {
+      "name": "OxiRush",
+      "rows": 238,
+      "repository": "linouxis9/oxirush-nas",
+      "commit": "6736583957cdc9d2f3feb3bc2d59eb74e58d620d",
+      "license": "Apache-2.0",
+      "license_url": "https://github.com/linouxis9/oxirush-nas/blob/6736583957cdc9d2f3feb3bc2d59eb74e58d620d/LICENSE",
+      "license_file": "testdata/corpus/licenses/oxirush-LICENSE.txt",
+      "license_file_sha256": "43070e2d4e532684de521b885f385d0841030efa2b1a20bafb76133a5e1379c1"
+    },
+    {
+      "name": "free5gc",
+      "rows": 151,
+      "repository": "free5gc/nas",
+      "commit": "ff5ea67383b7b5841247aab712889890b4c67d55",
+      "license": "Apache-2.0",
+      "license_url": "https://github.com/free5gc/nas/blob/ff5ea67383b7b5841247aab712889890b4c67d55/LICENSE",
+      "license_file": "testdata/corpus/licenses/free5gc-LICENSE.txt",
+      "license_file_sha256": "ed127da2459a21616a5b84450ed3b77a68468db5758592bdfbf5f0008f90a925"
+    },
+    {
+      "name": "hzane",
+      "rows": 19,
+      "repository": "hzane/nas-5gs",
+      "commit": "2b84467b3954a2abdee802984e4f788162b16ca2",
+      "license": "GPL-3.0",
+      "license_url": "https://github.com/hzane/nas-5gs/blob/2b84467b3954a2abdee802984e4f788162b16ca2/LICENSE",
+      "license_file": "testdata/corpus/licenses/hzane-LICENSE.txt",
+      "license_file_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "redistribution_clearance": "pending"
+    }
+  ],
+  "third_party_relicensed_by_0bsd": false,
+  "contexts": {
+    "status": "missing",
+    "file": "contexts.csv",
+    "required_rows": 848,
+    "sha256": "0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95"
+  }
+}

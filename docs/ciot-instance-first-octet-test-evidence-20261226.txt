@@ -1,0 +1,4 @@
+﻿=== RUN   TestCandidateDescriptorCiotFirstOctetEvidence
+--- PASS: TestCandidateDescriptorCiotFirstOctetEvidence (0.06s)
+PASS
+ok  	github.com/odango-chan/nas-codec	0.567s

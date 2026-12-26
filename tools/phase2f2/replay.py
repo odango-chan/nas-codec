@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Phase 2-F.2 baseline / descriptor / codec regression replay.
+"""Phase 2-F.2 baseline / descriptor / Decode-Encode regression replay.
 
 Runs the external Phase 2-E corpus against the pre-Phase-2-F.2 code and the
-Phase 2-F.2 code, each with its own explicitly supplied descriptor and
-expected SHA-256. The default experiment set is:
+Phase 2-F.2 code, each with its own explicitly supplied descriptor. The default
+experiment set is:
 
   A = old code + old descriptor
   B = old code + new descriptor
   C = new code + new descriptor
 
 Nothing from the corpus is vendored here. Per-row evidence is written only to
---out. Every descriptor file is checked against the SHA-256 supplied for that
-side before any Go process runs, so a mismatched or skipped compatibility check
-cannot be reported as success.
+--out. Corpus files retain their own integrity checks. Descriptors are passed
+directly to the codec's Load operation without an artifact digest requirement.
 """
 import argparse
 import collections
@@ -67,7 +66,7 @@ def build_cases(samples, rows):
     return cases
 
 
-def run_revision(label, repo, ref, driver, descriptor, descriptor_sha, cases):
+def run_revision(label, repo, ref, driver, descriptor, cases):
     if ref == "WORKTREE":
         work = Path(repo)
         cleanup = None
@@ -81,7 +80,7 @@ def run_revision(label, repo, ref, driver, descriptor, descriptor_sha, cases):
     payload = json.dumps([{"row": c["row"], "hex": c["hex"], "context": c["context"]} for c in cases]).encode()
     env = dict(os.environ, GOWORK="off")
     output = sp.check_output(
-        ["go", "run", str(driver), str(descriptor), descriptor_sha],
+        ["go", "run", "-tags=historicalbaseline", str(driver), str(descriptor)],
         input=payload,
         cwd=work,
         env=env,
@@ -138,18 +137,6 @@ def summarize_group(cases, results, rows, mode, key_fn):
     for i in subset_indices(rows, cases, mode):
         counts[key_fn(results[i])] += 1
     return dict(counts)
-
-
-def parse_label(r):
-    if not r.get("parse_ok"):
-        return "PARSE_FAILED:" + error_key(r, "parse_error")
-    return "PARSE_OK"
-
-
-def validate_label(r):
-    if not r.get("parse_ok"):
-        return "NOT_REACHED"
-    return error_key(r, "validate_error") or "VALIDATE_SUCCESS"
 
 
 def transition(a_results, b_results, cases, rows, mode):
@@ -217,14 +204,13 @@ def main():
     ap.add_argument("--samples", required=True)
     ap.add_argument("--contexts", required=True)
     ap.add_argument("--old-descriptor", required=True)
-    ap.add_argument("--old-descriptor-sha256", required=True)
     ap.add_argument("--new-descriptor", required=True)
-    ap.add_argument("--new-descriptor-sha256", required=True)
     ap.add_argument("--baseline-repo", required=True)
     ap.add_argument("--baseline-ref", required=True)
     ap.add_argument("--new-repo", required=True)
     ap.add_argument("--new-ref", default="HEAD")
-    ap.add_argument("--driver", default=str(HERE / "driver" / "main.go"))
+    ap.add_argument("--baseline-driver", default=str(HERE / "driver" / "legacy" / "baseline.go"))
+    ap.add_argument("--new-driver", default=str(HERE / "driver" / "main.go"))
     ap.add_argument("--include-new-code-old-descriptor", action="store_true")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -238,11 +224,12 @@ def main():
     for path, expected, name in (
         (samples_path, SAMPLES_SHA, "samples.csv"),
         (contexts_path, CONTEXTS_SHA, "contexts.csv"),
-        (old_descriptor, args.old_descriptor_sha256, "old descriptor"),
-        (new_descriptor, args.new_descriptor_sha256, "new descriptor"),
     ):
         if sha(path) != expected:
             raise SystemExit(f"unexpected {name} SHA-256")
+    for path, name in ((old_descriptor, "old descriptor"), (new_descriptor, "new descriptor")):
+        if not path.is_file():
+            raise SystemExit(f"missing {name}: {path}")
     samples = read_csv(samples_path)
     rows = read_csv(contexts_path)
     if len(samples) != 408 or len(rows) != 848:
@@ -250,16 +237,16 @@ def main():
     cases = build_cases(samples, rows)
 
     groups = {
-        "a": (args.baseline_repo, args.baseline_ref, old_descriptor, args.old_descriptor_sha256),
-        "b": (args.baseline_repo, args.baseline_ref, new_descriptor, args.new_descriptor_sha256),
-        "c": (args.new_repo, args.new_ref, new_descriptor, args.new_descriptor_sha256),
+        "a": (args.baseline_repo, args.baseline_ref, args.baseline_driver, old_descriptor),
+        "b": (args.baseline_repo, args.baseline_ref, args.baseline_driver, new_descriptor),
+        "c": (args.new_repo, args.new_ref, args.new_driver, new_descriptor),
     }
     if args.include_new_code_old_descriptor:
-        groups["d"] = (args.new_repo, args.new_ref, old_descriptor, args.old_descriptor_sha256)
+        groups["d"] = (args.new_repo, args.new_ref, args.new_driver, old_descriptor)
 
     results = {}
-    for label, (repo, ref, descriptor, descriptor_sha) in groups.items():
-        results[label] = run_revision(label, repo, ref, args.driver, descriptor, descriptor_sha, cases)
+    for label, (repo, ref, driver, descriptor) in groups.items():
+        results[label] = run_revision(label, repo, ref, driver, descriptor, cases)
         with (outdir / f"{label}.jsonl").open("w", encoding="utf-8") as f:
             for result in results[label]:
                 f.write(json.dumps(result, ensure_ascii=False) + "\n")
@@ -267,10 +254,6 @@ def main():
     summary = {
         "cases": len(cases),
         "empty_rows": len([r for r in rows if not json.loads(r["context"])]),
-        "descriptor": {
-            "old_sha256": args.old_descriptor_sha256,
-            "new_sha256": args.new_descriptor_sha256,
-        },
         "groups": {},
         "transitions": {},
     }
@@ -279,12 +262,6 @@ def main():
         for mode in ("all", "empty", "empty_unique"):
             summary["groups"][label][mode + "_strict"] = summarize_group(
                 cases, group_results, rows, mode, lambda r: r["status"]
-            )
-            summary["groups"][label][mode + "_parse"] = summarize_group(
-                cases, group_results, rows, mode, parse_label
-            )
-            summary["groups"][label][mode + "_validate"] = summarize_group(
-                cases, group_results, rows, mode, validate_label
             )
     for pair in (("a", "b"), ("b", "c"), ("a", "c")):
         if pair[0] not in results or pair[1] not in results:
@@ -301,7 +278,6 @@ def main():
         comparison_fields += [
             f"{label}_status", f"{label}_decode_code", f"{label}_encode_code",
             f"{label}_first_error_field", f"{label}_first_error_rule",
-            f"{label}_parse_ok", f"{label}_validate_code",
         ]
     with (outdir / "comparison.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
@@ -317,7 +293,6 @@ def main():
                 row += [
                     r["status"], error_key(r, "decode_error"), error_key(r, "encode_error"),
                     e.get("field", ""), e.get("rule", ""),
-                    r.get("parse_ok"), error_key(r, "validate_error"),
                 ]
             w.writerow(row)
 

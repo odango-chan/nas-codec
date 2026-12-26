@@ -13,12 +13,6 @@ const (
 	// ErrInvalidDescriptor means the FileDescriptorSet could not be parsed or
 	// does not carry the required NAS custom options.
 	ErrInvalidDescriptor ErrorCode = "INVALID_DESCRIPTOR"
-	// ErrDescriptorDigestMismatch means the SHA-256 of the descriptor set bytes
-	// does not match the digest the caller expected.
-	ErrDescriptorDigestMismatch ErrorCode = "DESCRIPTOR_DIGEST_MISMATCH"
-	// ErrUnsupportedSchemaVersion means the schema version is not accepted by
-	// the caller's LoadOptions.
-	ErrUnsupportedSchemaVersion ErrorCode = "UNSUPPORTED_SCHEMA_VERSION"
 	// ErrUnsupportedRegistryVersion means the embedded rule registry version is
 	// not understood. A newer or older registry must not be interpreted.
 	ErrUnsupportedRegistryVersion ErrorCode = "UNSUPPORTED_REGISTRY_VERSION"
@@ -83,13 +77,6 @@ const (
 	// ErrHeaderMismatch means EPD/message-type values in the ProtoBuf message do
 	// not match the message descriptor metadata.
 	ErrHeaderMismatch ErrorCode = "HEADER_MISMATCH"
-	// ErrInvalidParsed means a Parsed snapshot is nil, incomplete or was not
-	// produced by the Schema instance used for validation.
-	ErrInvalidParsed ErrorCode = "INVALID_PARSED"
-	// ErrContextConflict means Validate was supplied a context value that
-	// conflicts with the value recorded by Parse for the same key. The caller
-	// must Parse the wire again with the desired context.
-	ErrContextConflict ErrorCode = "CONTEXT_CONFLICT"
 )
 
 // Error is the engine's structured error. Offset is the 0-based octet offset in

@@ -35,6 +35,6 @@ func FuzzLoadDescriptor(f *testing.F) {
 		if len(input) > 1<<20 {
 			return
 		}
-		_, _ = Load(input, LoadOptions{})
+		_, _ = Load(input)
 	})
 }

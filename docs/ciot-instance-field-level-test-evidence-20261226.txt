@@ -1,0 +1,10 @@
+﻿=== RUN   TestCandidateDescriptorCiotFieldLevelEvidence
+=== RUN   TestCandidateDescriptorCiotFieldLevelEvidence/CP_ddx=1_pdu=2_payload=aabb
+=== RUN   TestCandidateDescriptorCiotFieldLevelEvidence/SMS_payload=ccdd
+=== RUN   TestCandidateDescriptorCiotFieldLevelEvidence/location_ddx=2_additional=1122_payload=33
+--- PASS: TestCandidateDescriptorCiotFieldLevelEvidence (0.06s)
+    --- PASS: TestCandidateDescriptorCiotFieldLevelEvidence/CP_ddx=1_pdu=2_payload=aabb (0.00s)
+    --- PASS: TestCandidateDescriptorCiotFieldLevelEvidence/SMS_payload=ccdd (0.00s)
+    --- PASS: TestCandidateDescriptorCiotFieldLevelEvidence/location_ddx=2_additional=1122_payload=33 (0.00s)
+PASS
+ok  	github.com/odango-chan/nas-codec	0.567s

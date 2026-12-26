@@ -18,7 +18,7 @@ func TestPhase2BFullDescriptorLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read descriptor: %v", err)
 	}
-	schema, err := Load(data, LoadOptions{})
+	schema, err := Load(data)
 	if err != nil {
 		t.Fatalf("Load(full ca-schemas descriptor): %v", err)
 	}

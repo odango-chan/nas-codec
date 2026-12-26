@@ -1,48 +1,47 @@
 package nascodec
 
 import (
-	"google.golang.org/protobuf/reflect/protoreflect"
 	"testing"
+
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-func TestPresenceImplications(t *testing.T) {
+func TestExternalContextDoesNotControlFieldPresence(t *testing.T) {
 	s := loadFixture(t)
-	p, err := s.Parse(mustHex(t, alphaFullWire), DecodeOptions{})
+	decoded, err := s.Decode(mustHex(t, alphaFullWire), DecodeOptions{})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Decode without business context: %v", err)
 	}
-	m := p.Message().ProtoReflect()
+	m := decoded.Message.ProtoReflect()
 	f, ok := s.fieldByNameOf(m.Descriptor(), protoreflect.Name("alpha_feature"))
 	if !ok {
 		t.Fatal("missing feature")
 	}
-	b := &f.Condition.Condition.Bindings[0]
 	for _, rel := range []int32{necessaryOnly, sufficientOnly, biconditional, advisory} {
+		b := &f.Condition.Condition.Bindings[0]
 		b.PresenceRelation = rel
 		for _, present := range []bool{false, true} {
 			for _, decode := range []bool{false, true} {
-				ctx := &evalContext{schema: s, messageType: p.mt}
-				ctx.pushScope(m)
-				_, _, err := s.requiredPresence(f, m, ctx, decode, present)
-				skip := rel == advisory || rel == necessaryOnly && !present || rel == sufficientOnly && present
-				if skip && err != nil || !skip && !IsCode(err, ErrMissingContext) {
-					t.Fatalf("relation %d present %t missing context: %v", rel, present, err)
-				}
-				for _, c := range []bool{false, true} {
-					ctx.context = map[string]bool{alphaFullContextKey: c}
-					applies, want, err := s.requiredPresence(f, m, ctx, decode, present)
-					valid := map[int32]bool{advisory: true, necessaryOnly: !present || c, sufficientOnly: !c || present, biconditional: present == c}[rel]
-					if err != nil || !applies || (want == present) != valid {
-						t.Fatalf("relation %d P=%t C=%t decode=%t err=%v", rel, present, c, decode, err)
+				for _, context := range []map[string]bool{
+					nil,
+					{alphaFullContextKey: false},
+					{alphaFullContextKey: true},
+				} {
+					ctx := &evalContext{schema: s, messageType: decoded.MessageType, context: context}
+					ctx.pushScope(m)
+					applies, satisfied, err := s.requiredPresence(f, m, ctx, decode, present)
+					ctx.popScope()
+					if err != nil || !applies || satisfied != present {
+						t.Fatalf("relation %d P=%t decode=%t context=%v: applies=%t satisfied=%t err=%v; want actual wire/message presence",
+							rel, present, decode, context, applies, satisfied, err)
 					}
 				}
-				ctx.popScope()
 			}
 		}
 	}
 }
 
-func TestDirectionalPresence(t *testing.T) {
+func TestDirectionalBusinessPresenceDoesNotGateCodec(t *testing.T) {
 	s := loadFixture(t)
 	r := s.rules["R-ALPHA-FEATURE"]
 	d := r.Condition.Bindings[0]
@@ -52,13 +51,18 @@ func TestDirectionalPresence(t *testing.T) {
 	e.Scope = conditionScopeEncode
 	e.PresenceRelation = necessaryOnly
 	r.Condition.Bindings = []ConditionBinding{d, e}
-	opts := DecodeOptions{Context: map[string]bool{alphaFullContextKey: false, "sample_feature_forced": false}}
-	decoded, err := s.Decode(mustHex(t, alphaFullWire), opts)
+
+	wire := mustHex(t, alphaFullWire)
+	decoded, err := s.Decode(wire, DecodeOptions{Context: map[string]bool{alphaFullContextKey: false}})
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Decode must not enforce external business-state presence: %v", err)
 	}
-	if out, err := s.Encode(decoded.Message, EncodeOptions{Context: opts.Context}); len(out) != 0 || !IsCode(err, ErrConditionViolation) {
-		t.Fatalf("encode %x %v", out, err)
+	out, err := s.Encode(decoded.Message, EncodeOptions{Context: map[string]bool{alphaFullContextKey: false}})
+	if err != nil {
+		t.Fatalf("Encode must not enforce external business-state presence: %v", err)
+	}
+	if len(out) == 0 {
+		t.Fatal("Encode returned no NAS bytes")
 	}
 }
 
@@ -71,7 +75,7 @@ func TestPresenceRelationLoadGate(t *testing.T) {
 			b := c.Mutable(dynamicField(t, c, "bindings")).List().Get(0).Message()
 			b.Set(dynamicField(t, b, "presence_relation"), protoreflect.ValueOfEnum(v))
 		})
-		if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("relation %d: %v", v, err)
 		}
 	}

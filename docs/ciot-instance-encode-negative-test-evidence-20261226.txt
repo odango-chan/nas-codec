@@ -1,0 +1,10 @@
+﻿=== RUN   TestCandidateDescriptorCiotEncodeNegativeEvidence
+=== RUN   TestCandidateDescriptorCiotEncodeNegativeEvidence/SMS_spare_bits_nonzero
+=== RUN   TestCandidateDescriptorCiotEncodeNegativeEvidence/CP_empty_payload
+=== RUN   TestCandidateDescriptorCiotEncodeNegativeEvidence/location_payload_exceeds_maximum
+--- PASS: TestCandidateDescriptorCiotEncodeNegativeEvidence (0.06s)
+    --- PASS: TestCandidateDescriptorCiotEncodeNegativeEvidence/SMS_spare_bits_nonzero (0.00s)
+    --- PASS: TestCandidateDescriptorCiotEncodeNegativeEvidence/CP_empty_payload (0.00s)
+    --- PASS: TestCandidateDescriptorCiotEncodeNegativeEvidence/location_payload_exceeds_maximum (0.00s)
+PASS
+ok  	github.com/odango-chan/nas-codec	0.559s
