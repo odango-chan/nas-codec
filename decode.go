@@ -390,7 +390,7 @@ func (s *Schema) decodeMandatoryPart(mt *MessageType, msg protoreflect.Message, 
 		}
 		if err := s.decodeFixedFields(mt, mt.mandatoryLayout, fixed, msg, ctx); err != nil {
 			return addOffsetBase(err, fixedBase)
-	}
+		}
 	}
 	for _, f := range mt.Mandatory {
 		if f.Meta.Format == ieFormatV {
