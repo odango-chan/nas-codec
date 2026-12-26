@@ -38,14 +38,17 @@ actually called by those roots.
   `ciot_location_header_projection` / `ciot_encoded_payload_projection`.
 - `CiotDescriptorRulesProof.lean`: `ciot_layout_snapshots`,
   `ciot_condition_bindings_snapshot`, `ciot_length_derivation_snapshot`.
+- `CiotFirstOctetProof.lean`: `ciot_cp_first_octet_range`,
+  `ciot_invalid_data_type_range`, `ciot_first_octet_ranges`.
 
-Snapshot counts at this HEAD: 82 proof modules, 339 theorem declarations,
-324 axiom-audit records.
+Snapshot counts at this HEAD: 83 proof modules, 342 theorem declarations,
+327 axiom-audit records.
 
 ### T0 executable evidence
 
 - `TestCandidateDescriptorCiotLoadMetadataFidelity` (passes with pinned
   candidate Descriptor; package-internal loaded metadata assertions).
+- [Loaded-metadata test ↔ Lean snapshot mapping](ciot-instance-load-snapshot-mapping-20261226.md).
 
 ### T1/T2 executable evidence
 
