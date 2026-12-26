@@ -10,6 +10,9 @@ It is **not** an end-to-end instance completion claim. T0 and T5 remain open,
 and the baseline check found one real model-vs-Runtime counterexample (issue
 [#127](https://github.com/odango-chan/nas-codec/issues/127)).
 
+The first T0 source trace is
+[ciot-instance-load-fidelity-trace-20261226.md](ciot-instance-load-fidelity-trace-20261226.md).
+
 ## 1. Fixed baseline for the instance
 
 | Layer | Fixed pin |
@@ -142,7 +145,7 @@ Each arrow is marked as proved / test-supported / assumption / missing.
 2. Add negative Ciot vectors (truncated value, bad length, illegal discriminator,
    boundary lengths, unsupported branch) and run them through production
    Decode/Encode.
-3. Start T0: expose or model the loaded field/rule graph for nested Ciot
+3. Start T0 (source trace recorded): expose or model the loaded field/rule graph for nested Ciot
    messages, then prove field path/bit-region/format/length/condition/scope/
    dispatch-key preservation for this fixed Descriptor.
 4. Start T5: state a Go-state refinement relation and prove the production
