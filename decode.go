@@ -185,7 +185,7 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 				Message: "a NAS information element occurrence must be a message-typed field"}
 		}
 		if err := s.checkIEExecutable(f.Desc.Message()); err != nil {
-			return nil, annotate(addOffsetBase(err, r.posOr0()-len(value)), func(e *Error) { e.Field = string(f.Desc.Name()) })
+			return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
 		}
 		value, err := s.readIEFraming(f, r, offset)
 		if err != nil {
@@ -204,7 +204,7 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		}
 		ieMsg := msg.Mutable(f.Desc).Message()
 		if err := s.decodeMessageValue(f.Desc.Message(), ieMsg, value, ctx); err != nil {
-			return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
+			return nil, annotate(addOffsetBase(err, r.posOr0()-len(value)), func(e *Error) { e.Field = string(f.Desc.Name()) })
 		}
 	}
 
@@ -310,7 +310,7 @@ func (s *Schema) decodeFixedFields(mt *MessageType, layouts []headerFieldLayout,
 			}
 			ieMsg := msg.Mutable(fd).Message()
 			if err := s.decodeMessageValue(fd.Message(), ieMsg, value, ctx); err != nil {
-				return annotate(addOffsetBase(err, r.posOr0()-len(value)), func(e *Error) {
+				return annotate(addOffsetBase(err, layout.bitOffset/8), func(e *Error) {
 					e.MessageTy = string(mt.Desc.FullName())
 					e.Field = string(fd.Name())
 				})
