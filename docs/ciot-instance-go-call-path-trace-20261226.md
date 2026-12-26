@@ -70,6 +70,8 @@ has produced the value bytes.
   zero-length location boundary.
 - `TestCandidateDescriptorCiotEncodeNegativeEvidence`: three Encode negative
   paths.
+- `TestCandidateDescriptorCiotLayoutStateEvidence`: direct production
+  `decodeLayout` cursor consumption for CP/SMS/location values.
 - `TestCIoTSharedDiscriminator`: four production vectors including the currently
   unresolved reserved DDX=3 vector.
 

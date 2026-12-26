@@ -65,6 +65,8 @@ Snapshot counts at this HEAD: 85 proof modules, 345 theorem declarations,
   maximum value-length boundaries.
 - `TestCandidateDescriptorCiotFirstOctetEvidence`: exhaustive first-octet scan
   (256 values; reserved DDX=3 excluded).
+- `TestCandidateDescriptorCiotLayoutStateEvidence`: direct production
+  `decodeLayout` cursor consumption for CP/SMS/location values.
 
 All are in the Go workflow's required candidate-descriptor test list.
 
