@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N, 4-B/4-C/4-D/4-E/4-F/4-G/4-H, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I)
+# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N, 4-B/4-C/4-D/4-E/4-F/4-G/4-H, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -965,6 +965,17 @@ This complements the Phase 7-G round trip with an encoded-length property. It
 does not prove Descriptor-driven layouts, conditional/repeated nested fields,
 Placement, semantic normalization or Go source refinement.
 
+## Phase 7-J — byte-aligned field-list zero-length iff
+
+Phase 7-J adds `ByteFieldListLengthIffProof.lean`:
+
+- `encodeFieldListBytes_length_zero_iff` proves that, for byte-aligned fields,
+  the encoder emits zero octets iff the total field width is zero.
+
+This characterizes the encoded length of the abstract byte-aligned field-list
+model. It does not prove Descriptor-driven layouts, conditional/repeated nested
+fields, Placement, semantic normalization or Go source refinement.
+
 ## Phase 8-A — checked overflow and bounded slice errors (F08)
 
 Phase 8-A adds `ErrorBoundaryProof.lean` and starts the F08 error/boundary
@@ -1262,6 +1273,8 @@ complexity, concrete Runtime error-code paths or Go source refinement.
   refinement.
 - Phase 7-I proves the encoded length of a byte-aligned field list; it is not
   Descriptor-driven layout or Go source refinement.
+- Phase 7-J characterizes zero encoded length for a byte-aligned field list; it
+  is not Descriptor-driven layout or Go source refinement.
 - Phase 8-A models checked UInt64 overflow rejection and bounded slice
   success/rejection, but not the Go `int` implementation, complete Runtime
   error propagation, termination/resource bounds or Go source refinement.
@@ -1339,6 +1352,7 @@ lake env lean OctetFieldListProof.lean
 lake env lean FieldListPackingProof.lean
 lake env lean ByteFieldListProof.lean
 lake env lean ByteFieldListLengthProof.lean
+lake env lean ByteFieldListLengthIffProof.lean
 lake env lean OptionalFieldProof.lean
 lake env lean ErrorBoundaryProof.lean
 lake env lean ErrorPropagationProof.lean
@@ -1368,7 +1382,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/4-B/4-C/4-D/4-E/4-F/4-G/4-H/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/4-B/4-C/4-D/4-E/4-F/4-G/4-H/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
