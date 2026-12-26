@@ -1328,6 +1328,9 @@ The same module proves
 `readLengthAt_encodeBigEndianOctets_one` and
 `readLengthAt_encodeBigEndianOctets_two`, connecting the core length prefixes
 to the existing F02 `encodeBigEndianOctets` / `readLengthAt` primitives.
+`decodeCoreStep_bytes1_readLengthAt` and
+`decodeCoreStep_bytes2_readLengthAt` connect successful core decode steps to
+the same `readLengthAt` primitive and its remaining-octet slice.
 
 `GenericVariantSemanticsProof.lean` adds a simple generic tagged variant:
 `VariantBranch` / `VariantDesc` (first wire octet is the tag, then a selected
