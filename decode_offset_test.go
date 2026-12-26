@@ -60,3 +60,24 @@ func TestDecodeRepeatedElementErrorOffsetUsesAbsoluteNASCoordinates(t *testing.T
 		t.Fatalf("decode error offset = %d, want absolute NAS offset 9 (error: %v)", detail.Offset, err)
 	}
 }
+
+func TestDecodeNestedLayoutMessageErrorOffsetUsesAbsoluteNASCoordinates(t *testing.T) {
+	schema := loadFixture(t)
+	// count_ie declares two child items, while its nested child layout contains
+	// only one. The failure occurs inside the nested message's repeated list.
+	wire := mustHex(t, "7e0601e17703020111")
+	_, err := schema.Decode(wire, DecodeOptions{})
+	if err == nil {
+		t.Fatal("decode unexpectedly succeeded")
+	}
+	var detail *Error
+	if !errors.As(err, &detail) {
+		t.Fatalf("decode error %T is not *Error", err)
+	}
+	if detail.Code != ErrTruncated {
+		t.Fatalf("decode error code = %s, want %s (error: %v)", detail.Code, ErrTruncated, err)
+	}
+	if detail.Offset != 9 {
+		t.Fatalf("decode error offset = %d, want absolute NAS offset 9 (error: %v)", detail.Offset, err)
+	}
+}
