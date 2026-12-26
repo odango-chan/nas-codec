@@ -686,10 +686,10 @@ func (s *Schema) decodeValueOneofMessageMember(group *valuePlanOneofGroup, md pr
 		child := dynamicpb.NewMessage(fd.Message())
 		consumed, err := s.decodeLayout(rule, fd.Message(), child, data[start:], ctx)
 		if err != nil {
-			return annotate(err, func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
+			return annotate(addOffsetBase(err, start), func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
 		}
 		if err := validateValueOctets(selected, consumed); err != nil {
-			return annotate(err, func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
+			return annotate(addOffsetBase(err, start), func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
 		}
 		if err := s.validateMessageValueOctets(fd.Message(), consumed); err != nil {
 			return annotate(err, func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
@@ -706,7 +706,7 @@ func (s *Schema) decodeValueOneofMessageMember(group *valuePlanOneofGroup, md pr
 		}
 		child := dynamicpb.NewMessage(fd.Message())
 		if err := s.decodeMessageValue(fd.Message(), child, data[start:start+n], ctx); err != nil {
-			return annotate(err, func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
+			return annotate(addOffsetBase(err, start), func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
 		}
 		if err := validateValueOctets(selected, n); err != nil {
 			return annotate(err, func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
@@ -725,7 +725,7 @@ func (s *Schema) decodeValueOneofMessageMember(group *valuePlanOneofGroup, md pr
 	}
 	child := dynamicpb.NewMessage(fd.Message())
 	if err := s.decodeMessageValue(fd.Message(), child, data[start:], ctx); err != nil {
-		return annotate(err, func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
+		return annotate(addOffsetBase(err, start), func(err *Error) { err.Field = string(selected.Desc.Name()); err.MessageTy = string(md.FullName()) })
 	}
 	n := len(data) - start
 	if err := validateValueOctets(selected, n); err != nil {
@@ -826,7 +826,7 @@ func (s *Schema) decodeValueMessageField(f *Field, plan []*Field, planIndex int,
 		}
 		child := dynamicpb.NewMessage(fd.Message())
 		if err := s.decodeMessageValue(fd.Message(), child, data[start:start+n], ctx); err != nil {
-			return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+			return annotate(addOffsetBase(err, start), func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
 		}
 		if err := validateValueOctets(f, n); err != nil {
 			return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
@@ -883,7 +883,7 @@ func (s *Schema) decodeValueMessageField(f *Field, plan []*Field, planIndex int,
 		}
 		child := dynamicpb.NewMessage(fd.Message())
 		if err := s.decodeMessageValue(fd.Message(), child, data[start:start+n], ctx); err != nil {
-			return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+			return annotate(addOffsetBase(err, start), func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
 		}
 		if err := validateValueOctets(f, n); err != nil {
 			return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
@@ -902,7 +902,7 @@ func (s *Schema) decodeValueMessageField(f *Field, plan []*Field, planIndex int,
 	}
 	child := dynamicpb.NewMessage(fd.Message())
 	if err := s.decodeMessageValue(fd.Message(), child, data[start:], ctx); err != nil {
-		return annotate(err, func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
+		return annotate(addOffsetBase(err, start), func(err *Error) { err.Field = string(fd.Name()); err.MessageTy = string(md.FullName()) })
 	}
 	n := len(data) - start
 	if err := validateValueOctets(f, n); err != nil {
