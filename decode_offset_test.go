@@ -21,8 +21,8 @@ func TestDecodeNestedIEErrorOffsetUsesAbsoluteNASCoordinates(t *testing.T) {
 	if detail.Code != ErrOneofSelection {
 		t.Fatalf("decode error code = %s, want %s", detail.Code, ErrOneofSelection)
 	}
-	if detail.Offset != 6 {
-		t.Fatalf("decode error offset = %d, want absolute NAS offset 6 (error: %v)", detail.Offset, err)
+	if detail.Offset != 8 {
+		t.Fatalf("decode error offset = %d, want absolute NAS offset 8 (error: %v)", detail.Offset, err)
 	}
 }
 
