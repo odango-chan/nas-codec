@@ -27,7 +27,7 @@ jobs:
         working-directory: formal/lean
         run: |
           set -euo pipefail
-          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthReadNoneIffProof LengthReadSomeIffProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessRelationProof ReadinessNotReadyProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceResolutionSoundnessProof InstanceResolutionExistenceProof InstanceResolutionIffProof InstanceResolutionNoneIffProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof DispatchFoundIffProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof ByteFieldListLengthIffProof OptionalFieldProof ErrorBoundaryProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof PlacementShiftWithinIffProof PlacementShiftDisjointIffProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
+          lake build PlacementProof SharedBufferProof GoBitLoopProof GoByteMaskProof GoByteIndexProof GoUInt8BridgeProof GoByteUpdateProof GoByteLoopProof LengthBoundaryProof LengthReadNoneIffProof LengthReadSomeIffProof LengthMeasureProof LengthWidthProof LengthWidthNoneIffProof LengthWidthSomeIffProof LengthCountProof LengthExactProof ConditionPresenceProof BranchSelectionProof ReadinessClassificationProof ReadinessRelationProof ReadinessNotReadyProof ReadinessAggregationProof ReadinessReadyIffProof ReadinessOutcomeIffProof ReadinessReadyNoUnknownProof ScopeResolutionProof InstanceScopeProof InstanceResolutionSoundnessProof InstanceResolutionExistenceProof InstanceResolutionIffProof InstanceResolutionNoneIffProof InstanceTreeProof InstanceTreeResolutionProof InstanceTreeResolutionTypeProof InstanceTreeFallbackProof InstanceTreeHeadMatchProof InstanceTreeResolutionCasesProof MessageDispatchProof DispatchFoundIffProof MessageRoundTripProof MessageReverseRoundTripProof TwoFieldRoundTripProof OctetFieldListProof FieldListPackingProof ByteFieldListProof ByteFieldListLengthProof ByteFieldListLengthIffProof OptionalFieldProof ErrorBoundaryProof SliceWithinIffProof ErrorPropagationProof FuelTraversalProof FuelTraversalSuccessProof FuelTraversalFailureProof FuelTraversalNoneIffProof FuelTraversalSomeIffProof FuelTraversalCorrespondenceProof FuelTraversalCorrespondenceLengthProof DispatchOffsetProof HeaderSelectorProof MessageRejectionProof PlacementValidationProof PlacementCompositionProof PlacementShiftAlgebraProof PlacementShiftStructureProof PlacementShiftMembershipProof PlacementShiftWithinProof PlacementShiftWithinIffProof PlacementShiftDisjointIffProof RegistryValidationProof RegistryCheckerProof RegistryConstructionProof RegistryDispatchProof RegistryBuildDispatchProof
           lake env lean PlacementProof.lean 2>&1 | tee proof-audit.log
           lake env lean SharedBufferProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean GoBitLoopProof.lean 2>&1 | tee -a proof-audit.log
@@ -78,6 +78,7 @@ jobs:
           lake env lean ByteFieldListLengthIffProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean OptionalFieldProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ErrorBoundaryProof.lean 2>&1 | tee -a proof-audit.log
+          lake env lean SliceWithinIffProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean ErrorPropagationProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean FuelTraversalProof.lean 2>&1 | tee -a proof-audit.log
           lake env lean FuelTraversalSuccessProof.lean 2>&1 | tee -a proof-audit.log
@@ -259,6 +260,8 @@ jobs:
               "checked_uint64_add_rejects",
               "checked_uint64_add_zero_left",
               "slice_within_some",
+              "slice_within_some_iff",
+              "slice_within_none_iff",
               "slice_within_none",
               "slice_within_bounds",
               "slice_within_length",

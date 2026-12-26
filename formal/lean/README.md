@@ -1,4 +1,4 @@
-# Formal Placement proof experiment — Phase 0 through Phase 8-J (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/3-P/3-Q, 4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
+# Formal Placement proof experiment — Phase 0 through Phase 8-K (plus 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/3-P/3-Q, 4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I, 5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L, 6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I, 7-C/7-D/7-E/7-F/7-G/7-I/7-J)
 
 This isolated Lean 4 experiment does not change the Go codec, Descriptor contract, public API, or runtime behavior.
 
@@ -1178,6 +1178,19 @@ This connects the Phase 8-I inductive correspondence with length preservation.
 It does not prove the Go `int` loop implementation, whole-Codec termination/
 complexity, concrete Runtime error-code paths or Go source refinement.
 
+## Phase 8-K — bounded slice success and failure iff
+
+Phase 8-K adds `SliceWithinIffProof.lean`:
+
+- `slice_within_some_iff` proves a bounded slice succeeds with `result` iff the
+  range is in bounds and `result` is the exact dropped/taken slice.
+- `slice_within_none_iff` proves a bounded slice fails exactly when the range
+  is out of bounds.
+
+These are exact characterizations of the abstract bounded-slice helper. They do
+not prove the Go `int` arithmetic implementation, whole-Codec termination or
+complexity, concrete Runtime error-code paths or Go source refinement.
+
 ## Important limitations
 
 - The Go implementation's `readBitsAt` / `writeBitsAt` consumes field values most-significant-bit first, with bit offsets counted from the MSB of the first octet. Phases 2-A to 2-E prove the abstract Boolean-loop behavior, single-octet mask operations, coordinate quotient/remainder, bounded byte-list stream indexing, fixed-width uint64 source-mask selection, the UInt8 representation bridge, indexed octet update isolation, and byte-list write/read loop composition. A machine-level refinement of the actual Go source and its bounds/error behavior remains open.
@@ -1364,6 +1377,8 @@ complexity, concrete Runtime error-code paths or Go source refinement.
   termination proof.
 - Phase 8-J proves step correspondence preserves list lengths; it is not a Go
   loop implementation or whole-Codec termination proof.
+- Phase 8-K characterizes bounded-slice success and failure exactly; it is not
+  a Go implementation, whole-Codec termination/complexity or error-code proof.
 - The formal model still does not cover full variable-length fields, full
   conditional presence evaluation, sequential Element Layout execution,
   compiler acceptance, or all 24 Placement segments.
@@ -1419,6 +1434,7 @@ lake env lean ByteFieldListLengthProof.lean
 lake env lean ByteFieldListLengthIffProof.lean
 lake env lean OptionalFieldProof.lean
 lake env lean ErrorBoundaryProof.lean
+lake env lean SliceWithinIffProof.lean
 lake env lean ErrorPropagationProof.lean
 lake env lean FuelTraversalProof.lean
 lake env lean FuelTraversalSuccessProof.lean
@@ -1447,7 +1463,7 @@ lake env lean RegistryBuildDispatchProof.lean
 
 ## Next proof obligations
 
-1. **Abstract primitive model (Phases 0–8-J + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/3-P/3-Q/4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
+1. **Abstract primitive model (Phases 0–8-K + 3-D/3-E/3-F/3-G/3-H/3-I/3-J/3-K/3-L/3-M/3-N/3-O/3-P/3-Q/4-B/4-C/4-D/4-E/4-F/4-G/4-H/4-I/5-B/5-C/5-D/5-E/5-F/5-G/5-H/5-I/5-J/5-K/5-L/6-B/6-C/6-D/6-E/6-F/6-G/6-H/6-I/7-C/7-D/7-E/7-F/7-G/7-I/7-J) is established:** fixed-width
    composition, Boolean-stream loops, single-octet masks, coordinates,
    `uint64` source masks, UInt8 representation, indexed octet update, and
    byte-list write/read loop composition, length-prefix decoding and
