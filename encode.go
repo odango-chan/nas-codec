@@ -937,6 +937,14 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				return false, annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 			}
 			if skip {
+				// Match Decode: an absent oneof still defines the Placement
+				// boundary. Invoke its anchor once, after the final skipped member.
+				if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() &&
+					msg.WhichOneof(oneof) == nil && !layoutHasLaterOneofField(steps, i, md, oneof) {
+					if err := s.encodePlacementAfterLayoutAnchorMode(md, "", string(oneof.Name()), msg, ctx, e, placementSegmentMode); err != nil {
+						return false, err
+					}
+				}
 				continue
 			}
 			// An absent optional tail contributes no bytes. Non-tail optional
