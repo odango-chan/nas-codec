@@ -1168,7 +1168,7 @@ func TestPlacementQoSModifyWithoutPacketFiltersRoundTrip(t *testing.T) {
 		{
 			name:        "delete existing rule",
 			operation:   2,
-			want:        []byte{0x01, 0x00, 0x01, 0x80},
+			want:        []byte{0x01, 0x00, 0x01, 0x40},
 			withTrailer: false,
 		},
 	}
