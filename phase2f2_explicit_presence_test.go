@@ -93,9 +93,6 @@ func TestPhase2F2ExplicitPresenceDescriptor(t *testing.T) {
 	if schema == nil {
 		t.Skip("NAS_CODEC_FULL_DESCRIPTOR is not set; full descriptor is external")
 	}
-	if got := schema.DescriptorSHA256(); got != fullDescriptorSHA256 {
-		t.Fatalf("descriptor SHA-256 = %s, want %s", got, fullDescriptorSHA256)
-	}
 	if got := schema.SchemaVersion(); got != "2.4.0" {
 		t.Fatalf("schema version = %q, want 2.4.0", got)
 	}

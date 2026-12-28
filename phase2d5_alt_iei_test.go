@@ -55,21 +55,21 @@ func TestPhase2D5SyntheticAlternateIEILoadChecks(t *testing.T) {
 		alts := meta.Mutable(dynamicField(t, meta, "alternate_iei")).List()
 		setDynamicUint32(t, alts.Get(0).Message(), "iei", 0x21)
 	})
-	_, err := Load(raw, LoadOptions{})
+	_, err := Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("Load with an alternate/primary IEI collision = %v, want INVALID_DESCRIPTOR", err)
 	}
 	raw = mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_alt", func(meta protoreflect.Message) {
 		setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_HEADER")
 	})
-	_, err = Load(raw, LoadOptions{})
+	_, err = Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "alternate_iei") {
 		t.Fatalf("Load with alternate_iei on a non-optional field = %v, want INVALID_DESCRIPTOR", err)
 	}
 	raw = mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_alt", func(meta protoreflect.Message) {
 		setDynamicBool(t, meta, "decoder_only", true)
 	})
-	_, err = Load(raw, LoadOptions{})
+	_, err = Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "alternate_iei") {
 		t.Fatalf("Load with alternate_iei on a decoder-only field = %v, want INVALID_DESCRIPTOR", err)
 	}
@@ -81,7 +81,7 @@ func TestPhase2D5SyntheticAlternateIEILoadChecks(t *testing.T) {
 		setDynamicString(t, alt.Message(), "condition_rule_id", "R-ALPHA-ALT-CONDITION")
 		alts.Append(alt)
 	})
-	_, err = Load(raw, LoadOptions{})
+	_, err = Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "alternate_iei") {
 		t.Fatalf("Load with alternate_iei on a nested field = %v, want INVALID_DESCRIPTOR", err)
 	}

@@ -20,7 +20,7 @@ func loadWireFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("cannot read wire fixture descriptor set: %v", err)
 	}
-	schema, err := Load(data, LoadOptions{})
+	schema, err := Load(data)
 	if err != nil {
 		t.Fatalf("cannot load wire fixture descriptor set: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestWireFixtureLoaderRejectsInconsistentTypeAndRepetition(t *testing.T) {
 			setDynamicEnum(t, meta, "format", "NAS_IE_FORMAT_T")
 			setDynamicEnum(t, meta, "length_indicator", "NAS_LENGTH_INDICATOR_NONE")
 		})
-	if _, err := Load(typeOnlyWithValueFields, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(typeOnlyWithValueFields); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("type-only IE with modelled value fields = %v, want INVALID_DESCRIPTOR", err)
 	} else if !strings.Contains(err.Error(), "empty message value structure") {
 		t.Errorf("error does not identify the type-only value shape: %v", err)
@@ -202,7 +202,7 @@ func TestWireFixtureLoaderRejectsInconsistentTypeAndRepetition(t *testing.T) {
 		"nascodec.test.wire.v1.WireMessage", "single_ie", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "repetition", "NAS_IE_REPETITION_REPEATED_OPTIONAL")
 		})
-	if _, err := Load(repeatedScalarCardinality, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(repeatedScalarCardinality); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("non-list field marked repeated = %v, want INVALID_DESCRIPTOR", err)
 	}
 
@@ -210,7 +210,7 @@ func TestWireFixtureLoaderRejectsInconsistentTypeAndRepetition(t *testing.T) {
 		"nascodec.test.wire.v1.WireMessage", "repeated_ie", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "repetition", "NAS_IE_REPETITION_NOT_REPEATED")
 		})
-	if _, err := Load(nonRepeatedList, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(nonRepeatedList); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("list field marked non-repeated = %v, want INVALID_DESCRIPTOR", err)
 	}
 }

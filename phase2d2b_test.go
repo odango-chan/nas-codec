@@ -21,7 +21,7 @@ func loadPhase2D2BFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read phase2d2b fixture descriptor: %v", err)
 	}
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load phase2d2b fixture descriptor: %v", err)
 	}
@@ -56,7 +56,7 @@ func p2d2bExplicitGate(t *testing.T, name string) *Schema {
 				if err != nil {
 					t.Fatal(err)
 				}
-				schema, err := Load(data, LoadOptions{})
+				schema, err := Load(data)
 				if err != nil {
 					t.Fatal(err)
 				}

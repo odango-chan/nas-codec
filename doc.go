@@ -29,7 +29,7 @@
 // security processing: decoded bytes are plain NAS octets and carry no
 // authenticity guarantee.
 //
-// Loader/registry v7 support is native. Descriptor loading requires an explicit
+// Loader/registry v8 support is native. Descriptor loading requires an explicit
 // NasWireRole on every top-level field of a NAS message (except decoder_only
 // fields), validates the two coordinate origins and selector alignment, and
 // validates explicit generic security-envelope metadata. Loading an envelope is

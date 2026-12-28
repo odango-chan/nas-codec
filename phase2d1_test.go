@@ -21,7 +21,7 @@ func loadPhase2D1Fixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read phase2d1 fixture descriptor: %v", err)
 	}
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load phase2d1 fixture descriptor: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 			first := cases.Get(0).Message()
 			first.Set(dynamicField(t, first, "width"), protoreflect.ValueOfEnum(3))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with invalid width = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -346,7 +346,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 			first := cases.Get(0).Message()
 			setDynamicString(t, first, "discriminator_field", "missing_discriminator")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with missing discriminator field = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -358,7 +358,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 			"nascodec.test.p2d1.v1.LengthWidthValue", "length", func(meta protoreflect.Message) {
 				setDynamicString(t, meta, "length_width_rule_id", "R-P2D1-LENGTH-DERIV")
 			})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with mismatched length-width rule kind = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -373,7 +373,7 @@ func TestPhase2D1LengthWidthRejections(t *testing.T) {
 			first := cases.Get(0).Message()
 			first.Set(dynamicField(t, first, "width"), protoreflect.ValueOfEnum(0))
 		})
-		mutatedSchema, err := Load(mutated, LoadOptions{})
+		mutatedSchema, err := Load(mutated)
 		if err != nil {
 			t.Fatalf("Load NONE width fixture: %v", err)
 		}
@@ -900,7 +900,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 			setDynamicString(t, field, "message", "nascodec.test.p2d1.v1.UnrelatedMessage")
 			setDynamicString(t, field, "field", "payload")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with non-scalar condition field = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -909,7 +909,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 		mutated := mutateOperand(t, func(t *testing.T, field protoreflect.Message) {
 			setDynamicString(t, field, "field", "does_not_exist")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with unknown condition field = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -919,7 +919,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 			setDynamicString(t, field, "message", "nascodec.test.p2d1.v1.DoesNotExist")
 			setDynamicString(t, field, "field", "mode")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with unknown condition message = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -932,7 +932,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 			binding := bindings.Get(0).Message()
 			binding.Set(dynamicField(t, binding, "scope"), protoreflect.ValueOfEnum(0))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with invalid binding scope = %v, want ErrInvalidDescriptor", err)
 		}
 	})
@@ -942,7 +942,7 @@ func TestPhase2D1ConditionOperandValidation(t *testing.T) {
 			setDynamicString(t, field, "message", "")
 			setDynamicString(t, field, "field", "required_repeated")
 		})
-		schema, err := Load(mutated, LoadOptions{})
+		schema, err := Load(mutated)
 		if err != nil {
 			t.Fatalf("Load contextual-type fixture: %v", err)
 		}

@@ -75,7 +75,7 @@ func TestPresenceRelationLoadGate(t *testing.T) {
 			b := c.Mutable(dynamicField(t, c, "bindings")).List().Get(0).Message()
 			b.Set(dynamicField(t, b, "presence_relation"), protoreflect.ValueOfEnum(v))
 		})
-		if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("relation %d: %v", v, err)
 		}
 	}

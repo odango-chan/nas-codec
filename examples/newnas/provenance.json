@@ -115,10 +115,10 @@
       "R-NEWNAS-APPLICATION-PAYLOAD"
     ],
     "rule_count": 8,
-    "engine_registry_support": "v5 only",
+    "engine_registry_support": "v8 only",
     "engine_load": "UNSUPPORTED_REGISTRY_VERSION",
     "decode_encode": "NOT_RUN",
-    "note": "The declared registry generation is the true source generation, retained so the artifact cannot be mistaken for the formal CA v5 registry. The eight rules are an extracted subset, not the complete generation-6 registry (496 rules) and not a new formal registry generation. Registry v5 is the only generation the engine accepts; the NewNAS descriptor is intentionally rejected at Load before Decode/Encode, and no LoadOptions value can enable generation 6."
+    "note": "The declared registry generation is the true source generation, retained so the artifact cannot be mistaken for the formal CA v8 registry. The eight rules are an extracted subset, not the complete generation-6 registry (496 rules) and not a new formal registry generation. Registry v8 is the only generation the engine accepts; the NewNAS descriptor is intentionally rejected at Load before Decode/Encode."
   },
   "engine_support": {
     "schema_compilation": "PASS",

@@ -19,7 +19,7 @@ func loadPhase2D2ABlocksFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read phase2d2a blocks fixture descriptor: %v", err)
 	}
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load phase2d2a blocks fixture descriptor: %v", err)
 	}

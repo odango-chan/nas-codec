@@ -19,7 +19,7 @@ func loadPhase2D2AFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read phase2d2a fixture descriptor: %v", err)
 	}
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load phase2d2a fixture descriptor: %v", err)
 	}
@@ -612,7 +612,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			rule := schemaRule(t, meta, "R-P2D2A-COND")
 			rule.Mutable(dynamicField(t, rule, "consistency"))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with mismatched rule kind/payload = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -621,7 +621,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 		mutated := mutateRule(t, "R-P2D2A-PAIRING", func(t *testing.T, consistency protoreflect.Message, _ protoreflect.Message) {
 			consistency.Clear(dynamicField(t, consistency, "sequence_pairing"))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load without sequence_pairing = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -630,7 +630,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 		mutated := mutateRule(t, "R-P2D2A-MUTUAL", func(t *testing.T, consistency protoreflect.Message, _ protoreflect.Message) {
 			consistency.Mutable(dynamicField(t, consistency, "sequence_pairing"))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with mismatched consistency payload = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -643,7 +643,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			second.Set(dynamicField(t, second, "field"), protoreflect.ValueOfString(string(first.Get(dynamicField(t, first, "field")).String())))
 			second.Set(dynamicField(t, second, "message"), protoreflect.ValueOfString(string(first.Get(dynamicField(t, first, "message")).String())))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with duplicate mutual-exclusion fields = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -655,7 +655,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 				fields.Truncate(fields.Len() - 1)
 			}
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with one mutual-exclusion field = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -669,7 +669,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			first := fields.Get(0).Message()
 			setDynamicString(t, first, "field", "message_type")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with non-list pairing field = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -679,7 +679,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			sp := consistency.Mutable(dynamicField(t, consistency, "sequence_pairing")).Message()
 			setDynamicString(t, sp, "discriminator_field", "missing_discriminator")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with missing discriminator = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -691,7 +691,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			second := sp.Mutable(dynamicField(t, sp, "second_values")).List()
 			second.Set(0, first.Get(0))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with overlapping pairing values = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -702,7 +702,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			first := sp.Mutable(dynamicField(t, sp, "first_values")).List()
 			first.Set(0, protoreflect.ValueOfInt64(0x140))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with out-of-domain pairing value = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
