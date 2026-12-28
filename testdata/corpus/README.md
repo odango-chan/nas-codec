@@ -1,9 +1,8 @@
-# Restored NAS R4 sample corpus
+# External NAS R4 corpus
 
-This directory holds the raw 408-row NAS sample table restored by commit
-`0a3e28b3d92108b2feec33965a09a80a724392b8` (`test: restore original 408-row NAS
-corpus`). It is **restored original data**, not a regenerated corpus and not the
-separate safe recovery subset under `testdata/corpus-recovery/`.
+The original samples.csv and contexts.csv and six replay output sets are archived privately in NAS_R4_Corpus_20261228.zip. The public tree carries the manifest and license notices only. Redistribution clearance for hzane remains pending. Do not commit either input or the full encoded replay outputs.
+
+For local integrity checks place both files here and run go test -run TestRestoredSamplesCorpusIntegrity . The test skips when both are absent. CI builds the driver. Use tools/r4/replay.py with --samples and --contexts against each pinned descriptor for full verification. The original full replay was verified before removing these inputs from the merge tree.
 
 ## File identity
 
@@ -40,7 +39,7 @@ ledger) and its bytes matched the locked SHA-256 above. The source archive is
 not committed. No row was regenerated, filtered, synthesized, or moved to a
 different denominator.
 
-The companion contexts.csv was restored separately from the Phase 2-E.1 kit, which credits NAS_Phase2B_Replay_v0.10.zip. Its 177987 bytes match the locked SHA-256 in manifest.json. The 848 rows include 408 empty contexts and 440 hypothetical boolean assignments. Historical stage/status/key/error columns are diagnostic outputs, not expected results or observed UE state. Never select a hypothesis by matching the output. CI passes both CSV files to tools/r4/replay.py for each pinned descriptor.
+The companion contexts.csv was restored separately from the Phase 2-E.1 kit, which credits NAS_Phase2B_Replay_v0.10.zip. Its 177987 bytes match the locked SHA-256 in manifest.json. The 848 rows include 408 empty contexts and 440 hypothetical boolean assignments. Historical stage/status/key/error columns are diagnostic outputs, not expected results or observed UE state. Never select a hypothesis by matching the output. The private replay passes both CSV files to tools/r4/replay.py for each pinned descriptor.
 
 ## Upstream source and license mapping
 

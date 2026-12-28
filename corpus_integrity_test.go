@@ -14,6 +14,11 @@ import (
 // the restored R4 sample table. It is test/tooling evidence only; the Codec
 // Runtime itself does not use SHA-256 for descriptor identity or decoding.
 func TestRestoredSamplesCorpusIntegrity(t *testing.T) {
+	if _, err := os.Stat("testdata/corpus/samples.csv"); os.IsNotExist(err) {
+		if _, err := os.Stat("testdata/corpus/contexts.csv"); os.IsNotExist(err) {
+			t.Skip("external R4 corpus absent; see testdata/corpus/README.md")
+		}
+	}
 	const (
 		path      = "testdata/corpus/samples.csv"
 		wantBytes = 125674
