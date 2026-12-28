@@ -197,14 +197,14 @@ func (s *Schema) beginParse(nas []byte, context map[string]bool, observer phase2
 		if f.Desc.IsList() {
 			ieMsg := dynamicpb.NewMessage(f.Desc.Message())
 			if err := s.decodeMessageValue(f.Desc.Message(), ieMsg, value, ctx); err != nil {
-				return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
+				return nil, annotate(addOffsetBase(err, r.posOr0()-len(value)), func(e *Error) { e.Field = string(f.Desc.Name()) })
 			}
 			msg.Mutable(f.Desc).List().Append(protoreflect.ValueOfMessage(ieMsg))
 			continue
 		}
 		ieMsg := msg.Mutable(f.Desc).Message()
 		if err := s.decodeMessageValue(f.Desc.Message(), ieMsg, value, ctx); err != nil {
-			return nil, annotate(err, func(e *Error) { e.Field = string(f.Desc.Name()) })
+			return nil, annotate(addOffsetBase(err, r.posOr0()-len(value)), func(e *Error) { e.Field = string(f.Desc.Name()) })
 		}
 	}
 
@@ -233,12 +233,13 @@ func cloneDecodeContext(context map[string]bool) map[string]bool {
 // layout. Header fields can share octets (for example a security-header half
 // and a spare half), so reading is bit-coordinate based, not whole-octet based.
 func (s *Schema) decodeHeader(mt *MessageType, r *wireReader, msg protoreflect.Message, ctx *evalContext) error {
+	headerBase := r.posOr0()
 	header, err := r.readBytes(mt.fixedHeaderOctets)
 	if err != nil {
 		return err
 	}
 	if err := s.decodeFixedFields(mt, mt.headerLayout, header, msg, ctx); err != nil {
-		return err
+		return addOffsetBase(err, headerBase)
 	}
 	if mt.Selector != nil {
 		got := uint64(fieldNumeric(msg, mt.Selector.Desc))
@@ -309,7 +310,7 @@ func (s *Schema) decodeFixedFields(mt *MessageType, layouts []headerFieldLayout,
 			}
 			ieMsg := msg.Mutable(fd).Message()
 			if err := s.decodeMessageValue(fd.Message(), ieMsg, value, ctx); err != nil {
-				return annotate(err, func(e *Error) {
+				return annotate(addOffsetBase(err, layout.bitOffset/8), func(e *Error) {
 					e.MessageTy = string(mt.Desc.FullName())
 					e.Field = string(fd.Name())
 				})
@@ -382,12 +383,13 @@ func readMandatoryValue(f *Field, r *wireReader) ([]byte, error) {
 // length-framed and use the same value interpreter as an IE value.
 func (s *Schema) decodeMandatoryPart(mt *MessageType, msg protoreflect.Message, r *wireReader, ctx *evalContext) error {
 	if mt.fixedMandatoryVOctets > 0 {
+		fixedBase := r.posOr0()
 		fixed, err := r.readBytes(mt.fixedMandatoryVOctets)
 		if err != nil {
 			return err
 		}
 		if err := s.decodeFixedFields(mt, mt.mandatoryLayout, fixed, msg, ctx); err != nil {
-			return err
+			return addOffsetBase(err, fixedBase)
 		}
 	}
 	for _, f := range mt.Mandatory {
@@ -422,7 +424,7 @@ func (s *Schema) decodeMandatoryPart(mt *MessageType, msg protoreflect.Message, 
 			}
 			ieMsg := msg.Mutable(fd).Message()
 			if err := s.decodeMessageValue(fd.Message(), ieMsg, value, ctx); err != nil {
-				return annotate(err, func(e *Error) {
+				return annotate(addOffsetBase(err, r.posOr0()-len(value)), func(e *Error) {
 					e.MessageTy = string(mt.Desc.FullName())
 					e.Field = string(fd.Name())
 				})
@@ -768,7 +770,7 @@ func (s *Schema) decodeValueFields(md protoreflect.MessageDescriptor, msg protor
 				elem := dynamicpb.NewMessage(fd.Message())
 				consumed, err := s.decodeLayout(f.ElementLayout, fd.Message(), elem, data[dec.cursor:], ctx)
 				if err != nil {
-					return err
+					return addOffsetBase(err, dec.cursor)
 				}
 				if consumed < 0 || (consumed == 0 && count < 0) {
 					return &Error{Code: ErrInvalidLength, Offset: dec.cursor, MessageTy: string(md.FullName()),
@@ -1743,7 +1745,7 @@ func (s *Schema) decodeRepeatedElement(step LayoutStep, md protoreflect.MessageD
 		elem := dynamicpb.NewMessage(f.Desc.Message())
 		consumed, err := s.decodeLayout(layoutRule, f.Desc.Message(), elem, d.data[d.cursor:d.limit], ctx)
 		if err != nil {
-			return err
+			return addOffsetBase(err, d.cursor)
 		}
 		if consumed < 0 || (consumed == 0 && count < 0) {
 			return &Error{Code: ErrInvalidLength, Offset: d.cursor, MessageTy: string(md.FullName()), Field: step.Field,

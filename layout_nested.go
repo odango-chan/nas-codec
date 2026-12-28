@@ -391,7 +391,7 @@ func (s *Schema) decodeLayoutMessageField(step LayoutStep, f *Field, md protoref
 		}
 		child := dynamicpb.NewMessage(childMD)
 		if err := s.decodeMessageValue(childMD, child, d.data[d.cursor:d.cursor+n], ctx); err != nil {
-			return annotate(err, func(e *Error) {
+			return annotate(addOffsetBase(err, d.cursor), func(e *Error) {
 				e.MessageTy = string(md.FullName())
 				e.Field = step.Field
 			})
@@ -443,7 +443,7 @@ func (s *Schema) decodeLayoutMessageField(step LayoutStep, f *Field, md protoref
 		consumed, err := s.decodeLayout(rule, childMD, child, d.data[d.cursor:d.limit], ctx)
 		d.limit = oldLimit
 		if err != nil {
-			return annotate(err, func(e *Error) {
+			return annotate(addOffsetBase(err, d.cursor), func(e *Error) {
 				e.MessageTy = string(md.FullName())
 				e.Field = step.Field
 			})
@@ -471,7 +471,7 @@ func (s *Schema) decodeLayoutMessageField(step LayoutStep, f *Field, md protoref
 		// message without a fixed-size child layout.
 		child := dynamicpb.NewMessage(childMD)
 		if err := s.decodeMessageValue(childMD, child, d.data[d.cursor:d.limit], ctx); err != nil {
-			return annotate(err, func(e *Error) { e.MessageTy = string(md.FullName()); e.Field = step.Field })
+			return annotate(addOffsetBase(err, d.cursor), func(e *Error) { e.MessageTy = string(md.FullName()); e.Field = step.Field })
 		}
 		msg.Set(f.Desc, protoreflect.ValueOfMessage(child))
 		d.cursor = d.limit
@@ -490,7 +490,7 @@ func (s *Schema) decodeLayoutMessageField(step LayoutStep, f *Field, md protoref
 	}
 	child := dynamicpb.NewMessage(childMD)
 	if err := s.decodeMessageValue(childMD, child, d.data[d.cursor:d.cursor+n], ctx); err != nil {
-		return annotate(err, func(e *Error) {
+		return annotate(addOffsetBase(err, d.cursor), func(e *Error) {
 			e.MessageTy = string(md.FullName())
 			e.Field = step.Field
 		})
@@ -866,6 +866,7 @@ func (s *Schema) decodeLayoutRepeatedField(step LayoutStep, f *Field, md protore
 					Message: "repeated message field element has no element layout or fixed value structure"}
 			}
 			if err != nil {
+				err = addOffsetBase(err, d.cursor)
 				return annotate(err, func(e *Error) {
 					e.MessageTy = string(md.FullName())
 					e.Field = step.Field
