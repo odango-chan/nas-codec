@@ -20,7 +20,7 @@ func loadWireFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("cannot read wire fixture descriptor set: %v", err)
 	}
-	schema, err := Load(data, LoadOptions{})
+	schema, err := Load(data)
 	if err != nil {
 		t.Fatalf("cannot load wire fixture descriptor set: %v", err)
 	}
@@ -65,8 +65,7 @@ func TestWireFixtureTypeOnlyIE(t *testing.T) {
 func TestWireFixtureConditionalTypeOnlyIE(t *testing.T) {
 	schema := loadWireFixture(t)
 	wire := mustHex(t, "7d0602817174")
-	ctx := map[string]bool{"wire_conditional_type_only": true}
-	decoded, err := schema.Decode(wire, DecodeOptions{Context: ctx})
+	decoded, err := schema.Decode(wire, DecodeOptions{})
 	if err != nil {
 		t.Fatalf("decode conditional type-only IE: %v", err)
 	}
@@ -74,7 +73,7 @@ func TestWireFixtureConditionalTypeOnlyIE(t *testing.T) {
 	if !m.Has(wireField(m, "type_only")) || !m.Has(wireField(m, "conditional_type_only")) {
 		t.Fatal("type-only field presence was not preserved")
 	}
-	encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: ctx})
+	encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
 	if err != nil {
 		t.Fatalf("encode conditional type-only IE: %v", err)
 	}
@@ -82,11 +81,16 @@ func TestWireFixtureConditionalTypeOnlyIE(t *testing.T) {
 		t.Errorf("conditional type-only round trip = %x, want %x", encoded, wire)
 	}
 
-	if _, err := schema.Decode(wire, DecodeOptions{}); !IsCode(err, ErrMissingContext) {
-		t.Errorf("decode without context error = %v, want MISSING_CONTEXT", err)
+	withoutContext, err := schema.Decode(wire, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("decode without business context: %v", err)
 	}
-	if _, err := schema.Encode(decoded.Message, EncodeOptions{}); !IsCode(err, ErrMissingContext) {
-		t.Errorf("encode without context error = %v, want MISSING_CONTEXT", err)
+	encodedWithoutContext, err := schema.Encode(withoutContext.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("encode without business context: %v", err)
+	}
+	if !bytes.Equal(encodedWithoutContext, wire) {
+		t.Errorf("context-free conditional type-only round trip = %x, want %x", encodedWithoutContext, wire)
 	}
 }
 
@@ -121,8 +125,21 @@ func TestWireFixtureRepeatedIE(t *testing.T) {
 	}
 
 	duplicate := mustHex(t, "7d060281730103730104")
-	if _, err := schema.Decode(duplicate, DecodeOptions{}); !IsCode(err, ErrDuplicateIE) {
-		t.Errorf("duplicate non-repeatable IE error = %v, want DUPLICATE_IE", err)
+	duplicateDecoded, err := schema.Decode(duplicate, DecodeOptions{})
+	if err != nil {
+		t.Fatalf("decode repeated non-repeatable IE: %v", err)
+	}
+	duplicateM := duplicateDecoded.Message.ProtoReflect()
+	duplicateSingle := duplicateM.Get(wireField(duplicateM, "single_ie")).Message()
+	if got := duplicateSingle.Get(duplicateSingle.Descriptor().Fields().ByName("value")).Uint(); got != 3 {
+		t.Fatalf("single_ie.value = %d, want first occurrence value 3", got)
+	}
+	canonical, err := schema.Encode(duplicateDecoded.Message, EncodeOptions{})
+	if err != nil {
+		t.Fatalf("encode after ignoring repeated non-repeatable IE: %v", err)
+	}
+	if want := mustHex(t, "7d060281730103"); !bytes.Equal(canonical, want) {
+		t.Fatalf("canonical encoding after duplicate = %x, want %x", canonical, want)
 	}
 }
 
@@ -165,12 +182,41 @@ func TestWireFixtureMalformedIE(t *testing.T) {
 	}{
 		{"truncated TLV value", "7d0602817201", ErrTruncated},
 		{"truncated TLV length", "7d06028172", ErrTruncated},
-		{"unknown IEI", "7d06028175", ErrUnknownIEI},
+		{"truncated unknown TLV-E length", "7d06028175", ErrTruncated},
+		{"unknown comprehension-required IEI", "7d0602810f", ErrUnknownIEI},
 		{"unknown message type", "7d060282", ErrUnknownMessageType},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := schema.Decode(mustHex(t, tc.wire), DecodeOptions{}); !IsCode(err, tc.code) {
 				t.Errorf("decode error = %v, want %s", err, tc.code)
+			}
+		})
+	}
+}
+
+func TestUnknownIEIFramingUses5GSRangeBoundaries(t *testing.T) {
+	schema := loadWireFixture(t)
+	cases := []struct {
+		name string
+		wire string
+	}{
+		{"type 4 IEI 0x6F uses one-octet length", "7d0602816f01aa720101"},
+		{"type 6 IEI 0x70 uses two-octet length", "7d060281700001aa720101"},
+		{"type 1/T IEI 0xFF is one octet", "7d060281ff720101"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			decoded, err := schema.Decode(mustHex(t, tc.wire), DecodeOptions{})
+			if err != nil {
+				t.Fatalf("decode unknown IEI followed by known IE: %v", err)
+			}
+			list := decoded.Message.ProtoReflect().Get(wireField(decoded.Message.ProtoReflect(), "repeated_ie")).List()
+			if list.Len() != 1 {
+				t.Fatalf("known repeated_ie count = %d, want 1", list.Len())
+			}
+			value := list.Get(0).Message()
+			if got := value.Get(value.Descriptor().Fields().ByName("value")).Uint(); got != 1 {
+				t.Fatalf("known repeated_ie value = %d, want 1", got)
 			}
 		})
 	}
@@ -188,7 +234,7 @@ func TestWireFixtureLoaderRejectsInconsistentTypeAndRepetition(t *testing.T) {
 			setDynamicEnum(t, meta, "format", "NAS_IE_FORMAT_T")
 			setDynamicEnum(t, meta, "length_indicator", "NAS_LENGTH_INDICATOR_NONE")
 		})
-	if _, err := Load(typeOnlyWithValueFields, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(typeOnlyWithValueFields); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("type-only IE with modelled value fields = %v, want INVALID_DESCRIPTOR", err)
 	} else if !strings.Contains(err.Error(), "empty message value structure") {
 		t.Errorf("error does not identify the type-only value shape: %v", err)
@@ -198,7 +244,7 @@ func TestWireFixtureLoaderRejectsInconsistentTypeAndRepetition(t *testing.T) {
 		"nascodec.test.wire.v1.WireMessage", "single_ie", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "repetition", "NAS_IE_REPETITION_REPEATED_OPTIONAL")
 		})
-	if _, err := Load(repeatedScalarCardinality, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(repeatedScalarCardinality); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("non-list field marked repeated = %v, want INVALID_DESCRIPTOR", err)
 	}
 
@@ -206,7 +252,7 @@ func TestWireFixtureLoaderRejectsInconsistentTypeAndRepetition(t *testing.T) {
 		"nascodec.test.wire.v1.WireMessage", "repeated_ie", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "repetition", "NAS_IE_REPETITION_NOT_REPEATED")
 		})
-	if _, err := Load(nonRepeatedList, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(nonRepeatedList); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("list field marked non-repeated = %v, want INVALID_DESCRIPTOR", err)
 	}
 }

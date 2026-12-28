@@ -26,7 +26,7 @@ option (nascodec.v1.nas_file) = {
   schema_identity: "nascodec.test.wire.v1.wire"
   field_number_policy: "field numbers are a stable ABI namespace"
   iei_mapping_policy: "IEIs live only in the field option (nas).iei"
-  rules_registry_version: 7
+  rules_registry_version: 8
   rules_registry_description: "Rules used by the synthetic Phase 2-C wire fixture."
 
   rules {

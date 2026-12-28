@@ -1,0 +1,10 @@
+﻿=== RUN   TestCandidateDescriptorCiotEncodeLayoutStateEvidence
+=== RUN   TestCandidateDescriptorCiotEncodeLayoutStateEvidence/CP
+=== RUN   TestCandidateDescriptorCiotEncodeLayoutStateEvidence/SMS
+=== RUN   TestCandidateDescriptorCiotEncodeLayoutStateEvidence/location
+--- PASS: TestCandidateDescriptorCiotEncodeLayoutStateEvidence (0.06s)
+    --- PASS: TestCandidateDescriptorCiotEncodeLayoutStateEvidence/CP (0.00s)
+    --- PASS: TestCandidateDescriptorCiotEncodeLayoutStateEvidence/SMS (0.00s)
+    --- PASS: TestCandidateDescriptorCiotEncodeLayoutStateEvidence/location (0.00s)
+PASS
+ok  	github.com/odango-chan/nas-codec	0.572s

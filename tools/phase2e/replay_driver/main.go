@@ -1,3 +1,5 @@
+//go:build historicalbaseline
+
 // Command replay_driver runs one nas-codec revision over the Phase 2-E cases.
 // It is intentionally limited to the public Codec API, so the same driver can
 // be compiled against PR #11 and PR #12 without any revision-specific code.
@@ -52,7 +54,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	s, err := n.Load(pb, n.LoadOptions{ExpectedSHA256: "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"})
+	s, err := n.Load(pb, n.LoadOptions{})
 	if err != nil {
 		panic(err)
 	}

@@ -1,8 +1,10 @@
 package nascodec
 
 import (
-	"google.golang.org/protobuf/reflect/protoreflect"
+	"fmt"
 	"sort"
+
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // validateRuleRegistryReferences validates the structured references carried by
@@ -73,6 +75,56 @@ func (s *Schema) validateLayoutRuleCycle(id string, visiting, visited map[string
 	return nil
 }
 
+const placementKindTrailerAfterBlock int32 = 1
+
+// validatePlacementRuleShape checks the closed structural contract shared by
+// every Placement rule. It deliberately does not claim that the runtime can
+// execute the rule; runtime support remains separately gated.
+func validatePlacementRuleShape(rule *Rule) error {
+	if rule == nil || rule.Placement == nil {
+		return newError(ErrInvalidDescriptor, "placement rule has no payload")
+	}
+	p := rule.Placement
+	if p.Kind != placementKindTrailerAfterBlock {
+		return &Error{Code: ErrUnsupportedRule, RuleID: rule.ID, RuleKind: describeRuleKind(ruleKindPlacement), Offset: -1,
+			Message: fmt.Sprintf("placement kind %d is not supported", p.Kind)}
+	}
+	if p.AfterBlock == "" {
+		return newError(ErrInvalidDescriptor, "placement rule %s has no after_block anchor", rule.ID)
+	}
+	if len(p.Segments) == 0 {
+		// Empty Placement payloads are retained as intentionally unsupported
+		// placeholders in synthetic descriptors. The referencing operation
+		// still fails closed through checkRuleExecutable.
+		return nil
+	}
+	seen := make(map[string]struct{})
+	var previous uint32
+	for i, segment := range p.Segments {
+		if segment.Segment == 0 || (i > 0 && segment.Segment <= previous) {
+			return newError(ErrInvalidDescriptor, "placement rule %s segment numbers must be positive and strictly increasing", rule.ID)
+		}
+		if i == 0 && segment.SharesOctetWithPrevious {
+			return newError(ErrInvalidDescriptor, "placement rule %s first segment cannot share an octet with a previous segment", rule.ID)
+		}
+		if len(segment.Fields) == 0 {
+			return newError(ErrInvalidDescriptor, "placement rule %s segment %d has no fields", rule.ID, segment.Segment)
+		}
+		for _, ref := range segment.Fields {
+			if ref.Field == "" {
+				return newError(ErrInvalidDescriptor, "placement rule %s segment %d contains a field reference without a field name", rule.ID, segment.Segment)
+			}
+			key := ref.Message + "\x00" + ref.Field
+			if _, exists := seen[key]; exists {
+				return newError(ErrInvalidDescriptor, "placement rule %s references field %s.%s more than once", rule.ID, ref.Message, ref.Field)
+			}
+			seen[key] = struct{}{}
+		}
+		previous = segment.Segment
+	}
+	return nil
+}
+
 func (s *Schema) validateRulePayloadReferences(rule *Rule) error {
 	if rule == nil {
 		return nil
@@ -120,8 +172,8 @@ func (s *Schema) validateRulePayloadReferences(rule *Rule) error {
 			}
 		}
 	case ruleKindPlacement:
-		if rule.Placement == nil {
-			return newError(ErrInvalidDescriptor, "placement rule %s has no payload", rule.ID)
+		if err := validatePlacementRuleShape(rule); err != nil {
+			return err
 		}
 		for _, segment := range rule.Placement.Segments {
 			for _, ref := range segment.Fields {

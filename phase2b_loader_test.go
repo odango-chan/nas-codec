@@ -10,45 +10,21 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-// TestRegistryV7IsNativeAndCannotBeExpanded verifies the D-01 gate: the engine
-// implements only registry v7 and LoadOptions can narrow, never widen, that set.
-func TestRegistryV7IsNativeAndCannotBeExpanded(t *testing.T) {
-	if ContractRulesRegistryVersion != 7 {
-		t.Fatalf("native registry version = %d, want 7", ContractRulesRegistryVersion)
+// TestRegistryV8IsNative verifies that the engine accepts its implemented
+// registry generation and rejects descriptors declaring another generation.
+func TestRegistryV8IsNative(t *testing.T) {
+	if ContractRulesRegistryVersion != 8 {
+		t.Fatalf("native registry version = %d, want 8", ContractRulesRegistryVersion)
+	}
+	if _, err := Load(fixtureBytes(t)); err != nil {
+		t.Fatalf("load native registry v8 descriptor: %v", err)
 	}
 	base := loadFixture(t)
-	data := fixtureBytes(t)
-	for _, tc := range []struct {
-		name string
-		opts LoadOptions
-		ok   bool
-	}{
-		{"default", LoadOptions{}, true},
-		{"native v7", LoadOptions{SupportedRegistryVersions: []uint32{7}}, true},
-		{"narrow with native", LoadOptions{SupportedRegistryVersions: []uint32{7}}, true},
-		{"caller cannot enable v1", LoadOptions{SupportedRegistryVersions: []uint32{1}}, false},
-		{"caller cannot enable v4", LoadOptions{SupportedRegistryVersions: []uint32{4}}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := Load(data, tc.opts)
-			if tc.ok && err != nil {
-				t.Fatalf("Load = %v, want success", err)
-			}
-			if !tc.ok && !IsCode(err, ErrUnsupportedRegistryVersion) {
-				t.Fatalf("Load = %v, want ErrUnsupportedRegistryVersion", err)
-			}
-		})
-	}
-
-	_ = base
 	raw := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
 		setDynamicUint32(t, meta, "rules_registry_version", 1)
 	})
-	if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("descriptor declaring registry v1 with defaults = %v, want ErrUnsupportedRegistryVersion", err)
-	}
-	if _, err := Load(raw, LoadOptions{SupportedRegistryVersions: []uint32{1}}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-		t.Fatalf("descriptor declaring registry v1 with LoadOptions{1} = %v, want ErrUnsupportedRegistryVersion (the caller cannot expand native support)", err)
+	if _, err := Load(raw); !IsCode(err, ErrUnsupportedRegistryVersion) {
+		t.Fatalf("descriptor declaring registry v1 = %v, want ErrUnsupportedRegistryVersion", err)
 	}
 }
 
@@ -60,7 +36,7 @@ func TestNasWireRoleIsRequiredAndChecked(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "extended_protocol_discriminator", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_UNSPECIFIED")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "wire_role") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR naming wire_role", err)
 		}
@@ -69,7 +45,7 @@ func TestNasWireRoleIsRequiredAndChecked(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "message_type", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_OPTIONAL_IE")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "OPTIONAL_IE") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for role/metadata contradiction", err)
 		}
@@ -78,7 +54,7 @@ func TestNasWireRoleIsRequiredAndChecked(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "session_identity", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_MANDATORY_IE")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "does not follow all HEADER fields") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a mandatory field before a later header", err)
 		}
@@ -87,7 +63,7 @@ func TestNasWireRoleIsRequiredAndChecked(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "extended_protocol_discriminator", func(meta protoreflect.Message) {
 			setDynamicBool(t, meta, "decoder_only", true)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "decoder-only") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for decoder_only with a wire role", err)
 		}
@@ -96,7 +72,7 @@ func TestNasWireRoleIsRequiredAndChecked(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaInfoValue", "mode", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_HEADER")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "wire_role") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for wire_role on an IE value field", err)
 		}
@@ -112,7 +88,7 @@ func TestDualCoordinateValidation(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaInfoValue", "mode", func(meta protoreflect.Message) {
 			setDynamicUint32(t, meta, "bit_octet", 3)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "outside the value-part capacity") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a value-part out-of-range coordinate", err)
 		}
@@ -122,7 +98,7 @@ func TestDualCoordinateValidation(t *testing.T) {
 			setDynamicUint32(t, meta, "bit_msb", 8)
 			setDynamicUint32(t, meta, "bit_width", 4)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "overlap") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for overlapping value-part coordinates", err)
 		}
@@ -133,7 +109,7 @@ func TestDualCoordinateValidation(t *testing.T) {
 			setDynamicUint32(t, meta, "bit_msb", 8)
 			setDynamicUint32(t, meta, "bit_width", 4)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "selector") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an unaligned selector", err)
 		}
@@ -149,7 +125,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 		raw := mutateFixtureMessageOption(t, base, "AlphaMessage", base.exts.message, func(meta protoreflect.Message) {
 			setDynamicString(t, meta, "schema_version", "1.0.1")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "schema_version") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR naming schema_version", err)
 		}
@@ -158,7 +134,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "extended_protocol_discriminator", func(meta protoreflect.Message) {
 			setDynamicUint32(t, meta, "encoding_order", 0)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "1-based") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for encoding_order 0", err)
 		}
@@ -167,7 +143,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_feature", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "format", "NAS_IE_FORMAT_LV")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "OPTIONAL_IE") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an IEI-bearing LV format", err)
 		}
@@ -176,7 +152,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "extended_protocol_discriminator", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "length_indicator", "NAS_LENGTH_INDICATOR_ONE_OCTET")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "length_indicator") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a V header with a length indicator", err)
 		}
@@ -185,7 +161,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_feature", func(meta protoreflect.Message) {
 			setDynamicUint32(t, meta, "iei", 0x100)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "does not fit") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an oversized IEI", err)
 		}
@@ -194,7 +170,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_half", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "format", "NAS_IE_FORMAT_TLV")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "four-bit") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a half-octet IEI on TLV", err)
 		}
@@ -204,7 +180,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 			alts := meta.Mutable(dynamicField(t, meta, "alternate_iei")).List()
 			setDynamicUint32(t, alts.Get(0).Message(), "iei_width_bits", 4)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "alternate IEI") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an alternate IEI width mismatch", err)
 		}
@@ -214,7 +190,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 			regions := meta.Mutable(dynamicField(t, meta, "fixed_bit_regions")).List()
 			setDynamicUint32(t, regions.Get(0).Message(), "bit_width", 2)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "bit_msb") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a fixed region crossing its octet", err)
 		}
@@ -225,7 +201,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 			region := regions.Get(0).Message()
 			region.Set(dynamicField(t, region, "value"), protoreflect.ValueOfUint64(2))
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "outside its") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a fixed-region value overflow", err)
 		}
@@ -235,7 +211,7 @@ func TestLoaderMetadataConsistency(t *testing.T) {
 			rule := schemaRule(t, meta, "R-ALPHA-FEATURE")
 			setDynamicEnum(t, rule, "readiness", "NAS_RULE_READINESS_UNSPECIFIED")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "readiness") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an unclassified rule", err)
 		}
@@ -250,7 +226,7 @@ func TestDetachedLayoutCycleIsRejected(t *testing.T) {
 		appendSchemaRule(t, meta, "R-TEST-DETACHED-A", []string{"R-TEST-DETACHED-B"})
 		appendSchemaRule(t, meta, "R-TEST-DETACHED-B", []string{"R-TEST-DETACHED-A"})
 	})
-	_, err := Load(raw, LoadOptions{})
+	_, err := Load(raw)
 	if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "cycle") {
 		t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a detached layout cycle", err)
 	}
@@ -284,7 +260,7 @@ func TestEnvelopeStructure(t *testing.T) {
 		raw := mutateFixtureMessageOption(t, base, "SampleEnvelopeMessage", base.exts.envelope, func(meta protoreflect.Message) {
 			meta.Clear(dynamicField(t, meta, "selector"))
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "selector") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an envelope without a selector", err)
 		}
@@ -296,7 +272,7 @@ func TestEnvelopeStructure(t *testing.T) {
 			ref := term.Mutable(dynamicField(t, term, "field")).Message()
 			setDynamicString(t, ref, "field", "no_such_selector_field")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "unknown field") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an unresolved envelope selector", err)
 		}
@@ -306,7 +282,7 @@ func TestEnvelopeStructure(t *testing.T) {
 			ref := meta.Mutable(dynamicField(t, meta, "opaque_payload")).Message()
 			setDynamicString(t, ref, "field", "no_such_payload")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "opaque payload") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a missing opaque payload", err)
 		}
@@ -317,7 +293,7 @@ func TestEnvelopeStructure(t *testing.T) {
 			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_UNSPECIFIED")
 			meta.Clear(dynamicField(t, meta, "encoding_order"))
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "opaque payload") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR instead of panic", err)
 		}
@@ -328,7 +304,7 @@ func TestEnvelopeStructure(t *testing.T) {
 			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_UNSPECIFIED")
 			meta.Clear(dynamicField(t, meta, "encoding_order"))
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "selector field") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a decoder-only selector", err)
 		}
@@ -339,7 +315,7 @@ func TestEnvelopeStructure(t *testing.T) {
 			term.Clear(dynamicField(t, term, "enum_values"))
 			term.Mutable(dynamicField(t, term, "integer_values")).List().Append(protoreflect.ValueOfInt64(1))
 		})
-		if _, err := Load(raw, LoadOptions{}); err != nil {
+		if _, err := Load(raw); err != nil {
 			t.Fatalf("Load = %v, want success for declared numeric enum value", err)
 		}
 	})
@@ -348,7 +324,7 @@ func TestEnvelopeStructure(t *testing.T) {
 			term := meta.Mutable(dynamicField(t, meta, "selector")).List().Get(1).Message()
 			term.Mutable(dynamicField(t, term, "integer_values")).List().Append(protoreflect.ValueOfInt64(1<<32 + 1))
 		})
-		if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for enum overflow", err)
 		}
 	})
@@ -388,7 +364,7 @@ func TestEnvelopeStructure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = Load(raw, LoadOptions{})
+			_, err = Load(raw)
 			if tc.ok && err != nil {
 				t.Fatalf("Load = %v, want success", err)
 			}
@@ -405,7 +381,7 @@ func TestEnvelopeStructure(t *testing.T) {
 			term.Clear(dynamicField(t, term, "enum_values"))
 			term.Mutable(dynamicField(t, term, "integer_values")).List().Append(protoreflect.ValueOfInt64(1))
 		})
-		if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for a bytes selector", err)
 		}
 	})
@@ -413,7 +389,7 @@ func TestEnvelopeStructure(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "SampleEnvelopeMessage", "payload", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "wire_role", "NAS_WIRE_ROLE_HEADER")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "MANDATORY_IE") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for envelope payload role", err)
 		}
@@ -422,7 +398,7 @@ func TestEnvelopeStructure(t *testing.T) {
 		raw := mutateFixtureMessageOption(t, base, "SampleEnvelopeMessage", base.exts.message, func(meta protoreflect.Message) {
 			setDynamicUint32(t, meta, "message_type_code", 0xE9)
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "message_type_code") {
 			t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an envelope that declares a message_type_code", err)
 		}
@@ -454,7 +430,7 @@ func TestRuleFieldReferenceIsValidatedAndRetained(t *testing.T) {
 		field := binding.Mutable(dynamicField(t, binding, "field")).Message()
 		setDynamicString(t, field, "message", "nascodec.test.v1.NoSuchMessage")
 	})
-	if _, err := Load(raw, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "NoSuchMessage") {
+	if _, err := Load(raw); !IsCode(err, ErrInvalidDescriptor) || !strings.Contains(err.Error(), "NoSuchMessage") {
 		t.Fatalf("Load = %v, want INVALID_DESCRIPTOR for an unresolved field reference", err)
 	}
 }
@@ -469,7 +445,7 @@ func TestLoadErrorIsDeterministic(t *testing.T) {
 	})
 	var first string
 	for i := 0; i < 25; i++ {
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if err == nil {
 			t.Fatal("Load unexpectedly succeeded")
 		}

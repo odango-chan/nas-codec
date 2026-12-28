@@ -108,6 +108,14 @@ These are generic interpreter paths, not ePCO-specific branches.
 
 ## 3. Task B — Cross-message condition / field references
 
+> **2026-12-25 scope correction:** The current resolver follows the nearest
+> lexical declaration scope outward from the evaluating message instead of
+> pooling matching instances from every active scope and every ancestor child.
+> The R4 SUCI regression and the precise candidate/scope trace are recorded in
+> [r4-suci-condition-scope-remediation.md](r4-suci-condition-scope-remediation.md).
+> The paragraphs below describe the earlier Phase 2-D.1 implementation and are
+> retained as history.
+
 ### Reference resolution
 
 A `NasFieldReference` with an explicit message is resolved to a live message

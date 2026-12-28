@@ -67,12 +67,12 @@ func mutateFixtureFieldOption(t *testing.T, base *Schema, messageName, fieldName
 	return raw
 }
 
-func TestRegistryV7Only(t *testing.T) {
-	if ContractRulesRegistryVersion != 7 {
-		t.Fatalf("ContractRulesRegistryVersion = %d, want 7", ContractRulesRegistryVersion)
+func TestRegistryV8Only(t *testing.T) {
+	if ContractRulesRegistryVersion != 8 {
+		t.Fatalf("ContractRulesRegistryVersion = %d, want 8", ContractRulesRegistryVersion)
 	}
-	if len(supportedRulesRegistryVersions) != 1 || supportedRulesRegistryVersions[0] != 7 {
-		t.Fatalf("supportedRulesRegistryVersions = %v, want [7]", supportedRulesRegistryVersions)
+	if len(supportedRulesRegistryVersions) != 1 || supportedRulesRegistryVersions[0] != 8 {
+		t.Fatalf("supportedRulesRegistryVersions = %v, want [8]", supportedRulesRegistryVersions)
 	}
 
 	for _, tc := range []struct {
@@ -85,8 +85,8 @@ func TestRegistryV7Only(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			schema := tc.load(t)
-			if got := schema.RulesRegistryVersion(); got != 7 {
-				t.Errorf("registry version = %d, want 7", got)
+			if got := schema.RulesRegistryVersion(); got != 8 {
+				t.Errorf("registry version = %d, want 8", got)
 			}
 		})
 	}
@@ -94,39 +94,18 @@ func TestRegistryV7Only(t *testing.T) {
 	base := loadFixture(t)
 	data := fixtureBytes(t)
 
-	// The default and an explicit v7 request both accept the v7 fixture.
-	if _, err := Load(data, LoadOptions{}); err != nil {
-		t.Fatalf("default v7 load: %v", err)
-	}
-	if _, err := Load(data, LoadOptions{SupportedRegistryVersions: []uint32{7}}); err != nil {
-		t.Fatalf("explicit v7 load: %v", err)
-	}
-	// A caller list may only narrow the engine's implemented set. v1 is not
-	// an implemented generation and cannot be forced through the caller list.
-	for _, requested := range [][]uint32{{1}, {5, 1}, {6}, {5, 99}} {
-		if _, err := Load(data, LoadOptions{SupportedRegistryVersions: requested}); !IsCode(err, ErrUnsupportedRegistryVersion) {
-			t.Fatalf("caller requested registry versions %v = %v, want ErrUnsupportedRegistryVersion", requested, err)
-		}
+	// The engine accepts its native v8 fixture without caller version options.
+	if _, err := Load(data); err != nil {
+		t.Fatalf("native v8 load: %v", err)
 	}
 
-	// A descriptor that actually declares registry v1 is rejected under the
-	// default and under an explicit caller request for v1 or v7.
-	v1 := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
-		meta.Set(dynamicField(t, meta, "rules_registry_version"), protoreflect.ValueOfUint32(1))
-	})
-	for _, opts := range []LoadOptions{{}, {SupportedRegistryVersions: []uint32{1}}, {SupportedRegistryVersions: []uint32{7}}} {
-		if _, err := Load(v1, opts); !IsCode(err, ErrUnsupportedRegistryVersion) {
-			t.Fatalf("registry v1 descriptor with %+v = %v, want ErrUnsupportedRegistryVersion", opts, err)
-		}
-	}
-
-	// An unknown generation is rejected, including when the caller names it.
-	v6 := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
-		meta.Set(dynamicField(t, meta, "rules_registry_version"), protoreflect.ValueOfUint32(6))
-	})
-	for _, opts := range []LoadOptions{{}, {SupportedRegistryVersions: []uint32{6}}, {SupportedRegistryVersions: []uint32{7}}} {
-		if _, err := Load(v6, opts); !IsCode(err, ErrUnsupportedRegistryVersion) {
-			t.Fatalf("registry v6 descriptor with %+v = %v, want ErrUnsupportedRegistryVersion", opts, err)
+	// A descriptor that declares another registry generation is rejected.
+	for _, version := range []uint32{1, 6} {
+		raw := mutateFixtureSchemaFileOption(t, base, func(meta protoreflect.Message) {
+			meta.Set(dynamicField(t, meta, "rules_registry_version"), protoreflect.ValueOfUint32(version))
+		})
+		if _, err := Load(raw); !IsCode(err, ErrUnsupportedRegistryVersion) {
+			t.Fatalf("registry v%d descriptor = %v, want ErrUnsupportedRegistryVersion", version, err)
 		}
 	}
 }
@@ -142,7 +121,7 @@ func TestMandatoryIEIClassificationIsFailClosed(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "session_identity", func(meta protoreflect.Message) {
 			meta.Set(dynamicField(t, meta, "iei"), protoreflect.ValueOfUint32(0x2C))
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrUnsupportedFormat) {
 			t.Fatalf("mandatory IEI field = %v, want ErrUnsupportedFormat", err)
 		}
@@ -155,7 +134,7 @@ func TestMandatoryIEIClassificationIsFailClosed(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_info", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "presence", "NAS_IE_PRESENCE_MANDATORY")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrUnsupportedFormat) {
 			t.Fatalf("optional IE made mandatory = %v, want ErrUnsupportedFormat", err)
 		}
@@ -165,7 +144,7 @@ func TestMandatoryIEIClassificationIsFailClosed(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_info", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "presence", "NAS_IE_PRESENCE_UNSPECIFIED")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("IEI with unspecified presence = %v, want ErrInvalidDescriptor", err)
 		}
@@ -175,7 +154,7 @@ func TestMandatoryIEIClassificationIsFailClosed(t *testing.T) {
 		raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_alt", func(meta protoreflect.Message) {
 			setDynamicEnum(t, meta, "presence", "NAS_IE_PRESENCE_CONDITIONAL")
 		})
-		_, err := Load(raw, LoadOptions{})
+		_, err := Load(raw)
 		if !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("conditional IEI without condition rule = %v, want ErrInvalidDescriptor", err)
 		}
@@ -190,7 +169,7 @@ func TestConditionalIEIClassification(t *testing.T) {
 	raw := mutateFixtureFieldOption(t, base, "AlphaMessage", "alpha_feature", func(meta protoreflect.Message) {
 		setDynamicEnum(t, meta, "presence", "NAS_IE_PRESENCE_CONDITIONAL")
 	})
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("Load conditional IE fixture: %v", err)
 	}
@@ -219,8 +198,13 @@ func TestConditionalIEIClassification(t *testing.T) {
 	if !bytes.Equal(encoded, mustHex(t, alphaFullWire)) {
 		t.Fatalf("conditional IE round trip = %x, want %x", encoded, mustHex(t, alphaFullWire))
 	}
-	if _, err := schema.Decode(mustHex(t, alphaFullWire), DecodeOptions{}); !IsCode(err, ErrMissingContext) {
-		t.Fatalf("conditional IE without context = %v, want ErrMissingContext", err)
+	withoutContext, err := schema.Decode(mustHex(t, alphaFullWire), DecodeOptions{})
+	if err != nil {
+		t.Fatalf("conditional IE without external context: %v", err)
+	}
+	fd := withoutContext.Message.ProtoReflect().Descriptor().Fields().ByName("alpha_feature")
+	if fd == nil || !withoutContext.Message.ProtoReflect().Has(fd) {
+		t.Fatal("conditional IE presence was not preserved without external context")
 	}
 }
 
@@ -232,7 +216,7 @@ func TestWireOrderMustBeExplicitAndUnique(t *testing.T) {
 	clearOrder := mutateDescriptorFieldOption(t, framingBase, framingData, "nascodec.test.framing.v1.MandatoryLvMessage", "mandatory_lv", func(meta protoreflect.Message) {
 		meta.Clear(dynamicField(t, meta, "encoding_order"))
 	})
-	if _, err := Load(clearOrder, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(clearOrder); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("missing encoding_order = %v, want ErrInvalidDescriptor", err)
 	} else if !strings.Contains(err.Error(), "encoding_order") {
 		t.Errorf("error does not identify encoding_order: %v", err)
@@ -241,7 +225,7 @@ func TestWireOrderMustBeExplicitAndUnique(t *testing.T) {
 	duplicateOrder := mutateDescriptorFieldOption(t, framingBase, framingData, "nascodec.test.framing.v1.MandatoryLvMessage", "mandatory_lv", func(meta protoreflect.Message) {
 		meta.Set(dynamicField(t, meta, "encoding_order"), protoreflect.ValueOfUint32(6))
 	})
-	if _, err := Load(duplicateOrder, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+	if _, err := Load(duplicateOrder); !IsCode(err, ErrInvalidDescriptor) {
 		t.Fatalf("duplicate encoding_order = %v, want ErrInvalidDescriptor", err)
 	} else if !strings.Contains(err.Error(), "encoding_order") {
 		t.Errorf("error does not identify the duplicate encoding_order: %v", err)
@@ -311,7 +295,7 @@ func TestCrossMessageCountReferenceFailsClosed(t *testing.T) {
 		setDynamicString(t, listField, "message", "nascodec.test.v1.AlphaMessage")
 		setDynamicString(t, listField, "field", "alpha_items")
 	})
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("Load cross-message count fixture: %v", err)
 	}
@@ -345,7 +329,7 @@ func TestCrossMessageLengthDerivationFailsClosed(t *testing.T) {
 		setDynamicString(t, measured, "message", "nascodec.test.v1.AlphaMessage")
 		setDynamicString(t, measured, "field", "alpha_items")
 	})
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("Load cross-message length fixture: %v", err)
 	}
@@ -386,7 +370,7 @@ func TestCrossMessageConditionReferenceFailsClosed(t *testing.T) {
 		setDynamicString(t, field, "message", "nascodec.test.v1.BetaMessage")
 		setDynamicString(t, field, "field", "session_identity")
 	})
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("Load cross-message condition fixture: %v", err)
 	}

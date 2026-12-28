@@ -18,7 +18,6 @@ type phase2cVectorManifest struct {
 	Schema struct {
 		SchemaVersion        string `json:"schema_version"`
 		RulesRegistryVersion uint32 `json:"rules_registry_version"`
-		DescriptorSHA256     string `json:"descriptor_sha256"`
 		NASMessages          int    `json:"nas_messages"`
 		Rules                int    `json:"rules"`
 	} `json:"schema"`
@@ -59,13 +58,12 @@ func TestPhase2CRealVectors(t *testing.T) {
 	if manifest.Format != "nas-codec phase2c vector manifest v1" {
 		t.Fatalf("unexpected vector manifest format %q", manifest.Format)
 	}
-	if schema.DescriptorSHA256() != manifest.Schema.DescriptorSHA256 ||
-		schema.SchemaVersion() != manifest.Schema.SchemaVersion ||
+	if schema.SchemaVersion() != manifest.Schema.SchemaVersion ||
 		schema.RulesRegistryVersion() != manifest.Schema.RulesRegistryVersion ||
 		len(schema.Messages()) != manifest.Schema.NASMessages ||
 		len(schema.Rules()) != manifest.Schema.Rules {
-		t.Fatalf("vector manifest schema identity does not match the loaded descriptor: sha=%s version=%s registry=%d messages=%d rules=%d",
-			schema.DescriptorSHA256(), schema.SchemaVersion(), schema.RulesRegistryVersion(), len(schema.Messages()), len(schema.Rules()))
+		t.Fatalf("vector manifest schema metadata does not match the loaded descriptor: version=%s registry=%d messages=%d rules=%d",
+			schema.SchemaVersion(), schema.RulesRegistryVersion(), len(schema.Messages()), len(schema.Rules()))
 	}
 
 	for _, vector := range manifest.Vectors {
@@ -75,7 +73,7 @@ func TestPhase2CRealVectors(t *testing.T) {
 			if err != nil {
 				t.Fatalf("invalid vector hex: %v", err)
 			}
-			decoded, err := schema.Decode(wire, DecodeOptions{Context: vector.Context})
+			decoded, err := schema.Decode(wire, DecodeOptions{})
 			switch vector.Expect {
 			case "accept":
 				if err != nil {
@@ -84,7 +82,7 @@ func TestPhase2CRealVectors(t *testing.T) {
 				if got := string(decoded.MessageType.Desc.FullName()); got != vector.Message {
 					t.Errorf("decoded message = %s, want %s", got, vector.Message)
 				}
-				encoded, err := schema.Encode(decoded.Message, EncodeOptions{Context: vector.Context})
+				encoded, err := schema.Encode(decoded.Message, EncodeOptions{})
 				if err != nil {
 					t.Fatalf("encode failed after a successful decode: %v", err)
 				}
@@ -94,7 +92,7 @@ func TestPhase2CRealVectors(t *testing.T) {
 					}
 					return
 				}
-				again, err := schema.Decode(encoded, DecodeOptions{Context: vector.Context})
+				again, err := schema.Decode(encoded, DecodeOptions{})
 				if err != nil {
 					t.Fatalf("decode of the canonical encoding failed: %v", err)
 				}

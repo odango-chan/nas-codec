@@ -1,0 +1,16 @@
+﻿=== RUN   TestCandidateDescriptorCiotNegativeEvidence
+=== RUN   TestCandidateDescriptorCiotNegativeEvidence/truncated_Ciot_value
+=== RUN   TestCandidateDescriptorCiotNegativeEvidence/illegal_data_type_3
+=== RUN   TestCandidateDescriptorCiotNegativeEvidence/location_additional-information_length_exceeds_tail
+=== RUN   TestCandidateDescriptorCiotNegativeEvidence/Ciot_value_below_minimum_2_octets
+=== RUN   TestCandidateDescriptorCiotNegativeEvidence/SMS_spare_bits_nonzero
+=== RUN   TestCandidateDescriptorCiotNegativeEvidence/location_spare_bits_nonzero
+--- PASS: TestCandidateDescriptorCiotNegativeEvidence (0.06s)
+    --- PASS: TestCandidateDescriptorCiotNegativeEvidence/truncated_Ciot_value (0.00s)
+    --- PASS: TestCandidateDescriptorCiotNegativeEvidence/illegal_data_type_3 (0.00s)
+    --- PASS: TestCandidateDescriptorCiotNegativeEvidence/location_additional-information_length_exceeds_tail (0.00s)
+    --- PASS: TestCandidateDescriptorCiotNegativeEvidence/Ciot_value_below_minimum_2_octets (0.00s)
+    --- PASS: TestCandidateDescriptorCiotNegativeEvidence/SMS_spare_bits_nonzero (0.00s)
+    --- PASS: TestCandidateDescriptorCiotNegativeEvidence/location_spare_bits_nonzero (0.00s)
+PASS
+ok  	github.com/odango-chan/nas-codec	0.576s

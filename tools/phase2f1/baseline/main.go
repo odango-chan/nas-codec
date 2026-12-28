@@ -1,3 +1,5 @@
+//go:build historicalbaseline
+
 package main
 
 import (
@@ -58,7 +60,7 @@ func check(err error) {
 func main() {
 	pb, err := os.ReadFile(os.Args[1])
 	check(err)
-	s, err := n.Load(pb, n.LoadOptions{ExpectedSHA256: "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"})
+	s, err := n.Load(pb, n.LoadOptions{})
 	check(err)
 	var cases []cas
 	check(json.NewDecoder(os.Stdin).Decode(&cases))

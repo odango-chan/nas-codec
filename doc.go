@@ -12,12 +12,10 @@
 //     Protocol Buffers message described by the same descriptor set;
 //   - Schema.Encode turns such a message back into NAS wire octets.
 //
-// Schema.Parse and Schema.Validate expose the two Decode stages separately.
-// Parse consumes the complete wire structure and keeps a private snapshot of
-// the message, input octets and context; it does not run the post-parse
-// presence walk. Validate runs that existing walk against the snapshot and may
-// add caller context that was not supplied during Parse. A successful Parse is
-// therefore not a claim that the protocol semantics of the message hold.
+// Decode and Encode include the structural checks needed to consume or
+// produce a complete wire message. The Codec does not expose independent Parse,
+// Validate or Validator operations and does not validate network procedures
+// or historical session state.
 //
 // No generated Go NAS message structs and no third-party NAS runtime are used.
 // Message dispatch is derived from descriptor metadata (extended protocol
@@ -31,7 +29,7 @@
 // security processing: decoded bytes are plain NAS octets and carry no
 // authenticity guarantee.
 //
-// Loader/registry v7 support is native. Descriptor loading requires an explicit
+// Loader/registry v8 support is native. Descriptor loading requires an explicit
 // NasWireRole on every top-level field of a NAS message (except decoder_only
 // fields), validates the two coordinate origins and selector alignment, and
 // validates explicit generic security-envelope metadata. Loading an envelope is

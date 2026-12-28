@@ -234,7 +234,7 @@ unresolved, or they are project-specific rather than part of a neutral engine.
 | Remaining 3GPP TS 24.501 NAS schema protos (`nas_5gsm.proto`, `nas_5gmm.proto`, `nas_5gsm_ies.proto`, `nas_5gmm_ies.proto`, etc.) | Restricted full schema package; `rights_status: review-required`; no relicensing authorization. Only the `ExtendedProtocolDiscriminator` enum required by NewNAS is extracted into an example-local dependency; the rest of the 5GSM common schema is excluded. |
 | Full CA `evidence/nas_schema.descriptor.pb` and descriptor identity records | Compiled artifact of the full restricted schema; not redistributed. The NewNAS example descriptor is generated from its example-local schema at test time and is not committed. |
 | Full CA embedded rule registry / `conditional-rules.json` / full-schema evidence JSON / generated Python | Derived from the restricted schema and 3GPP tables; not cleared. Only the eight NewNAS rules needed by the example are included in an extracted source fixture declaring the source generation 6; generation 6 is not supported by the engine. |
-| 3GPP golden NAS wire vectors and raw packet captures | Tied to the restricted schema and external implementation/oracle provenance; not cleared for public redistribution. No raw pcap is included. The NewNAS example includes only the one UERANSIM output vector documented above. |
+| Other 3GPP golden NAS wire vectors and raw packet captures beyond `testdata/corpus/samples.csv` | Tied to the restricted schema and external implementation/oracle provenance; not cleared for public redistribution. No raw pcap is included. The NewNAS example includes only the one UERANSIM output vector documented above. |
 | `tools/nas5gsm-oracle` (C oracle, shell runner) and its data | Third-party-derived test material; not needed by the generic engine. |
 | `protocol/nas5gsm` and `protocol/codec` packages | Project-specific 5GSM classifier/projection code, not the generic DescriptorSet-driven engine. |
 | Free5GC mapping files and Free5GC runtime references | Third-party identifiers and a NAS runtime dependency outside this library's scope. |
@@ -243,11 +243,34 @@ unresolved, or they are project-specific rather than part of a neutral engine.
 Because of these exclusions, the generic regression suite remains an
 **independent regression for the codec engine**, not a 3GPP conformance suite.
 The repository also contains one vendor-specific NewNAS Draft example, one
-actual UERANSIM implementation-output vector, one documented DL example, and the
-Phase 2-C public-source manifest described above. It contains no 3GPP standard
-NAS schema, raw packet capture, subscriber data, security material or
-specification text; the NewNAS example is not protocol-conformance evidence and
-is rejected by the v5-only engine at Load.
+actual UERANSIM implementation-output vector, one documented DL example, the
+Phase 2-C public-source manifest described above, and the separately recorded
+R4 sample table at `testdata/corpus/samples.csv`. Apart from that restored
+sample table, it contains no 3GPP standard NAS schema, raw packet capture,
+subscriber data, security material or specification text; the NewNAS example
+is not protocol-conformance evidence and is rejected by the v5-only engine at
+Load.
+
+### Restored R4 sample table
+
+- `testdata/corpus/samples.csv` is the 408-row raw sample table restored by
+  commit `0a3e28b3d92108b2feec33965a09a80a724392b8`, SHA-256
+  `4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb`.
+- Its 408 rows come from OxiRush (238), free5gc (151), and hzane (19). The
+  fixed upstream commits and licenses are recorded in
+  [`testdata/corpus/README.md`](testdata/corpus/README.md) and
+  [`testdata/corpus/manifest.json`](testdata/corpus/manifest.json).
+- The file was extracted by the Owner from the private
+  `NAS_Corpus_Archive_20261217.zip`; it is restored original data, not a
+  regenerated or filtered corpus. The archive itself is not committed.
+- The repository's 0BSD license does not relicense the third-party sample
+  bytes. OxiRush and free5gc are Apache-2.0 sources; hzane is GPL-3.0. The
+  redistribution clearance note in Issue #39 remains open, so inclusion here
+  is not a claim that hzane redistribution has been cleared.
+- `contexts.csv` (848 rows, SHA-256
+  `0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95`) was
+  not in the archive and is not present. Its context trials remain `NOT_RUN`;
+  no generated contexts are substituted.
 
 ## Third-party material in this repository
 
@@ -265,6 +288,11 @@ is rejected by the v5-only engine at Load.
   (Apache-2.0) and UERANSIM (AGPL-3.0-only). Their source revisions, paths and
   licenses are recorded in the manifest and in
   `testdata/vectors/README.md`; the repository does not relicense this data.
+- `testdata/corpus/samples.csv` contains restored raw NAS octets from OxiRush
+  (Apache-2.0), free5gc (Apache-2.0), and hzane (GPL-3.0). The row counts,
+  source pins, integrity checks and license boundary are recorded in
+  `testdata/corpus/README.md` and `testdata/corpus/manifest.json`; the
+  repository does not relicense this data.
 
 ## Verification performed for the migration
 

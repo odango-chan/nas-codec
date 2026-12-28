@@ -292,8 +292,8 @@ func TestNewNASExampleRegistryVersionProvenance(t *testing.T) {
 	if manifest.ExampleRegistry.RuleCount != newNASExtractedRuleCount {
 		t.Fatalf("example registry rule count = %d, want %d", manifest.ExampleRegistry.RuleCount, newNASExtractedRuleCount)
 	}
-	if manifest.ExampleRegistry.EngineRegistrySupport != "v5 only" {
-		t.Fatalf("example registry engine support = %q, want %q", manifest.ExampleRegistry.EngineRegistrySupport, "v5 only")
+	if manifest.ExampleRegistry.EngineRegistrySupport != "v8 only" {
+		t.Fatalf("example registry engine support = %q, want %q", manifest.ExampleRegistry.EngineRegistrySupport, "v8 only")
 	}
 	if manifest.ExampleRegistry.EngineLoad != string(ErrUnsupportedRegistryVersion) {
 		t.Fatalf("example registry engine load = %q, want %q", manifest.ExampleRegistry.EngineLoad, ErrUnsupportedRegistryVersion)
@@ -397,37 +397,22 @@ func TestNewNASExampleRuleProvenance(t *testing.T) {
 	}
 }
 
-// TestNewNASExampleEngineLoadRejected covers R12-T05 through R12-T08. A v6
-// descriptor must fail with the structured UNSUPPORTED_REGISTRY_VERSION code
-// under the default options, an explicit {7} request, an attempted {6} force,
-// and a mixed {7,6} request. Unrelated errors are not accepted as a pass.
+// TestNewNASExampleEngineLoadRejected verifies that a NewNAS descriptor
+// declaring registry v6 is rejected by the engine's native registry v8 gate.
 func TestNewNASExampleEngineLoadRejected(t *testing.T) {
 	raw, _, _ := loadNewNASDescriptor(t)
-	cases := []struct {
-		name string
-		opts LoadOptions
-	}{
-		{name: "R12-T05 default LoadOptions", opts: LoadOptions{}},
-		{name: "R12-T06 explicit v7", opts: LoadOptions{SupportedRegistryVersions: []uint32{7}}},
-		{name: "R12-T07 attempted v6 force", opts: LoadOptions{SupportedRegistryVersions: []uint32{6}}},
-		{name: "R12-T08 mixed v7 and v6", opts: LoadOptions{SupportedRegistryVersions: []uint32{7, 6}}},
+	schema, err := Load(raw)
+	if err == nil {
+		t.Fatal("NewNAS v6 descriptor unexpectedly loaded")
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			schema, err := Load(raw, tc.opts)
-			if err == nil {
-				t.Fatal("NewNAS v6 descriptor unexpectedly loaded")
-			}
-			if schema != nil {
-				t.Fatal("Load returned a schema together with an error")
-			}
-			if !IsCode(err, ErrUnsupportedRegistryVersion) {
-				t.Fatalf("Load error code = %s, want %s (error: %v)", CodeOf(err), ErrUnsupportedRegistryVersion, err)
-			}
-			if !strings.Contains(err.Error(), "registry version 6") {
-				t.Errorf("Load error does not identify the descriptor's registry version 6: %v", err)
-			}
-		})
+	if schema != nil {
+		t.Fatal("Load returned a schema together with an error")
+	}
+	if !IsCode(err, ErrUnsupportedRegistryVersion) {
+		t.Fatalf("Load error code = %s, want %s (error: %v)", CodeOf(err), ErrUnsupportedRegistryVersion, err)
+	}
+	if !strings.Contains(err.Error(), "registry version 6") {
+		t.Errorf("Load error does not identify the descriptor's registry version 6: %v", err)
 	}
 }
 

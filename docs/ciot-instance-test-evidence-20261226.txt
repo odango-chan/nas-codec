@@ -1,0 +1,12 @@
+﻿=== RUN   TestCIoTSharedDiscriminator
+=== RUN   TestCIoTSharedDiscriminator/7e004f016f0305a1b2
+=== RUN   TestCIoTSharedDiscriminator/7e004f016f031fffb2
+=== RUN   TestCIoTSharedDiscriminator/7e004f016f0320a1b2
+=== RUN   TestCIoTSharedDiscriminator/7e004f016f044001a1b2
+--- PASS: TestCIoTSharedDiscriminator (0.06s)
+    --- PASS: TestCIoTSharedDiscriminator/7e004f016f0305a1b2 (0.00s)
+    --- PASS: TestCIoTSharedDiscriminator/7e004f016f031fffb2 (0.00s)
+    --- PASS: TestCIoTSharedDiscriminator/7e004f016f0320a1b2 (0.00s)
+    --- PASS: TestCIoTSharedDiscriminator/7e004f016f044001a1b2 (0.00s)
+PASS
+ok  	github.com/odango-chan/nas-codec	0.561s

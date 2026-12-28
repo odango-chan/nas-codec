@@ -31,7 +31,7 @@ func containerFixtureBytes(t *testing.T) []byte {
 
 func loadContainerFixture(t *testing.T) *Schema {
 	t.Helper()
-	schema, err := Load(containerFixtureBytes(t), LoadOptions{})
+	schema, err := Load(containerFixtureBytes(t))
 	if err != nil {
 		t.Fatalf("load container fixture descriptor: %v", err)
 	}
@@ -42,7 +42,7 @@ func loadContainerFixture(t *testing.T) *Schema {
 // coverage that the unsupported Registry-v6 NewNAS example can no longer
 // execute: a COUNT-less repeated list terminated by the container end, nested
 // Entry layouts with a two-octet length and oneof discriminator, and a present
-// zero-length opaque payload. The fixture is an independent synthetic v7
+// zero-length opaque payload. The fixture is an independent synthetic v8
 // schema, not a copy of the eight NewNAS rules.
 func TestContainerFixtureDecodeEncodeRoundTrip(t *testing.T) {
 	schema := loadContainerFixture(t)
@@ -55,7 +55,7 @@ func TestContainerFixtureDecodeEncodeRoundTrip(t *testing.T) {
 	if got, want := decoded.MessageType.Meta.Name, "SYNTHETIC CONTAINER SAMPLE"; got != want {
 		t.Fatalf("message name = %q, want %q", got, want)
 	}
-	if got, want := decoded.RulesRegistryVersion, uint32(7); got != want {
+	if got, want := decoded.RulesRegistryVersion, uint32(8); got != want {
 		t.Fatalf("decoded registry version = %d, want %d", got, want)
 	}
 

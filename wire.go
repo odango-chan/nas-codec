@@ -1,35 +1,11 @@
 package nascodec
 
-// This file contains the reusable NAS wire primitives. All higher layers
-// (message framing, IE framing, element layouts, nested values) are expressed in
-// terms of these primitives; no message-specific byte arithmetic lives outside
-// this file and the generic interpreters.
-
-// bitOffset converts the schema bit coordinate (1-based octet, 1-based bit
-// number where 1 is the least significant bit of the octet and 8 the most
-// significant bit) to a 0-based offset counted from the most significant bit of
-// the first octet. Bits are consumed from the most significant bit towards bit 1
-// of the octet and then from bit 8 of every following octet, matching the
-// TS 24.007 clause 11.2.1.1 mapping declared by the schema.
-func bitOffset(octet, msb int) int {
-	return (octet-1)*8 + (8 - msb)
-}
+// This file contains package-private bit and octet primitives used by the NAS
+// codec. They do not define NAS field coordinates or message/IE framing.
+// TS 24.007 coordinate conversion is kept in nas_coordinates.go. These helpers
+// remain internal to this package: no cross-protocol public wire API is implied.
 
 func bitCapacity(octets int) int { return octets * 8 }
-
-// readBits reads width bits from data at the declared coordinates.
-func readBits(data []byte, octet, msb, width int) (uint64, error) {
-	if octet < 1 {
-		return 0, newError(ErrInvalidDescriptor, "bit_octet must be >= 1, got %d", octet)
-	}
-	if msb < 1 || msb > 8 {
-		return 0, newError(ErrInvalidDescriptor, "bit_msb must be in 1..8, got %d", msb)
-	}
-	if width < 0 {
-		return 0, newError(ErrInvalidDescriptor, "negative bit width")
-	}
-	return readBitsAt(data, bitOffset(octet, msb), width)
-}
 
 // readBitsAt reads width bits after a 0-based bit offset counted from the most
 // significant bit of the first octet. It is the coordinate-independent form of
@@ -61,15 +37,6 @@ func readBitsAt(data []byte, start, width int) (uint64, error) {
 	return v, nil
 }
 
-// writeBits writes width bits of v into buf at the declared coordinates. The
-// buffer must already be large enough.
-func writeBits(buf []byte, octet, msb, width int, v uint64) {
-	if width == 0 {
-		return
-	}
-	writeBitsAt(buf, bitOffset(octet, msb), width, v)
-}
-
 // writeBitsAt writes width bits of v into buf at a 0-based bit offset counted
 // from the most significant bit of the first octet. The buffer must already be
 // large enough.
@@ -88,16 +55,6 @@ func writeBitsAt(buf []byte, start, width int, v uint64) {
 			buf[octetIndex] &^= mask
 		}
 	}
-}
-
-// ensureBits grows the buffer so that width bits at the declared coordinates
-// fit.
-func ensureBits(buf []byte, octet, msb, width int) []byte {
-	if width == 0 {
-		return buf
-	}
-	need := (bitOffset(octet, msb) + width + 7) / 8
-	return ensureOctets(buf, need)
 }
 
 func ensureOctets(buf []byte, n int) []byte {

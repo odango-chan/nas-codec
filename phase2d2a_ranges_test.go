@@ -233,7 +233,7 @@ func TestPhase2D2ADiscriminatorRangeLoadAndRuntimeAgreement(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			descriptor := phase2D2ARangeDescriptor(t, base, raw, tc.typ, tc.min, tc.max, tc.first, tc.second)
-			schema, err := Load(descriptor, LoadOptions{})
+			schema, err := Load(descriptor)
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
@@ -370,7 +370,7 @@ func TestPhase2D2ADiscriminatorRangeLoadRejectsInvalidValues(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			descriptor := phase2D2ARangeDescriptor(t, base, raw, tc.typ, tc.min, tc.max, tc.first, tc.second)
-			_, err := Load(descriptor, LoadOptions{})
+			_, err := Load(descriptor)
 			if err == nil {
 				t.Fatal("Load = nil, want INVALID_DESCRIPTOR")
 			}

@@ -1,0 +1,4 @@
+﻿=== RUN   TestCandidateDescriptorCiotLoadMetadataFidelity
+--- PASS: TestCandidateDescriptorCiotLoadMetadataFidelity (0.06s)
+PASS
+ok  	github.com/odango-chan/nas-codec	0.559s

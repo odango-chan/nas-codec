@@ -2,8 +2,6 @@ package nascodec
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"testing"
 
@@ -112,8 +110,7 @@ func TestDescriptorDrivenMessageAddition(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal derived descriptor set: %v", err)
 	}
-	sum := sha256.Sum256(raw)
-	schema, err := Load(raw, LoadOptions{ExpectedSHA256: hex.EncodeToString(sum[:])})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load derived descriptor set: %v", err)
 	}
@@ -146,8 +143,16 @@ func TestDescriptorDrivenMessageAddition(t *testing.T) {
 
 	// The original messages still work unchanged, and the derived message has
 	// its own declared IE inventory.
-	if _, err := schema.Decode(mustHex(t, "7e0601e32102ac2a"), DecodeOptions{}); !IsCode(err, ErrUnknownIEI) {
-		t.Fatalf("undeclared IE in derived message = %v, want ErrUnknownIEI", err)
+	unknownIE, err := schema.Decode(mustHex(t, "7e0601e32102ac2a"), DecodeOptions{})
+	if err != nil {
+		t.Fatalf("unknown non-comprehension IEI in derived message should be skipped: %v", err)
+	}
+	if got := string(unknownIE.MessageType.Desc.FullName()); got != "nascodec.test.v1.GammaMessage" {
+		t.Fatalf("decoded message = %s, want GammaMessage", got)
+	}
+	betaInfo := unknownIE.MessageType.Desc.Fields().ByName("beta_info")
+	if unknownIE.Message.ProtoReflect().Has(betaInfo) {
+		t.Fatal("undeclared IEI was assigned to the derived message's beta_info field")
 	}
 	if _, err := schema.Decode(mustHex(t, "7e0601e4"), DecodeOptions{}); !IsCode(err, ErrUnknownMessageType) {
 		t.Fatalf("undeclared derived message type = %v, want ErrUnknownMessageType", err)

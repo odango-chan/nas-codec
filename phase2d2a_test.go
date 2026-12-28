@@ -19,7 +19,7 @@ func loadPhase2D2AFixture(t *testing.T) *Schema {
 	if err != nil {
 		t.Fatalf("read phase2d2a fixture descriptor: %v", err)
 	}
-	schema, err := Load(raw, LoadOptions{})
+	schema, err := Load(raw)
 	if err != nil {
 		t.Fatalf("load phase2d2a fixture descriptor: %v", err)
 	}
@@ -156,8 +156,8 @@ func TestPhase2D2AConditionalPresenceMatrix(t *testing.T) {
 		wantCode  ErrorCode
 	}{
 		{"TRUE/Present", true, true, ""},
-		{"TRUE/Absent", true, false, ErrMissingMandatory},
-		{"FALSE/Present", false, true, ErrConditionViolation},
+		{"TRUE/Absent", true, false, ""},
+		{"FALSE/Present", false, true, ""},
 		{"FALSE/Absent", false, false, ""},
 	}
 	for _, tc := range cases {
@@ -226,8 +226,8 @@ func TestPhase2D2AConditionalRepeatedPresence(t *testing.T) {
 		wantCode  ErrorCode
 	}{
 		{"TRUE/Present", true, true, ""},
-		{"TRUE/Absent", true, false, ErrMissingMandatory},
-		{"FALSE/Present", false, true, ErrConditionViolation},
+		{"TRUE/Absent", true, false, ""},
+		{"FALSE/Present", false, true, ""},
 		{"FALSE/Absent", false, false, ""},
 	}
 	for _, tc := range cases {
@@ -301,8 +301,8 @@ func TestPhase2D2ARepeatedRequiredRegression(t *testing.T) {
 		wantCode  ErrorCode
 	}{
 		{"TRUE/Present", true, true, ""},
-		{"TRUE/Absent", true, false, ErrMissingMandatory},
-		{"FALSE/Present", false, true, ErrConditionViolation},
+		{"TRUE/Absent", true, false, ""},
+		{"FALSE/Present", false, true, ""},
 		{"FALSE/Absent", false, false, ""},
 	}
 	for _, tc := range cases {
@@ -383,49 +383,68 @@ func TestPhase2D2AConditionScopeAndContext(t *testing.T) {
 		}
 	})
 
-	t.Run("Encode applies the scope and fails closed on missing context", func(t *testing.T) {
+	t.Run("Encode does not require external context for field presence", func(t *testing.T) {
 		msg := p2d2aMessage(t, schema, "nascodec.test.p2d2a.v1.P2D2AMessage")
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{}); !IsCode(err, ErrMissingContext) {
-			t.Fatalf("Encode without context = %v, want MISSING_CONTEXT", err)
-		}
-		ctxTrue := p2d2aContext(map[string]bool{"p2d2a_encode_only": true})
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctxTrue}); !IsCode(err, ErrMissingMandatory) {
-			t.Fatalf("Encode condition true and absent = %v, want MISSING_MANDATORY", err)
-		}
-		ctxFalse := p2d2aContext(map[string]bool{"p2d2a_encode_only": false})
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctxFalse}); err != nil {
-			t.Fatalf("Encode condition false and absent: %v", err)
+		for name, context := range map[string]map[string]bool{
+			"missing": nil,
+			"true":    p2d2aContext(map[string]bool{"p2d2a_encode_only": true}),
+			"false":   p2d2aContext(map[string]bool{"p2d2a_encode_only": false}),
+		} {
+			t.Run(name, func(t *testing.T) {
+				wire, err := schema.Encode(msg.Interface(), EncodeOptions{Context: context})
+				if err != nil {
+					t.Fatalf("Encode absent field: %v", err)
+				}
+				if want := mustHex(t, header); !bytes.Equal(wire, want) {
+					t.Fatalf("Encode absent field = %x, want %x", wire, want)
+				}
+				if _, err := schema.Decode(wire, DecodeOptions{Context: context}); err != nil {
+					t.Fatalf("Decode absent field: %v", err)
+				}
+			})
 		}
 		p2d2aSetTarget(t, schema, msg, "encode_only_ie", 1)
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctxFalse}); !IsCode(err, ErrConditionViolation) {
-			t.Fatalf("Encode condition false and present = %v, want CONDITION_VIOLATION", err)
-		}
-		if _, err := schema.Encode(msg.Interface(), EncodeOptions{Context: ctxTrue}); err != nil {
-			t.Fatalf("Encode condition true and present: %v", err)
+		for name, context := range map[string]map[string]bool{
+			"missing": nil,
+			"true":    p2d2aContext(map[string]bool{"p2d2a_encode_only": true}),
+			"false":   p2d2aContext(map[string]bool{"p2d2a_encode_only": false}),
+		} {
+			t.Run("present/"+name, func(t *testing.T) {
+				wire, err := schema.Encode(msg.Interface(), EncodeOptions{Context: context})
+				if err != nil {
+					t.Fatalf("Encode present field: %v", err)
+				}
+				if want := mustHex(t, withEncodeOnly); !bytes.Equal(wire, want) {
+					t.Fatalf("Encode present field = %x, want %x", wire, want)
+				}
+				if _, err := schema.Decode(wire, DecodeOptions{Context: context}); err != nil {
+					t.Fatalf("Decode present field: %v", err)
+				}
+			})
 		}
 	})
 
-	t.Run("missing context is not defaulted when the condition applies", func(t *testing.T) {
+	t.Run("missing external context preserves actual wire presence", func(t *testing.T) {
 		missing := map[string]bool{
 			"p2d2a_cond_list":     false,
 			"p2d2a_cond_required": false,
 			"p2d2a_encode_only":   false,
 		}
 		msg := p2d2aMessage(t, schema, "nascodec.test.p2d2a.v1.P2D2AMessage")
-		_, err := schema.Encode(msg.Interface(), EncodeOptions{Context: missing})
-		if !IsCode(err, ErrMissingContext) {
-			t.Fatalf("Encode without p2d2a_cond = %v, want MISSING_CONTEXT", err)
+		wire, err := schema.Encode(msg.Interface(), EncodeOptions{Context: missing})
+		if err != nil {
+			t.Fatalf("Encode absent field without p2d2a_cond: %v", err)
 		}
-		var e *Error
-		if !errors.As(err, &e) || e.ContextKey != "p2d2a_cond" {
-			t.Errorf("missing-context error does not name p2d2a_cond: %v", err)
+		if _, err := schema.Decode(wire, DecodeOptions{Context: missing}); err != nil {
+			t.Fatalf("Decode absent field without p2d2a_cond: %v", err)
 		}
-		_, err = schema.Decode(mustHex(t, header), DecodeOptions{Context: missing})
-		if !IsCode(err, ErrMissingContext) {
-			t.Fatalf("Decode without p2d2a_cond = %v, want MISSING_CONTEXT", err)
+		p2d2aSetTarget(t, schema, msg, "cond_ie", 1)
+		wire, err = schema.Encode(msg.Interface(), EncodeOptions{Context: missing})
+		if err != nil {
+			t.Fatalf("Encode present field without p2d2a_cond: %v", err)
 		}
-		if !errors.As(err, &e) || e.ContextKey != "p2d2a_cond" {
-			t.Errorf("decode missing-context error does not name p2d2a_cond: %v", err)
+		if _, err := schema.Decode(wire, DecodeOptions{Context: missing}); err != nil {
+			t.Fatalf("Decode present field without p2d2a_cond: %v", err)
 		}
 	})
 }
@@ -593,7 +612,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			rule := schemaRule(t, meta, "R-P2D2A-COND")
 			rule.Mutable(dynamicField(t, rule, "consistency"))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with mismatched rule kind/payload = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -602,7 +621,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 		mutated := mutateRule(t, "R-P2D2A-PAIRING", func(t *testing.T, consistency protoreflect.Message, _ protoreflect.Message) {
 			consistency.Clear(dynamicField(t, consistency, "sequence_pairing"))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load without sequence_pairing = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -611,7 +630,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 		mutated := mutateRule(t, "R-P2D2A-MUTUAL", func(t *testing.T, consistency protoreflect.Message, _ protoreflect.Message) {
 			consistency.Mutable(dynamicField(t, consistency, "sequence_pairing"))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with mismatched consistency payload = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -624,7 +643,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			second.Set(dynamicField(t, second, "field"), protoreflect.ValueOfString(string(first.Get(dynamicField(t, first, "field")).String())))
 			second.Set(dynamicField(t, second, "message"), protoreflect.ValueOfString(string(first.Get(dynamicField(t, first, "message")).String())))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with duplicate mutual-exclusion fields = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -636,7 +655,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 				fields.Truncate(fields.Len() - 1)
 			}
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with one mutual-exclusion field = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -650,7 +669,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			first := fields.Get(0).Message()
 			setDynamicString(t, first, "field", "message_type")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with non-list pairing field = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -660,7 +679,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			sp := consistency.Mutable(dynamicField(t, consistency, "sequence_pairing")).Message()
 			setDynamicString(t, sp, "discriminator_field", "missing_discriminator")
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with missing discriminator = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -672,7 +691,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			second := sp.Mutable(dynamicField(t, sp, "second_values")).List()
 			second.Set(0, first.Get(0))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with overlapping pairing values = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})
@@ -683,7 +702,7 @@ func TestPhase2D2AConsistencyLoadValidation(t *testing.T) {
 			first := sp.Mutable(dynamicField(t, sp, "first_values")).List()
 			first.Set(0, protoreflect.ValueOfInt64(0x140))
 		})
-		if _, err := Load(mutated, LoadOptions{}); !IsCode(err, ErrInvalidDescriptor) {
+		if _, err := Load(mutated); !IsCode(err, ErrInvalidDescriptor) {
 			t.Fatalf("Load with out-of-domain pairing value = %v, want INVALID_DESCRIPTOR", err)
 		}
 	})

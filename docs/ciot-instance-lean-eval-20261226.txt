@@ -1,0 +1,4 @@
+﻿some (PlacementProof.CiotMessage.controlPlane 0 5 [161, 178])
+none
+some (PlacementProof.CiotMessage.sms [161, 178])
+some (PlacementProof.CiotMessage.locationServices 0 [161] [178])

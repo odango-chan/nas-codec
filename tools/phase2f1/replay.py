@@ -1,9 +1,10 @@
 ﻿#!/usr/bin/env python3
-"""Phase 2-F.1 baseline vs Parse/Validate regression replay.
+"""Phase 2-F.1 baseline vs Decode/Encode regression replay.
 
-Inputs are the external Phase 2-E corpus and the pinned descriptor. This tool
-never vendors or commits the raw samples. Per-row JSONL and CSV evidence is
-written only to --out.
+Inputs are the external Phase 2-E corpus and a caller-supplied descriptor. This tool
+never vendors or commits the raw samples. It compares only the public Decode /
+Encode operations; historical Parse/Validate metrics are no longer applicable.
+Per-row JSONL and CSV evidence is written only to --out.
 """
 import argparse
 import collections
@@ -20,7 +21,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CONTEXTS_SHA = "0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95"
 SAMPLES_SHA = "4463ecfe22174d92178b828a645d101f1d467449f9713db0fdba5c03c867b8cb"
-DESCRIPTOR_SHA = "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"
 
 
 def read_csv(path):
@@ -61,7 +61,7 @@ def run_revision(label, repo, ref, driver, descriptor, cases):
             z.extractall(work)
     payload = json.dumps([{"row": c["row"], "hex": c["hex"], "context": c["context"]} for c in cases]).encode()
     env = dict(os.environ, GOWORK="off")
-    output = sp.check_output(["go", "run", str(driver), str(descriptor)], input=payload, cwd=work, env=env)
+    output = sp.check_output(["go", "run", "-tags=historicalbaseline", str(driver), str(descriptor)], input=payload, cwd=work, env=env)
     results = [json.loads(line) for line in output.splitlines()]
     if len(results) != len(cases):
         raise SystemExit(f"{label}: expected {len(cases)} results, got {len(results)}")
@@ -112,7 +112,6 @@ def main():
     for path, expected, name in (
         (samples_path, SAMPLES_SHA, "samples.csv"),
         (contexts_path, CONTEXTS_SHA, "contexts.csv"),
-        (descriptor, DESCRIPTOR_SHA, "descriptor"),
     ):
         if sha(path) != expected:
             raise SystemExit(f"unexpected {name} SHA-256")
@@ -133,24 +132,16 @@ def main():
                 f.write(json.dumps(result, ensure_ascii=False) + "\n")
 
     mismatches = []
-    equivalence_failures = []
     for case, base, cur in zip(cases, baseline, new):
         for field in ("status", "decode_error", "encode_error", "encode_hex"):
             if base.get(field) != cur.get(field):
                 mismatches.append((case["row"], case["id"], field, base.get(field), cur.get(field)))
-        if not cur.get("parse_decode_equivalent", False):
-            equivalence_failures.append((case["row"], case["id"], cur.get("parse_error"),
-                                         cur.get("validate_error"), cur.get("decode_error")))
-        if (cur.get("validate_ran") and cur.get("status") != "DECODE") and (
-                not cur.get("parse_decode_message_same", True) or not cur.get("parse_decode_wire_same", True)):
-            equivalence_failures.append((case["row"], case["id"], "message/wire mismatch"))
 
     with (outdir / "comparison.csv").open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(["row", "id", "sha256", "message", "mode", "context",
                     "baseline_status", "baseline_decode_code", "baseline_encode_code", "baseline_encode_hex",
-                    "new_status", "new_decode_code", "new_encode_code", "new_encode_hex",
-                    "new_parse_ok", "new_parse_code", "new_validate_code", "new_parse_decode_equivalent"])
+                    "new_status", "new_decode_code", "new_encode_code", "new_encode_hex"])
         for case, base, cur in zip(cases, baseline, new):
             w.writerow([
                 case["row"], case["id"], case["sha256"], case["message"], case["mode"],
@@ -159,29 +150,13 @@ def main():
                 base.get("encode_hex", ""),
                 cur.get("status"), error_key(cur, "decode_error"), error_key(cur, "encode_error"),
                 cur.get("encode_hex", ""),
-                cur.get("parse_ok"), error_key(cur, "parse_error"),
-                error_key(cur, "validate_error") or ("SUCCESS" if cur.get("validate_ran") else ""),
-                cur.get("parse_decode_equivalent"),
             ])
 
     def strict_label(r):
         return r["status"]
 
-    def parse_label(r):
-        if not r.get("parse_ok"):
-            return "PARSE_FAILED:" + error_key(r, "parse_error")
-        return "PARSE_OK"
-
-    def validate_label(r):
-        if not r.get("parse_ok"):
-            return "NOT_REACHED"
-        return error_key(r, "validate_error") or "VALIDATE_SUCCESS"
-
     baseline_raw, baseline_unique = summarize_empty(cases, baseline, strict_label, rows)
     new_raw, new_unique = summarize_empty(cases, new, strict_label, rows)
-    parse_raw, parse_unique = summarize_empty(cases, new, parse_label, rows)
-    validate_raw, validate_unique = summarize_empty(cases, new, validate_label, rows)
-
     summary = {
         "cases": len(cases),
         "empty_rows": len([r for r in rows if not json.loads(r["context"])]),
@@ -189,12 +164,7 @@ def main():
         "baseline_empty_strict_unique": baseline_unique,
         "new_empty_strict_raw": new_raw,
         "new_empty_strict_unique": new_unique,
-        "new_empty_parse_raw": parse_raw,
-        "new_empty_parse_unique": parse_unique,
-        "new_empty_validate_raw": validate_raw,
-        "new_empty_validate_unique": validate_unique,
         "strict_field_mismatches": len(mismatches),
-        "parse_validate_decode_equivalence_failures": len(equivalence_failures),
     }
     (outdir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
@@ -203,11 +173,7 @@ def main():
         print("STRICT MISMATCHES (first 20):")
         for m in mismatches[:20]:
             print(m)
-    if equivalence_failures:
-        print("EQUIVALENCE FAILURES (first 20):")
-        for m in equivalence_failures[:20]:
-            print(m)
-    return 0 if not mismatches and not equivalence_failures else 1
+    return 0 if not mismatches else 1
 
 
 if __name__ == "__main__":

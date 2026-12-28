@@ -18,8 +18,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-const defaultDescriptorSHA = "0dc3c79c374586669543ac5ac7fe9ac1c0f7bcf9509ee34b58fda8a71df9add6"
-
 type errorInfo struct {
 	Code        string `json:"code,omitempty"`
 	ContextKey  string `json:"context_key,omitempty"`
@@ -136,7 +134,7 @@ func main() {
 			os.Exit(2)
 		}
 	}
-	s, err := n.Load(pb, n.LoadOptions{ExpectedSHA256: defaultDescriptorSHA})
+	s, err := n.Load(pb)
 	if err != nil {
 		panic(err)
 	}
