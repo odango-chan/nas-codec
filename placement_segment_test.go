@@ -1115,7 +1115,6 @@ func TestCompilePlacementSegmentRejectsOverlappingFields(t *testing.T) {
 	}
 }
 
-
 // TestPlacementQoSModifyWithoutPacketFiltersRoundTrip exercises the complete
 // QoS Rule Element Layout for operation 6. The Packet Filter List oneof is
 // absent, but the precedence and QFI trailer remains present. Delete Existing
@@ -1220,7 +1219,7 @@ func TestPlacementQoSModifyWithoutPacketFiltersRoundTrip(t *testing.T) {
 				for name, want := range map[string]uint64{
 					"qos_rule_precedence": 1,
 					"qos_flow_identifier": 1,
-					"qfi_spare_bit": 0,
+					"qfi_spare_bit":       0,
 				} {
 					if got := decoded.Get(field(name)).Uint(); got != want {
 						t.Fatalf("decoded %s = %d, want %d", name, got, want)
