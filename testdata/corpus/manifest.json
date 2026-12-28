@@ -52,7 +52,7 @@
   ],
   "third_party_relicensed_by_0bsd": false,
   "contexts": {
-    "status": "missing",
+    "status": "restored",
     "file": "contexts.csv",
     "required_rows": 848,
     "sha256": "0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95"

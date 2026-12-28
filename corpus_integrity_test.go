@@ -157,8 +157,16 @@ func TestRestoredSamplesCorpusIntegrity(t *testing.T) {
 			t.Errorf("manifest source %q rows = %d, want %d", source, manifestSources[source], want)
 		}
 	}
-	if manifest.Contexts.Status != "missing" || manifest.Contexts.RequiredRows != 848 ||
+	if manifest.Contexts.Status != "restored" || manifest.Contexts.RequiredRows != 848 ||
 		manifest.Contexts.SHA256 != "0a4aad9eb51b921a16304d626593db8eaf368366d5e4a807a2fd8d2cbddc6f95" {
 		t.Fatalf("corpus manifest context boundary changed unexpectedly: %+v", manifest.Contexts)
+	}
+	contextData, err := os.ReadFile("testdata/corpus/contexts.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	contextSum := sha256.Sum256(contextData)
+	if hex.EncodeToString(contextSum[:]) != manifest.Contexts.SHA256 {
+		t.Fatal("contexts.csv differs from the locked R4 input")
 	}
 }

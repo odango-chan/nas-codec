@@ -249,8 +249,17 @@ jobs:
               out = tmp / f"r4-{role}"
               subprocess.run([sys.executable, "tools/r4/replay.py",
                               "--samples", "testdata/corpus/samples.csv",
+                              "--contexts", "testdata/corpus/contexts.csv",
                               "--descriptor", os.environ[key],
                               "--driver", tmp / "nas-replay/replay", "--out", out], check=True)
+              from collections import Counter
+              with (out / "results-contexts-848.jsonl").open(encoding="utf8") as rows:
+                  counts = Counter(json.loads(line)["status"] for line in rows)
+              expected = {"historical": (778, 67, 0, 3), "main-base": (759, 67, 19, 3),
+                          "candidate": (771, 55, 19, 3)}
+              print(f"R4 {role}/contexts-848: {counts}")
+              if tuple(counts[k] for k in ("MATCH", "DECODE", "ENCODE", "DIFF")) != expected[role]:
+                  sys.exit(f"{role}: review context outcome changes")
               for name in ("raw-408", "unique-299", "candidate-unique-283"):
                   offsets = 0
                   with gzip.open(baseline / role / f"{name}.jsonl.gz", "rt", encoding="utf8") as old, (out / f"results-{name}.jsonl").open(encoding="utf8") as new:
