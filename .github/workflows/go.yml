@@ -92,6 +92,7 @@ jobs:
           grep -q '^--- PASS: TestPlacementQoSRuleElementLayoutRoundTrip ' "$RUNNER_TEMP/placement.log"
           grep -q '^--- PASS: TestPlacementQoSFullPDUUpstreamDerivedVector ' "$RUNNER_TEMP/placement.log"
           grep -q '^--- PASS: TestPlacementQoSFullPDUEmptyPacketFilterList ' "$RUNNER_TEMP/placement.log"
+          grep -q '^--- PASS: TestPlacementQoSModifyWithoutPacketFiltersRoundTrip ' "$RUNNER_TEMP/placement.log"
           grep -q '^--- PASS: TestPlacementFormalRegistryInventory ' "$RUNNER_TEMP/placement.log"
       - name: Require formal descriptor tests to pass without skips
         run: |
