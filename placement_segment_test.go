@@ -1115,11 +1115,10 @@ func TestCompilePlacementSegmentRejectsOverlappingFields(t *testing.T) {
 	}
 }
 
-// TestPlacementQoSModifyWithoutPacketFiltersRoundTrip exercises the complete
-// QoS Rule Element Layout for operation 6. The Packet Filter List oneof is
-// absent, but the precedence and QFI trailer remains present. Delete Existing
-// Rule is the contrast: it carries only the operation octet after the length.
-func TestPlacementQoSModifyWithoutPacketFiltersRoundTrip(t *testing.T) {
+// TestPlacementQoSFullPDUOperation6AndDelete covers the zero-filter operation
+// 6 trailer through the public NAS Decode/Encode path, with Delete Existing
+// Rule as the no-trailer contrast.
+func TestPlacementQoSFullPDUOperation6AndDelete(t *testing.T) {
 	path := os.Getenv("NAS_PLACEMENT_DESCRIPTOR")
 	if path == "" {
 		t.Skip("NAS_PLACEMENT_DESCRIPTOR is not set")
@@ -1130,89 +1129,69 @@ func TestPlacementQoSModifyWithoutPacketFiltersRoundTrip(t *testing.T) {
 	if schema == nil {
 		t.Skip("formal Placement descriptor is external")
 	}
-	md, err := schema.resolveMessage("ca.protocol.nas.v1.QosRule")
-	if err != nil {
-		t.Fatal(err)
-	}
-	layout := schema.rules["R-QOSRULE-LAYOUT"]
-	if layout == nil {
-		t.Fatal("formal QoS Rule Element Layout is missing")
-	}
-	field := func(name string) protoreflect.FieldDescriptor {
-		t.Helper()
-		fd := md.Fields().ByName(protoreflect.Name(name))
-		if fd == nil {
-			t.Fatalf("QoS Rule field %q is missing", name)
-		}
-		return fd
-	}
-	operation := field("rule_operation_code")
-	packetFilterOneof := md.Oneofs().ByName("packet_filter_list")
-	if packetFilterOneof == nil {
-		t.Fatal("QoS Rule packet_filter_list oneof is missing")
-	}
 
 	tests := []struct {
 		name        string
+		wire        []byte
 		operation   protoreflect.EnumNumber
-		want        []byte
 		withTrailer bool
 	}{
 		{
 			name:        "modify without modifying packet filters",
+			wire:        mustHex(t, "2e0a00c211000f01000631310101ff09020003c00101060600640600c82905010a3c0006"),
 			operation:   6,
-			want:        []byte{0x01, 0x00, 0x03, 0xC0, 0x01, 0x01},
 			withTrailer: true,
 		},
 		{
-			name:        "delete existing rule",
-			operation:   2,
-			want:        []byte{0x01, 0x00, 0x01, 0x40},
-			withTrailer: false,
+			name:      "delete existing rule",
+			wire:      mustHex(t, "2e0a00c211000d01000631310101ff0902000140060600640600c82905010a3c0006"),
+			operation: 2,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			source := dynamicpb.NewMessage(md)
-			source.Set(field("qos_rule_identifier"), protoreflect.ValueOfUint32(1))
-			source.Set(operation, protoreflect.ValueOfEnum(tc.operation))
-			source.Set(field("number_of_packet_filters"), protoreflect.ValueOfUint32(0))
-			if tc.withTrailer {
-				source.Set(field("qos_rule_precedence"), protoreflect.ValueOfUint32(1))
-				source.Set(field("segregation"), protoreflect.ValueOfBool(false))
-				source.Set(field("qos_flow_identifier"), protoreflect.ValueOfUint32(1))
-				source.Set(field("qfi_spare_bit"), protoreflect.ValueOfUint32(0))
-			}
-			if selected := source.WhichOneof(packetFilterOneof); selected != nil {
-				t.Fatalf("source unexpectedly selected packet-filter variant %s", selected.Name())
-			}
-
-			encCtx := &evalContext{schema: schema, context: map[string]bool{}}
-			wire, err := schema.encodeLayout(layout, md, source, encCtx)
+			decoded, err := schema.Decode(tc.wire, DecodeOptions{})
 			if err != nil {
-				t.Fatalf("encode QoS Rule: %v", err)
+				t.Fatalf("decode PDU Session Establishment Accept: %v", err)
 			}
-			if !bytes.Equal(wire, tc.want) {
-				t.Fatalf("encoded QoS Rule = % X, want % X", wire, tc.want)
+			message := decoded.Message.ProtoReflect()
+			if got := message.Descriptor().FullName(); got != "ca.protocol.nas.v1.PduSessionEstablishmentAccept" {
+				t.Fatalf("decoded message = %s, want PDU Session Establishment Accept", got)
 			}
-
-			decoded := dynamicpb.NewMessage(md)
-			decCtx := &evalContext{schema: schema, context: map[string]bool{}}
-			consumed, err := schema.decodeLayout(layout, md, decoded, wire, decCtx)
-			if err != nil {
-				t.Fatalf("decode QoS Rule: %v", err)
+			authorizedField := message.Descriptor().Fields().ByName("authorized_qos_rules")
+			if authorizedField == nil || !message.Has(authorizedField) {
+				t.Fatal("decoded message has no Authorized QoS Rules IE")
 			}
-			if consumed != len(wire) {
-				t.Fatalf("decoded %d octets, want %d", consumed, len(wire))
+			authorized := message.Get(authorizedField).Message()
+			rulesField := authorized.Descriptor().Fields().ByName("qos_rules")
+			if rulesField == nil {
+				t.Fatal("Authorized QoS Rules wrapper has no qos_rules field")
 			}
-			if got := decoded.Get(operation).Enum(); got != tc.operation {
+			rules := authorized.Get(rulesField).List()
+			if rules.Len() != 2 {
+				t.Fatalf("decoded QoS Rule count = %d, want 2", rules.Len())
+			}
+			rule := rules.Get(1).Message()
+			field := func(name string) protoreflect.FieldDescriptor {
+				t.Helper()
+				fd := rule.Descriptor().Fields().ByName(protoreflect.Name(name))
+				if fd == nil {
+					t.Fatalf("QoS Rule field %q is missing", name)
+				}
+				return fd
+			}
+			if got := rule.Get(field("rule_operation_code")).Enum(); got != tc.operation {
 				t.Fatalf("decoded operation = %d, want %d", got, tc.operation)
 			}
-			if got := decoded.Get(field("number_of_packet_filters")).Uint(); got != 0 {
+			if got := rule.Get(field("number_of_packet_filters")).Uint(); got != 0 {
 				t.Fatalf("decoded packet-filter count = %d, want 0", got)
 			}
-			if selected := decoded.WhichOneof(packetFilterOneof); selected != nil {
-				t.Fatalf("decoded packet-filter list unexpectedly selected %s", selected.Name())
+			oneof := rule.Descriptor().Oneofs().ByName("packet_filter_list")
+			if oneof == nil {
+				t.Fatal("QoS Rule packet_filter_list oneof is missing")
+			}
+			if selected := rule.WhichOneof(oneof); selected != nil {
+				t.Fatalf("zero-filter rule unexpectedly selected packet-filter variant %s", selected.Name())
 			}
 
 			if tc.withTrailer {
@@ -1221,30 +1200,32 @@ func TestPlacementQoSModifyWithoutPacketFiltersRoundTrip(t *testing.T) {
 					"qos_flow_identifier": 1,
 					"qfi_spare_bit":       0,
 				} {
-					if got := decoded.Get(field(name)).Uint(); got != want {
+					if got := rule.Get(field(name)).Uint(); got != want {
 						t.Fatalf("decoded %s = %d, want %d", name, got, want)
 					}
 				}
-				if !decoded.Has(field("qos_rule_precedence")) ||
-					!decoded.Has(field("segregation")) ||
-					!decoded.Has(field("qos_flow_identifier")) {
-					t.Fatal("modify-without-filter operation did not restore all conditional trailer fields")
+				if !rule.Has(field("qos_rule_precedence")) ||
+					!rule.Has(field("segregation")) ||
+					!rule.Has(field("qos_flow_identifier")) {
+					t.Fatal("operation 6 did not restore precedence, segregation and QFI")
+				}
+				if rule.Get(field("segregation")).Bool() {
+					t.Fatal("decoded segregation = true, want false")
 				}
 			} else {
 				for _, name := range []string{"qos_rule_precedence", "segregation", "qos_flow_identifier"} {
-					if decoded.Has(field(name)) {
+					if rule.Has(field(name)) {
 						t.Fatalf("delete operation unexpectedly restored %s", name)
 					}
 				}
 			}
 
-			reencCtx := &evalContext{schema: schema, context: map[string]bool{}}
-			reencoded, err := schema.encodeLayout(layout, md, decoded, reencCtx)
+			reencoded, err := schema.Encode(decoded.Message, EncodeOptions{})
 			if err != nil {
-				t.Fatalf("re-encode decoded QoS Rule: %v", err)
+				t.Fatalf("re-encode PDU Session Establishment Accept: %v", err)
 			}
-			if !bytes.Equal(reencoded, wire) {
-				t.Fatalf("re-encoded QoS Rule = % X, want % X", reencoded, wire)
+			if !bytes.Equal(reencoded, tc.wire) {
+				t.Fatalf("full PDU round trip differs: got % X, want % X", reencoded, tc.wire)
 			}
 		})
 	}
