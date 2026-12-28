@@ -234,6 +234,35 @@ jobs:
           cp tools/r4/replay.py "$out/replay-r4.py"
           cd "$out"
           sha256sum replay nas_schema.descriptor.pb nas_schema.main-base.descriptor.pb nas_schema.pr52-head.descriptor.pb nas_schema.placement-pr52.descriptor.pb | tee SHA256SUMS
+      - name: Replay R4 samples against three descriptor snapshots
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import gzip, json, os, subprocess, sys
+          from pathlib import Path
+
+          tmp = Path(os.environ["RUNNER_TEMP"])
+          baseline = Path("testdata/r4/samples-only-20261225/integration")
+          for role, key in [("historical", "NAS_CODEC_FULL_DESCRIPTOR"),
+                            ("main-base", "NAS_MAIN_BASE_DESCRIPTOR"),
+                            ("candidate", "NAS_CODEC_CANDIDATE_DESCRIPTOR")]:
+              out = tmp / f"r4-{role}"
+              subprocess.run([sys.executable, "tools/r4/replay.py",
+                              "--samples", "testdata/corpus/samples.csv",
+                              "--descriptor", os.environ[key],
+                              "--driver", tmp / "nas-replay/replay", "--out", out], check=True)
+              for name in ("raw-408", "unique-299", "candidate-unique-283"):
+                  offsets = 0
+                  with gzip.open(baseline / role / f"{name}.jsonl.gz", "rt", encoding="utf8") as old, (out / f"results-{name}.jsonl").open(encoding="utf8") as new:
+                      for i, (a, b) in enumerate(zip(old, new, strict=True), 1):
+                          left, right = json.loads(a), json.loads(b)
+                          offsets += left.get("error_offset") != right.get("error_offset")
+                          changed = {k for k in left.keys() | right.keys() if left.get(k) != right.get(k)}
+                          changed -= {"error_offset", "error_text", "semantic_round_trip_error_text"}
+                          if changed:
+                              sys.exit(f"{role}/{name} row {i}: review R4 baseline changes in {sorted(changed)}")
+                  print(f"R4 {role}/{name}: PASS, offset changes={offsets}")
+          PY
       - name: Save replay driver and formal NAS descriptors
         uses: actions/upload-artifact@v4
         with:
