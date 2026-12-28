@@ -141,9 +141,10 @@ func (s *Schema) decodeLayoutFixedBytesField(step LayoutStep, f *Field, md proto
 	}
 	var startOctet int
 	if hasStart {
-		startOctet = start
-		if start-1+n > d.limit {
-			return &Error{Code: ErrTruncated, Field: step.Field, Offset: start - 1, MessageTy: string(md.FullName()),
+		startOctet = start + d.baseOctet
+		endOctet := startOctet - 1 + n
+		if endOctet > d.limit {
+			return &Error{Code: ErrTruncated, Field: step.Field, Offset: startOctet - 1, MessageTy: string(md.FullName()),
 				Message: "fixed-width bytes field exceeds the available element octets"}
 		}
 	} else {
