@@ -941,7 +941,7 @@ func (s *Schema) encodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				// boundary. Invoke its anchor once, after the final skipped member.
 				if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() &&
 					msg.WhichOneof(oneof) == nil && !layoutHasLaterOneofField(steps, i, md, oneof) {
-					if err := s.encodePlacementAfterLayoutAnchorMode(md, "", string(oneof.Name()), msg, ctx, e, placementSegmentMode); err != nil {
+					if err := s.encodePlacementAfterAnchorMode(md, "", string(oneof.Name()), msg, ctx, e, placementSegmentMode); err != nil {
 						return false, err
 					}
 				}
