@@ -1154,21 +1154,21 @@ func TestPlacementQoSModifyWithoutPacketFiltersRoundTrip(t *testing.T) {
 	}
 
 	tests := []struct {
-		name string
-		operation protoreflect.EnumNumber
-		want []byte
+		name        string
+		operation   protoreflect.EnumNumber
+		want        []byte
 		withTrailer bool
 	}{
 		{
-			name: "modify without modifying packet filters",
-			operation: 6,
-			want: []byte{0x01, 0x00, 0x03, 0xC0, 0x01, 0x01},
+			name:        "modify without modifying packet filters",
+			operation:   6,
+			want:        []byte{0x01, 0x00, 0x03, 0xC0, 0x01, 0x01},
 			withTrailer: true,
 		},
 		{
-			name: "delete existing rule",
-			operation: 2,
-			want: []byte{0x01, 0x00, 0x01, 0x80},
+			name:        "delete existing rule",
+			operation:   2,
+			want:        []byte{0x01, 0x00, 0x01, 0x80},
 			withTrailer: false,
 		},
 	}
