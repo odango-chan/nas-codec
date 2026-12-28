@@ -1071,6 +1071,19 @@ func (d *layoutDecoder) consumed() int {
 	return d.maxEnd
 }
 
+func layoutHasLaterOneofField(steps []LayoutStep, index int, md protoreflect.MessageDescriptor, oneof protoreflect.OneofDescriptor) bool {
+	for _, step := range steps[index+1:] {
+		if step.Kind != layoutStepField {
+			continue
+		}
+		field := md.Fields().ByName(protoreflect.Name(step.Field))
+		if field != nil && field.ContainingOneof() == oneof {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Schema) decodeLayoutSteps(steps []LayoutStep, md protoreflect.MessageDescriptor, msg protoreflect.Message, d *layoutDecoder, ctx *evalContext, tail bool) error {
 	return s.decodeLayoutStepsMode(steps, md, msg, d, ctx, tail, false)
 }
@@ -1101,6 +1114,16 @@ func (s *Schema) decodeLayoutStepsMode(steps []LayoutStep, md protoreflect.Messa
 				return annotate(err, func(e *Error) { e.Field = step.Field; e.MessageTy = string(md.FullName()) })
 			}
 			if skip {
+				// A Placement block may be anchored after a oneof even when no
+				// variant is selected. In that case every oneof member is skipped;
+				// invoke the anchor once, after the final member, so an optional
+				// trailer can still be decoded at the current cursor.
+				if oneof := f.Desc.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() &&
+					msg.WhichOneof(oneof) == nil && !layoutHasLaterOneofField(steps, i, md, oneof) {
+					if err := s.decodePlacementAfterLayoutAnchorMode(md, "", string(oneof.Name()), msg, d, ctx, placementSegmentMode); err != nil {
+						return err
+					}
+				}
 				continue
 			}
 			// An optional field at the end of a length-bounded element is
